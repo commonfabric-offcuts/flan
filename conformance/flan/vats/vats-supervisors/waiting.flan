@@ -1,14 +1,15 @@
+// All of these end before any is told of, as the supervisor is an object of the
+// program's own.
 class Counts {
   let count = 0
-  public vatEnded(-, -) { count += 1; if (count == 1000) { say("1000") } }
+  public vatEnded(-, -) { count += 1; if (count >= 999) { say(`${count}`) } }
 }
 
 const counts = new Counts()
 let   n      = 0
 
 while (n < 1002) {
-  const v = vatOf("intrinsics.exit.break(1)", supervisor: counts)
-  told(fn () => v.init())
+  told(vatOf(EXITS, supervisor: counts).init())
   n += 1
 }
 

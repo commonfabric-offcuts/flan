@@ -14,6 +14,7 @@ import { VatSides } from '#p/VatSides';
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/std-core').FabricVat} FabricVat */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
@@ -170,9 +171,13 @@ export class VatHandle {
    * releases what it holds, and every later call of it raises `VatEnded`,
    * for the problem `EndedByController`. A call of this when the vat has
    * ended does nothing.
+   *
+   * @returns {Array<FlanError>} The failures to close the files which the vat
+   *   had open, or a vat beneath it, in the order they were closed. None keeps
+   *   anything else from being closed or ended.
    */
   end() {
-    this.#end(VatHandle.#BY_CONTROLLER);
+    return this.#end(VatHandle.#BY_CONTROLLER);
   }
 
   /**
@@ -521,11 +526,14 @@ export class VatHandle {
    * once it is done, a call does nothing.
    *
    * @param {Ending} ending Why, if the vat has not ended already.
+   * @returns {Array<FlanError>} The failures to close files, in order.
    */
   #end(ending) {
     this.#ending ??= ending;
 
-    const releases = [this.#release()];
+    /** @type {Array<FlanError>} */
+    const failures = [];
+    const releases = [this.#release(failures)];
 
     while (releases.length !== 0) {
       const { done, value: child } = releases[releases.length - 1].next();
@@ -534,22 +542,29 @@ export class VatHandle {
         releases.pop();
       } else if (child instanceof VatHandle) {
         child.#ending ??= VatHandle.#BY_CONTROLLER;
-        releases.push(child.#release());
+        releases.push(child.#release(failures));
       } else {
         // One which a host's own facility made.
-        /** @type {HostVat} */ (child).end();
+        const host = /** @type {HostVat} */ (child);
+
+        failures.push(...host.end());
       }
     }
+
+    return failures;
   }
 
   /**
    * Releases what the vat holds, once it has ended: the files it opened are
-   * closed, and the vats it made end too. This gives each of those vats when it
-   * is to end, for {@link #end} to end it before this goes on.
+   * closed, in the order it opened them, and then the vats it made end too.
+   * This gives each of those vats when it is to end, for {@link #end} to end it
+   * before this goes on.
    *
+   * @param {Array<FlanError>} failures Where to add each failure to close a
+   *   file.
    * @yields {HostVat} A vat to end.
    */
-  *#release() {
+  *#release(failures) {
     const vat = this.#vat;
 
     if (vat === null) {
@@ -558,30 +573,20 @@ export class VatHandle {
 
     vat.finish();
 
-    const fileSystem = vat.capabilityElseNull('fileSystem');
+    // Its files are those of its own `fileSystem`, and of any which crossed
+    // into it.
+    const fileSystems =
+      [vat.capabilityElseNull('fileSystem'), ...this.#side.extras]
+        .filter((files) => files instanceof FabricFileSystem);
 
-    if (fileSystem instanceof FabricFileSystem) {
-      fileSystem.closeAll();
-    }
+    failures.push(...FabricFileSystem.closeAllOf(fileSystems));
 
-    // The vats this one made (its controlled vats) end with it, and stay
-    // listed as its children.
-    if (this.#vats !== null) {
-      yield* this.#vats.madeHandles;
-    }
+    // The vats this one made (its controlled vats) end with it, by its own
+    // `vats` or by one which crossed into it. They stay listed as its children,
+    // so the `vats` objects which made them are kept, though the vat lets go of
+    // all else that it held.
+    yield* this.children();
 
-    // So do the files and vats of the `fileSystem` and `vats` objects which
-    // crossed into it; and it lets go of all it held of other vats.
-    for (const extra of this.#side.extras) {
-      if (extra instanceof FabricFileSystem) {
-        extra.closeAll();
-      } else {
-        yield* extra.madeHandles;
-      }
-    }
-
-    // Its children stay listed, so the `vats` objects which made them are
-    // kept, though the vat lets go of the rest.
     this.#endedVats = this.#allVats();
     this.#side.clear();
 

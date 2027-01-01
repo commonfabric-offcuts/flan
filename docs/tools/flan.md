@@ -814,10 +814,12 @@ message which has none (a usage error, or a file that cannot be opened,
 <code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>, or a directory
 which has [no one project file](#the-program)) begins with `flan:`. A program
 whose read fails partway, as with an I/O error, is reported as
-<code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`). In
-both, _code_ is the host's error code alone, such as `ENOENT` or `EIO`; a host
-that gives none leaves it out (`Cannot open file.`). Runtime errors are located
-at the extent of the part of the program where they arose:
+<code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`), and one
+which can't be closed once it is read, as <code><i>path</i>: Cannot close:
+<i>code</i>.</code>, and is not run. In all of them, _code_ is the host's error
+code alone, such as `ENOENT` or `EIO`; a host that gives none leaves it out
+(`Cannot open file.`). Runtime errors are located at the extent of the part of
+the program where they arose:
 
 ```console
 $ flan --eval '[1, 2][@x]'

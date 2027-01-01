@@ -95,11 +95,10 @@ told 20 times
 # No more than 1000 messages wait for one vat.
 
 $ flan --eval "$(cat common.flan waiting.flan)"
+1002 have ended
+999
+1000
 --
-stderr:
-(program):12:1: Unused variable `EXITS`: use it, or mark it `unused`.
---
-exit 1
 
 # What becomes of the call of `vatEnded()` has no effect on anything else.
 

@@ -709,16 +709,32 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
     } finally {
       vat.finish();
 
-      if (fileSystem instanceof FabricFileSystem) {
-        fileSystem.closeAll();
-      }
-
-      if (vats instanceof FabricVats) {
-        vats.endAll();
-      }
+      FlanRunner.#release(fileSystem, vats);
     }
 
     return 0;
+  }
+
+  /**
+   * Closes the files which a program left open when it finished, and then ends
+   * the vats which it made.
+   *
+   * @param {*} fileSystem The program's `fileSystem`, if it has one.
+   * @param {*} vats The program's `vats`, if it has one.
+   * @throws {FlanError} Thrown if a file can't be closed, once all else is
+   *   done.
+   */
+  static #release(fileSystem, vats) {
+    const failures = [
+      ...((fileSystem instanceof FabricFileSystem)
+        ? fileSystem.closeAll()
+        : []),
+      ...((vats instanceof FabricVats) ? vats.endAll() : [])
+    ];
+
+    if (failures.length !== 0) {
+      throw failures[0];
+    }
   }
 
   /**

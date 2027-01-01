@@ -39,23 +39,27 @@ export fn contentOf(text :: String) :: String {
 }
 ---
 Gets the message of a problem for a text which names a file, or another input,
-before the message. That of a read which failed is without the name, which would
-be there twice.
+before the message. That of a read or a close which failed is without the name,
+which would be there twice.
 
 * args:
   * problem: The problem.
 * returns: The message.
 ---
 export fn messageOfNamed(problem :: Pickle) :: String {
-  const payload = problem.payload
+  if (problem.tag != @"core.problem.IoFailed@1") {
+    return messageOf(problem)
+  }
 
-  if ((problem.tag != @"core.problem.IoFailed@1")
-      || (payload[@operation] != @read)) {
+  const payload   = problem.payload
+  const operation = payload[@operation]
+
+  if (!([@read, @close].locate(operation)?)) {
     return messageOf(problem)
   }
 
   return messageOf(
-    #core.problem.IoFailed@1 { code: ?payload[@code], operation: @read })
+    #core.problem.IoFailed@1 { code: ?payload[@code], :operation })
 }
 
 ---

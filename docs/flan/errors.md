@@ -1214,6 +1214,7 @@ Some objects' methods raise several of these, as follows:
   name), where _code_ is the host's error code alone, such as `ENOSPC`, and is
   left out, with the colon, if the host gives none (see [writes which
   fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
+  likewise, for a close which fails, `` Cannot close `<stream>`: <code>. ``;
   for their [keyword arguments](./functions.md#keyword-arguments), besides the
   runtime's `` Method `.write()` does not take the keyword argument
   `<key>`. `` for one
@@ -1263,7 +1264,8 @@ Some objects' methods raise several of these, as follows:
   which the stream's source of bytes fails, as a host's input does with an I/O
   error, `` Cannot read from `<stream>`: <code>. `` (or <code>Cannot read:
   <i>code</i>.</code> for a stream with no name), where _code_ is as for a
-  write. Each is located at the method call. Input which
+  write, as it is for a close which fails, `` Cannot close `<stream>`: <code>.
+  `` Each is located at the method call. Input which
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
   format's syntax error, located in the input as a whole and named by its
   source, as `(stdin):2:5:` (see [mixing
@@ -1390,7 +1392,8 @@ thing with `Name` after it, as `className` is: `superclassName`,
 in order), and a data format's, `formatName` (`formatName: @fval1`). A
 field for something which exists only as a name is named for the thing
 itself: a pickle's or a hash's `tag`, a `quant`'s `unit`, a `key`, a hash
-`algorithm`. A host's error code is a `symbol`, `code`. The problems about one argument of a call share their first fields,
+`algorithm`. A host's error code is a `symbol`, `code`. The problems about
+one argument of a call share their first fields,
 `{ callee, name, index, ... }`: `callee` is `@method` for a method call and
 `@function` for a call of a built-in function (whose messages word the call
 as `` `<name>()` `` rather than `` `.<name>()` ``), `name` is the method's or
@@ -1456,14 +1459,14 @@ The errors of options (print options, `--tty`, and keyword arguments), of
 streams and files, and of reading share some fields. The field `subject` states
 which kind of options they are, as the message words it: `@print`
 (`Print option`), `@keyword` (`Keyword argument`), or another name (`@tty`,
-`The tty option`). Every failure of the host's with a file or a stream is the one problem
-[`IoFailed`](#iofailed), whose field `operation` states what failed.
+`The tty option`). Every failure of the host's with a file or a stream is the
+one problem [`IoFailed`](#iofailed), whose field `operation` states what failed.
 
 Its field `code` is the host's error code, a `symbol` (`@EIO`, `@ENOENT`). In
 `flan` and `fvi`, that is the error's usual Unix name, which is the same one on
 every system. An error which they have no name for is
-<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is no
-`code` for an error which has neither.
+<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is
+no `code` for an error which has neither.
 
 Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),
@@ -1652,12 +1655,13 @@ place of `(program)` when the program is loaded from a file (`--load-from`), and
 with no pointer to `--help`, which is for errors in the options. An input whose
 read fails partway, as with an I/O error, is reported at the input, as
 <code><i>source</i>: Cannot read: <i>code</i>.</code>, where _code_ is the
-host's error code alone, such as `EIO`; a file an option names (`--load-from`,
-<code>--tty=@<i>path</i></code>) is reported the same way, as that option's
-usage error (<code>fvi: --load-from: <i>path</i>: Cannot read:
-<i>code</i>.</code>). A message which has a location does not begin with `fvi:`.
-Only one which has none does, such as a usage error in the options or a file
-that cannot be opened (<code>fvi: <i>path</i>: Cannot open file:
+host's error code alone, such as `EIO`, and one which can't be closed once it is
+read, as <code><i>source</i>: Cannot close: <i>code</i>.</code>; a file an
+option names (`--load-from`, <code>--tty=@<i>path</i></code>) is reported the
+same way, as that option's usage error (<code>fvi: --load-from: <i>path</i>:
+Cannot read: <i>code</i>.</code>). A message which has a location does not begin
+with `fvi:`. Only one which has none does, such as a usage error in the options
+or a file that cannot be opened (<code>fvi: <i>path</i>: Cannot open file:
 <i>code</i>.</code>, with the host's error code alone, such as `ENOENT`, or
 `Cannot open file.` if the host gives none). See the [`fvi`
 manual](../tools/fvi.md).

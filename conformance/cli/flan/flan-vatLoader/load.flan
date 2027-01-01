@@ -52,8 +52,11 @@ fn astOf(path :: String, isAst :: Boolean, form :: Symbol) :: Pickle {
 ---
 Says why the host can't do something with a file.
 ---
-fn failureAt(path :: String, operation :: Symbol, code :: Symbol) :: String => (
-  `${shown(path)}: ${messageOf(#core.problem.IoFailed@1 { :code, :operation })}`)
+fn failureAt(path :: String, operation :: Symbol, code :: Symbol) :: String {
+  const why = messageOf(#core.problem.IoFailed@1 { :code, :operation })
+
+  return `${shown(path)}: ${why}`
+}
 
 ---
 Finds and reads the modules of a project for a loader, by their names.
