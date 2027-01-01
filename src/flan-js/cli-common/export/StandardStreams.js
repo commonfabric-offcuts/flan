@@ -31,8 +31,13 @@ import { Exit } from '#x/Exit';
  * Once the program has closed `stderr` ({@link #closeStderr}), stderr is closed
  * for the tool too: what the tool would write there is dropped.
  *
+ * At the end ({@link #end}), each file which couldn't be closed, and which no
+ * call of the program's told it of, is reported. Then stdout and stderr are
+ * closed, since a host may tell of a failed write only then.
+ *
  * An instance is stateful, holding how to write out the output held back, the
- * write which waits on that, how to end a line, and whether `stderr` is closed.
+ * write which waits on that, how to end a line, whether `stderr` is closed,
+ * what has been written to, and the failures to report at the end.
  */
 export class StandardStreams {
   /** @type {object} The host's I/O environment. */
@@ -78,12 +83,22 @@ export class StandardStreams {
   /** @type {boolean} Whether the program has closed `stderr`. */
   #isStderrClosed = false;
 
+  /** @type {Set<number>} The streams to which anything has been written. */
+  #written = new Set();
+
+  /**
+   * @type {Array<FlanError>} The failures to close files which are to be
+   * reported at the end, in order.
+   */
+  #closeFailures = [];
+
   /**
    * Constructs an instance.
    *
    * @param {object} io The host's I/O environment: `write(fd, text)`;
-   *   `writeBytes(fd, bytes)` (optional); and `exit(status)` (optional),
-   *   which ends the process at once with the status.
+   *   `writeBytes(fd, bytes)` (optional); `exit(status)` (optional),
+   *   which ends the process at once with the status; and `closeOutput(fd)`
+   *   (optional), which closes the stream, throwing as `write()` does.
    */
   constructor(io) {
     this.#io          = io;
@@ -128,6 +143,43 @@ export class StandardStreams {
   }
 
   /**
+   * Ends the process's output, once all else is done: reports the failures to
+   * close files ({@link #noteCloseFailures}), each on a line of its own on
+   * stderr, and then closes stdout and stderr. What cannot be written of that
+   * is left unwritten. Nothing is to be written after this.
+   *
+   * If stdout can't be closed, that is reported too. If stderr can't, there is
+   * nowhere to. It is no failure if a stream was never open, and nothing was
+   * written to it.
+   *
+   * @param {number} status The exit status so far.
+   * @returns {number} The exit status: `1` if anything couldn't be closed, and
+   *   otherwise `status`.
+   */
+  end(status) {
+    const failures = this.#closeFailures.splice(0);
+
+    // These come first, since stdout may have a line to end before them.
+    for (const failure of failures) {
+      this.#tryToReport(() => this.writeMessage(
+        `${/** @type {*} */ (failure).catalogMessage}\n`));
+    }
+
+    const ofStdout = this.#closeElseFailure(1);
+
+    if (ofStdout !== null) {
+      this.#tryToReport(() => this.write(2, `${ofStdout.catalogMessage}\n`));
+    }
+
+    const ofStderr = this.#closeElseFailure(2);
+
+    return ((failures.length === 0) && (ofStdout === null)
+        && (ofStderr === null))
+      ? status
+      : StandardStreams.CLOSE_FAILED_STATUS;
+  }
+
+  /**
    * Gets the exit status of a run which ended by throwing: an {@link Exit}'s
    * status; or for a write which failed and which no message has reported
    * (one in writing a message, or in writing out what was held back at the
@@ -145,16 +197,20 @@ export class StandardStreams {
       throw error;
     }
 
-    try {
-      this.write(2,
-        `${/** @type {FlanRuntimeError} */ (error).catalogMessage}\n`);
-    } catch (e) {
-      if (!StandardStreams.#isWriteFailure(e)) {
-        throw e;
-      }
-    }
+    this.#tryToReport(() => this.write(2,
+      `${/** @type {FlanRuntimeError} */ (error).catalogMessage}\n`));
 
     return StandardStreams.WRITE_FAILED_STATUS;
+  }
+
+  /**
+   * Notes failures to close files which no call of the program's raised, for
+   * {@link #end} to report.
+   *
+   * @param {ReadonlyArray<FlanError>} failures The failures, in order.
+   */
+  noteCloseFailures(failures) {
+    this.#closeFailures.push(...failures);
   }
 
   /**
@@ -186,22 +242,27 @@ export class StandardStreams {
    * exit status or throwing {@link Exit} with it; and then, however it ended,
    * `finish`, which writes out what is held back and does whatever else ends
    * the run. The status is as {@link #endingStatusOf} gives it, for a run
-   * which ended by throwing, the throw of `finish` included.
+   * which ended by throwing, the throw of `finish` included. Last, {@link #end}
+   * ends the output, and may change the status.
    *
    * @param {() => number} body Function which does the run.
    * @param {() => void} finish Function which ends it.
    * @returns {number} The exit status.
    */
   run(body, finish) {
+    let status;
+
     try {
       try {
-        return body();
+        status = body();
       } finally {
         finish();
       }
     } catch (e) {
-      return this.endingStatusOf(e);
+      status = this.endingStatusOf(e);
     }
+
+    return this.end(status);
   }
 
   /**
@@ -217,6 +278,8 @@ export class StandardStreams {
     if ((fd === 2) && this.#isStderrClosed) {
       return;
     }
+
+    this.#noteWritten(fd, text);
 
     try {
       this.#io.write(fd, text);
@@ -254,6 +317,8 @@ export class StandardStreams {
     if ((fd === 2) && this.#isStderrClosed) {
       return;
     }
+
+    this.#noteWritten(fd, bytes);
 
     try {
       this.#io.writeBytes(fd, bytes);
@@ -318,6 +383,32 @@ export class StandardStreams {
   }
 
   /**
+   * Closes stdout or stderr, if the host can.
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @returns {?FlanRuntimeError} The failure, or `null` if there is none.
+   */
+  #closeElseFailure(fd) {
+    try {
+      this.#io.closeOutput?.(fd);
+      return null;
+    } catch (e) {
+      if ((/** @type {*} */ (e)?.code === StandardStreams.#NOT_OPEN_CODE)
+          && !this.#written.has(fd)) {
+        return null;
+      }
+
+      const failure = this.#failureOf(fd, e, 'close');
+
+      if (!(failure instanceof FlanRuntimeError)) {
+        throw failure;
+      }
+
+      return failure;
+    }
+  }
+
+  /**
    * Ends the run, a write having found the reader of a stream gone: writes
    * what the write waiting on the output held back is to write, if one is
    * and its stream is still there, as far as it can, and then exits, with
@@ -348,15 +439,17 @@ export class StandardStreams {
   }
 
   /**
-   * Gets the error a write to stdout or stderr which failed is reported as,
-   * having ended the run if it found the reader gone and the host can exit.
+   * Gets the error a write to stdout or stderr which failed is reported as, or
+   * a close of it, having ended the run if it found the reader gone and the
+   * host can exit.
    *
    * @param {number} fd The stream: `1` for stdout, `2` for stderr.
-   * @param {*} error What the host's write threw.
+   * @param {*} error What the host threw.
+   * @param {string} [operation] What failed.
    * @returns {*} What to throw: the error as it is, if it is a `FlanError`
    *   or the engine's own; and otherwise `IoFailed`.
    */
-  #failureOf(fd, error) {
+  #failureOf(fd, error, operation = 'write') {
     if (!(error instanceof FlanError)
         && (error?.code === StandardStreams.#READER_GONE_CODE)
         && !this.#ending && (typeof this.#io.exit === 'function')) {
@@ -364,7 +457,7 @@ export class StandardStreams {
     }
 
     return FlanRuntimeError.ioFailureOf(
-      'write', error, { objectName: (fd === 1) ? 'stdout' : 'stderr' });
+      operation, error, { objectName: (fd === 1) ? 'stdout' : 'stderr' });
   }
 
   /**
@@ -391,9 +484,42 @@ export class StandardStreams {
     }
   }
 
+  /**
+   * Notes what is written to stdout or stderr.
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @param {string|Uint8Array} data What is written.
+   */
+  #noteWritten(fd, data) {
+    if (data.length !== 0) {
+      this.#written.add(fd);
+    }
+  }
+
+  /**
+   * Writes a message, leaving unwritten what can't be written of it.
+   *
+   * @param {() => void} write Function which writes it.
+   */
+  #tryToReport(write) {
+    try {
+      write();
+    } catch (e) {
+      if (!StandardStreams.#isWriteFailure(e)) {
+        throw e;
+      }
+    }
+  }
+
   //
   // Static members
   //
+
+  /**
+   * @type {number} The exit status of a run in which something couldn't be
+   * closed, which no call of the program's told it of.
+   */
+  static CLOSE_FAILED_STATUS = 1;
 
   /**
    * @type {number} The exit status of a run which a write ended by finding
@@ -407,6 +533,9 @@ export class StandardStreams {
    * no message could report.
    */
   static WRITE_FAILED_STATUS = 1;
+
+  /** @type {string} The host's error code for a stream which isn't open. */
+  static #NOT_OPEN_CODE = 'EBADF';
 
   /**
    * @type {string} The host's error code for a write to a pipe whose reader

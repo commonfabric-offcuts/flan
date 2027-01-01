@@ -142,6 +142,34 @@ y
 status 141
 ```
 
+## Closes which fail
+
+A host may be unable to close a file, and some tell of a failed write only then.
+If a call closes the file, the failure is an error of that call:
+[`.close()`](#close), the [`.end()`](./Vat.flan#end) of a vat which had the file
+open, or the [`vats.make()`](./Vats.flan#make) of a path which the file is at.
+
+`flan` and `fvi` report any other themselves, as its message alone. Each is on a
+line of its own on the standard error, in the order in which the files were
+closed, after the error which the run ended with, if it did. The exit status is
+then `1`, whatever the program gave. They are:
+
+* Files which were still open when the program ended, and the file of `fvi`'s
+  `--write-to` or `--append-to`.
+* Files of a vat which ended by itself, or for an error, and so not by a call of
+  `.end()`, and those of the vats beneath it.
+* Files which `.end()` closed, after the first which it couldn't.
+
+Last, the tool closes the standard output, and then the standard error. If it
+can't close the standard output, it reports that in the same way. If it can't
+close the standard error, the exit status is `1`, and there is no message. A
+stream which was never open, and to which nothing was written, is not a failure.
+
+In an [interactive
+session](../../../../../docs/tools/flan.md#interactive-session), what an entry
+leaves to be reported is reported after the entry, and the session goes on. What
+is found as the session ends gives it the status `1`.
+
 ## Closing a standard stream
 
 A program which closes `stdout` or `stderr` closes the standard output or the

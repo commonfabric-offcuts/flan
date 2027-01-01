@@ -45,8 +45,8 @@ use flan::{
 use flan_host::grants::{ProcessFacts, make_session, make_stream_styles};
 use flan_host::run::run_cli;
 use flan_host::streams::{
-    PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, StyleProvider,
-    WRITE_FAILED_STATUS, close_file,
+    CLOSE_FAILED_STATUS, PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams,
+    StyleProvider, WRITE_FAILED_STATUS, close_file, message_of_failure,
 };
 use flan_host::terminal;
 
@@ -659,7 +659,7 @@ fn run_batch(
             write_batch_error(streams, &msg)
         }
     };
-    session.close_opened_files();
+    streams.note_close_failures(&session.finish());
     streams.finish_run(status)
 }
 
@@ -726,7 +726,7 @@ fn run_check(
             break;
         }
     }
-    session.close_opened_files();
+    streams.note_close_failures(&session.finish());
     streams.finish_run(status)
 }
 
@@ -917,6 +917,14 @@ impl<'a> SessionDriver<'a> {
                 ) {
                     self.exit_code = Some(code);
                     return;
+                }
+                // These are what no call told the entry of.
+                for failure in self.session.take_close_failures() {
+                    let message = message_of_failure(&failure);
+                    if write_session_error(self.streams, self.partial, &message).is_err() {
+                        self.exit_code = Some(READER_GONE_STATUS);
+                        return;
+                    }
                 }
                 if self.end_if_stream_closed() {
                     return;
@@ -1261,9 +1269,15 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
         }
     }
 
-    let exit_code = driver.exit_code.unwrap_or(0);
+    let mut exit_code = driver.exit_code.unwrap_or(0);
     driver.leave_prompt_mode();
-    driver.session.close_opened_files();
+    for failure in driver.session.finish() {
+        exit_code = CLOSE_FAILED_STATUS;
+        if streams.is_reader_gone() {
+            break;
+        }
+        let _ = write_session_error(streams, partial, &message_of_failure(&failure));
+    }
     if mode.use_termios && mode.can_edit {
         terminal::finalize_session_termios();
     }
@@ -1571,10 +1585,11 @@ fn run() -> u8 {
         CliAction::UsageError(msg) => {
             let streams = StandardStreams::process(false, None);
             let full = format!("flan: {msg}\nTry `flan --help`.");
-            match streams.write_stderr_line(&full) {
+            let status = match streams.write_stderr_line(&full) {
                 Ok(()) => 2,
                 Err(code) => code,
-            }
+            };
+            streams.end(status)
         }
         CliAction::DebugAst {
             input,
@@ -1583,7 +1598,7 @@ fn run() -> u8 {
             tty,
         } => {
             let streams = StandardStreams::process(true, None);
-            run_debug_ast(
+            let status = run_debug_ast(
                 &input,
                 evaluate,
                 docs,
@@ -1591,7 +1606,8 @@ fn run() -> u8 {
                 stdout_facts,
                 &env_map,
                 &streams,
-            )
+            );
+            streams.end(status)
         }
         CliAction::Eval { program, args, tty } => {
             let streams = StandardStreams::process(true, None).with_batch_partial(
@@ -1665,10 +1681,13 @@ fn run() -> u8 {
                         &streams,
                     )
                 }
-                Err(msg) => match streams.write_stderr_line(&msg) {
-                    Ok(()) => 1,
-                    Err(code) => code,
-                },
+                Err(msg) => {
+                    let status = match streams.write_stderr_line(&msg) {
+                        Ok(()) => 1,
+                        Err(code) => code,
+                    };
+                    streams.end(status)
+                }
             }
         }
         CliAction::Interactive { tty } => {
@@ -1702,7 +1721,7 @@ fn run() -> u8 {
                     .set_interrupt_source(Some(InterruptSource::Static(terminal::sigint_flag())));
             }
             let mut stdin = terminal::RawStdin;
-            run_session(
+            let status = run_session(
                 &mut stdin,
                 &streams,
                 &mut session,
@@ -1719,7 +1738,8 @@ fn run() -> u8 {
                 },
                 terminal::take_sigint,
                 terminal::take_terminal_input,
-            )
+            );
+            streams.end(status)
         }
     }
 }

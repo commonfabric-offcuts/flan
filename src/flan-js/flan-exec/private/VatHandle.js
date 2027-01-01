@@ -165,6 +165,29 @@ export class VatHandle {
   }
 
   /**
+   * Passes on failures to close files of this vat's, or of vats beneath it,
+   * which no call raises, as where the vat ended by itself. The host which made
+   * the first of the vats above this one is given them, to report (see
+   * {@link Vat#takeCloseFailures}).
+   *
+   * @param {ReadonlyArray<FlanError>} failures The failures, in order.
+   */
+  passOn(failures) {
+    if (failures.length === 0) {
+      return;
+    }
+
+    /** @type {VatSide} */
+    let side = this.#side;
+
+    while (side.handle !== null) {
+      side = VatSides.of(side.handle.#callerIotas);
+    }
+
+    side.closeFailures.push(...failures);
+  }
+
+  /**
    * Marks the vat as ended by an interrupt, if it has not ended, leaving what
    * it holds for {@link #end} to release. So several vats may be marked before
    * any ends the vats which it made.
@@ -184,7 +207,7 @@ export class VatHandle {
    */
   endFor(thrown) {
     if (this.#ending !== null) {
-      this.end();
+      this.passOn(this.end());
       return;
     }
 
@@ -211,7 +234,7 @@ export class VatHandle {
     }
 
     if (ending !== null) {
-      this.#end(/** @type {Ending} */ (ending));
+      this.passOn(this.#end(/** @type {Ending} */ (ending)));
     }
   }
 

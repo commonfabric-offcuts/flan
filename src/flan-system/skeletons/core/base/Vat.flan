@@ -85,7 +85,8 @@ export final class Vat extends Object {
   The files of a vat are closed in the order it opened them, and then those of
   the vats which it made. If the host can't close one, the rest are still
   closed, and all the vats ended. Then this raises the error of the first which
-  couldn't be, [`IoFailed`](../../../../../docs/flan/errors.md#iofailed).
+  couldn't be, [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), and
+  the rest are [reported at the end](./OutputStream.flan#closes-which-fail).
 
   ```console
   $ flan
