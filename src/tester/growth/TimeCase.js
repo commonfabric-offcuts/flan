@@ -90,24 +90,6 @@ export class TimeCase {
     new TimeCase('a chain of calls', 4000,
       (n) => `[1]${'.concat([])'.repeat(n)}.length`),
 
-    // Modules. A loader needs something for each part of a name, and the need
-    // has the whole name up to there. So the text of all the needs is in
-    // proportion to the square of the size. To keep that from being most of the
-    // time, the size is small, and there are several vats.
-    new TimeCase('the parts of the names of modules', 50, (n) => {
-      const nameOf = (part) => `${`${part}.`.repeat(n - 1)}${part}`;
-
-      return 'import { flanCode } from core:dataFormats\n'
-        + `const a = flanCode.parse("import { x } from module:${nameOf('b')}\\nexport const y = x", form: @module)\n`
-        + 'const b = flanCode.parse("export const x = 1", form: @module)\n'
-        + 'let i = 0\nwhile (i < 30) {\n'
-        + '  const loader = vats.make().loader\n'
-        + `  let ?need = loader.addModule("${nameOf('a')}", a)\n`
-        + '  while (need?) {\n'
-        + `    if (need[@name] == "${nameOf('b')}") { need = ?loader.addModule(need[@name], b) } else { need = ?loader.addName(need[@name], @plainDirectory) }\n`
-        + '  }\n  i += 1\n}\n=> i';
-    }),
-
     // Literals.
     new TimeCase('array elements', 20000,
       (n) => `[${TimeCase.#list(n, String)}].length`),
@@ -254,6 +236,24 @@ export class TimeCase {
       (n) => `("${'a\u{1f600}'.repeat(n)}" as Array).length`),
     new TimeCase('indexing a string', 15000,
       (n) => `const s = "${'a\u{1f600}'.repeat(n)}"; let i = 0; let c = 0; while (i < s.length) { if (s[i] == #char("a")) { c += 1 }; i += 1 }; => c`),
+
+    // Modules. A loader needs something for each part of a name, and the need
+    // has the whole name up to there. So the text of all the needs is in
+    // proportion to the square of the size. To keep that from being most of the
+    // time, the size is small, and there are several vats.
+    new TimeCase('the parts of the names of modules', 50, (n) => {
+      const nameOf = (part) => `${`${part}.`.repeat(n - 1)}${part}`;
+
+      return 'import { flanCode } from core:dataFormats\n'
+        + `const a = flanCode.parse("import { x } from module:${nameOf('b')}\\nexport const y = x", form: @module)\n`
+        + 'const b = flanCode.parse("export const x = 1", form: @module)\n'
+        + 'let i = 0\nwhile (i < 30) {\n'
+        + '  const loader = vats.make().loader\n'
+        + `  let ?need = loader.addModule("${nameOf('a')}", a)\n`
+        + '  while (need?) {\n'
+        + `    if (need[@name] == "${nameOf('b')}") { need = ?loader.addModule(need[@name], b) } else { need = ?loader.addName(need[@name], @plainDirectory) }\n`
+        + '  }\n  i += 1\n}\n=> i';
+    }),
 
     // Data formats.
     new TimeCase('FVAL1, read', 15000, (n) =>
