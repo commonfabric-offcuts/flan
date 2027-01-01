@@ -367,8 +367,8 @@ See also:
 
 ## References
 
-* [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) and the Unicode Standard,
-  [chapter 3](https://www.unicode.org/versions/latest/core-spec/chapter-3/)
+* [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629.html) and the Unicode Standard,
+  [chapter 3](https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/)
   section 3.9 (Unicode Encoding Forms): UTF-8 and its well-formedness rules,
   which the encoding section requires.
 * The Unicode Standard: code points, surrogates, and the character categories

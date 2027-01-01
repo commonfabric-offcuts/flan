@@ -9,7 +9,7 @@ const hex = (bytes) =>
 const ascii = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 
 // The vectors of DI Management's "Test vectors for SHA-1, SHA-2 and SHA-3"
-// (https://www.di-mgt.com.au/sha_testvectors.html), all but its longest: the
+// (https://di-mgt.com.au/sha_testvectors.html), all but its longest: the
 // empty message, `"abc"` and the 448-bit message (also the two of NIST's
 // SHA-256 example, `SHA256.pdf`), the 896-bit message, and a million `a`s.
 const VECTORS = [

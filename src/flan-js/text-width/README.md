@@ -58,59 +58,61 @@ zero.
   (5th edition, June 1991; ISO/IEC 6429): the general forms of control
   sequences and control strings, and the string terminator, that the escape
   recognizer follows.
-* Paul Williams, [A parser for DEC's ANSI-compatible video
-  terminals](https://vt100.net/emu/dec_ansi_parser) (vt100.net, modified
-  2017-08-25): the DEC parser state machine, whose control string states end
-  a string at the string terminator, at any other `ESC`, and at `CAN` or
-  `SUB`, take the other C0 controls as payload, and never display the
+* Paul Flo Williams, [A parser for DEC's ANSI-compatible video
+  terminals](https://vt100.net/emu/dec_ansi_parser) (vt100.net, CC BY 4.0,
+  modified 2017-08-25): the DEC parser state machine, whose control string
+  states end a string at the string terminator, at any other `ESC`, and at `CAN`
+  or `SUB`, take the other C0 controls as payload, and never display the
   payload; and whose escape and escape intermediate states take `ESC` with a
   final byte, or with intermediate bytes and a final byte, as one sequence,
   executing the other C0 controls and ignoring `DEL` within it, and reading
   8-bit codes `0xa0` through `0xff` as `0x20` through `0x7f`.
 * xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)
-  document (updated for xterm patch #411): `BEL` ending an OSC, and the
+  document (updated for xterm patch #413): `BEL` ending an OSC, and the
   escape sequences xterm implements, two-byte character set designators such
   as `% 3` and `& 4` among them.
-* xterm's source (Thomas Dickey, `ThomasDickey/xterm-snapshots`, `master` as
-  fetched 2026-11-10), for what xterm does in a control string and in an
-  escape sequence:
-  * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/charproc.c>
-    (`charproc.c` 1.2134): `BEL` ends only an OSC; `ESC`, `CAN`, and `SUB`
+* xterm's source, as of patch #412 (Thomas Dickey, in
+  [`ThomasDickey/xterm-snapshots`](https://github.com/ThomasDickey/xterm-snapshots)),
+  for what xterm does in a control string and in an escape sequence:
+  * [`charproc.c`](https://github.com/ThomasDickey/xterm-snapshots/blob/5c75ead9a75d4b2e666ca06fa94503b5766ed93f/charproc.c):
+    `BEL` ends only an OSC; `ESC`, `CAN`, and `SUB`
     end any control string or escape sequence; `SUB` is displayed as a glyph;
     C1 controls decoded from UTF-8 are ignored; a character above `U+00FF`
     ends an escape sequence, and one of `U+00A0` through `U+00FF` is looked
     up in the escape sequence's table.
-  * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/VTPrsTbl.c>
-    (`VTPrsTbl.c` 1.131): the control string state's table, which takes the
+  * [`VTPrsTbl.c`](https://github.com/ThomasDickey/xterm-snapshots/blob/5c75ead9a75d4b2e666ca06fa94503b5766ed93f/VTPrsTbl.c):
+    the control string state's table, which takes the
     other C0 controls as payload; and the escape state's table and those of
     the escape sequences with intermediate bytes (`esc_table`, `eigtable`,
     `scstable`, and the rest), which take intermediate and final bytes,
     execute the other C0 controls, and ignore `DEL`.
-  * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/ptydata.c>
-    (`ptydata.c` 1.173),
-    <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/ptyx.h>
-    (`ptyx.h` 1.1174), and
-    <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/xterm.man>
-    (`xterm.man` 1.948): UTF-8 decoding and the C1 controls, and the default
+  * [`ptydata.c`](https://github.com/ThomasDickey/xterm-snapshots/blob/5c75ead9a75d4b2e666ca06fa94503b5766ed93f/ptydata.c),
+    [`ptyx.h`](https://github.com/ThomasDickey/xterm-snapshots/blob/5c75ead9a75d4b2e666ca06fa94503b5766ed93f/ptyx.h),
+    and
+    [`xterm.man`](https://github.com/ThomasDickey/xterm-snapshots/blob/5c75ead9a75d4b2e666ca06fa94503b5766ed93f/xterm.man):
+    UTF-8 decoding and the C1 controls, and the default
     terminal identity, which decides how `SUB` is displayed.
-* Other terminals' parsers, `master` or `main` as fetched 2026-11-10, read
-  for where they agree with xterm and where they differ:
+* Other terminals' parsers, each at the commit which `master` or `main` was at
+  on 2026-11-10, read for where they agree with xterm and where they differ:
   * Alacritty's `vte` crate (version 0.15.0):
-    <https://raw.githubusercontent.com/alacritty/vte/master/src/lib.rs> and
-    <https://raw.githubusercontent.com/alacritty/vte/master/src/ansi.rs>, with
-    <https://raw.githubusercontent.com/alacritty/alacritty/master/alacritty_terminal/src/term/mod.rs>
+    [`lib.rs`](https://github.com/alacritty/vte/blob/89c9c22f5b8fcc3feba0a9d9f50a020801e74acc/src/lib.rs)
+    and
+    [`ansi.rs`](https://github.com/alacritty/vte/blob/89c9c22f5b8fcc3feba0a9d9f50a020801e74acc/src/ansi.rs),
+    with Alacritty's
+    [`term/mod.rs`](https://github.com/alacritty/alacritty/blob/aa5d942f46c40184a3f214830ff5f7989f4733a1/alacritty_terminal/src/term/mod.rs)
     for how `SUB` is displayed.
   * WezTerm's `vtparse` crate:
-    <https://raw.githubusercontent.com/wezterm/wezterm/main/vtparse/src/lib.rs>
+    [`lib.rs`](https://github.com/wezterm/wezterm/blob/458a100c1bf4134d36cb5c42dd90e4c8266d9e1a/vtparse/src/lib.rs)
     and
-    <https://raw.githubusercontent.com/wezterm/wezterm/main/vtparse/src/transitions.rs>,
-    with
-    <https://raw.githubusercontent.com/wezterm/wezterm/main/term/src/terminalstate/performer.rs>
+    [`transitions.rs`](https://github.com/wezterm/wezterm/blob/458a100c1bf4134d36cb5c42dd90e4c8266d9e1a/vtparse/src/transitions.rs),
+    with WezTerm's
+    [`performer.rs`](https://github.com/wezterm/wezterm/blob/458a100c1bf4134d36cb5c42dd90e4c8266d9e1a/term/src/terminalstate/performer.rs)
     for how `SUB` is displayed.
   * GNOME VTE:
-    <https://gitlab.gnome.org/GNOME/vte/-/raw/master/src/parser.hh>, with
-    <https://gitlab.gnome.org/GNOME/vte/-/raw/master/src/vteseq.cc> for how
-    `SUB` is displayed.
+    [`parser.hh`](https://gitlab.gnome.org/GNOME/vte/-/blob/1db464a712308a3282a96dcf887a82ec5c830424/src/parser.hh),
+    with
+    [`vteseq.cc`](https://gitlab.gnome.org/GNOME/vte/-/blob/1db464a712308a3282a96dcf887a82ec5c830424/src/vteseq.cc)
+    for how `SUB` is displayed.
 * Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0), the
   pseudo-random number generator the `TextWidth` test transcribes, as the
   tester's `bench/documents.js` does (see the tester's `README.md`).

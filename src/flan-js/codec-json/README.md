@@ -24,7 +24,7 @@ runtime error on writing. Death before confusion!
 
 ## References
 
-* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON.
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html): JSON.
 * [ECMA-404, 2nd edition](https://ecma-international.org/publications-and-standards/standards/ecma-404/):
   the JSON syntax.
 * Microsoft's [`jsonc-parser`](https://github.com/microsoft/node-jsonc-parser):

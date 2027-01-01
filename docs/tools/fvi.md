@@ -1307,7 +1307,7 @@ host, which is specified in `src/flan-system/README.md`.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project: the
   FVJ1 format (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1` and
   `sha256` hash algorithms, through the manual's pages on them.
-* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html): JSON
   (`--read-format=json`, `--write-format=json`, and the `jsonc` variants),
   through the manual's [JSON page](../formats/json.md).
 * POSIX.1-2024 (IEEE Std 1003.1-2024), Base Definitions,

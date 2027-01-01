@@ -51,7 +51,7 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
   Representation": the idea, in Python's strings, of a width for each string by
   the widest character in it, which each piece of a `FlanString` takes up with
   two widths.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), section 5: the base64url
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html), section 5: the base64url
   alphabet and canonical encoding rules followed by `byte_codec`.
 * Nick Galbreath's [`stringencoders`](https://github.com/client9/stringencoders)
   library (MIT license),
@@ -63,24 +63,31 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
   technique only; the code is not a port.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
-  sections 2.5.1 through 2.5.3: the tag and type tag syntaxes and limits.
+  sections
+  [2.5.1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax),
+  [2.5.2](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#252-conventional-reservations),
+  and
+  [2.5.3](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#253-interchange-and-implementation-latitude):
+  the tag and type tag syntaxes and limits.
 * [CORE-MATH](https://core-math.gitlabpages.inria.fr/)'s correctly rounded
   `pow` for binary64, `cr_pow()`, by Tom Hubrecht and Paul Zimmermann:
   `src/binary64/pow/pow.c`, `pow.h`, `dint.h`, and `qint.h` of
-  <https://gitlab.inria.fr/core-math/core-math> at commit
+  [CORE-MATH's source](https://gitlab.inria.fr/core-math/core-math) at commit
   `2ce8a3cef5a8403648c8651010e3e2d6927fc8e9` (2026-12-20), MIT license (see
   [CORE-MATH's license](#core-maths-license)), of which `float_pow` is a port,
   keeping its structure, its tables, and its error bounds; and its `pow.wc`, a
   sample of which `float_pow`'s unit tests check.
 * Tom Hubrecht, Claude-Pierre Jeannerod, and Paul Zimmermann, "Towards a
   correctly-rounded and fast power function in binary64 arithmetic", ARITH
-  2023 (with full proofs at <https://inria.hal.science/hal-04159652>): the
-  algorithm which CORE-MATH's `pow` implements, and the proof that it rounds
-  correctly.
+  2023; and its [extended
+  version](https://inria.hal.science/hal-04159652v2/file/pow.pdf) with the full
+  proofs, by those three with Laurence Rideau and Laurent Théry (HAL preprint
+  hal-04159652v2, 2024): the algorithm which CORE-MATH's `pow` implements, and
+  the proof that it rounds correctly.
 * Christoph Lauter and Vincent Lefèvre, "An efficient rounding boundary test
   for `pow(x, y)` in double precision", IEEE Transactions on Computers 58(2),
-  2009: the detection of exact and halfway powers ported from CORE-MATH's
-  `exact_pow()`.
+  2009 ([DOI](https://doi.org/10.1109/TC.2008.202)): the detection of exact and
+  halfway powers ported from CORE-MATH's `exact_pow()`.
 * [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
   section 6.1.6.1.3, `Number::exponentiate`: the special cases of `float_pow`.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/): its recommended

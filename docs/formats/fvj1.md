@@ -332,7 +332,7 @@ same goes for a hash: FVJ1 writes one exactly when FVAL1 can.
   format, and [section
   1.4.9](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#149-fabrichash)
   there, the tag syntax of a `Hash@1` state's algorithm tag.
-* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
 * ECMA-262 [`Number::toString(x, 10)`
   ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the digits
@@ -341,7 +341,7 @@ same goes for a hash: FVJ1 writes one exactly when FVAL1 can.
   the escaping of a string, which [section
   11.3](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#113-strings)
   of the wire-format specification requires, the same as the JSON page's.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url;
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) section 5: base64url;
   sections 3.2 and 4, its padding; and section 3.5, the zero bits past the
   last whole byte.
 * IEEE 754 binary64: the values of JSON numbers and `SpecialNumber@1`.

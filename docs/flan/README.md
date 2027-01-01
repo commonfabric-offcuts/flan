@@ -163,7 +163,7 @@ More than an inspiration, the [E language](http://www.erights.org/) and the
 object-capability model it embodies, as set out in Mark S. Miller's PhD thesis,
 [_Robust Composition: Towards a Unified Approach to Access Control and
 Concurrency
-Control_](https://papers.agoric.com/papers/robust-composition/abstract) (Johns
+Control_](https://papers.agoric.com/papers/robust-composition/abstract/) (Johns
 Hopkins University, 2006), are the foundation of Flan and the runtime around it.
 The [motto](#the-motto) comes from the same community.
 
