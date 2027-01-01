@@ -310,7 +310,7 @@ export class TailBreaks {
    * @returns {boolean} Whether it is.
    */
   static #isBreak(node, name, mayBeVoid) {
-    if ((node.kind !== 'call') || (node.staticMessage === null)
+    if ((node.kind !== 'call') || (node.message.kind !== 'message')
         || (node.name !== 'break') || (node.keywords !== null)
         || (node.target.kind !== 'varRef') || (node.target.name !== name)) {
       return false;

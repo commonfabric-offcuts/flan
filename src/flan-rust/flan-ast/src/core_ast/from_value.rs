@@ -20,7 +20,7 @@ use crate::core_ast::{
     CoreImportBinding, CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreModuleExport, CoreNode,
     CoreOptionalGuard, CoreProgram, CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct,
     CoreThrow, CoreTry, CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler,
-    NodeKind, NodeSpec, Want, normalize_span,
+    NodeKind, NodeSpec, StaticMessage, Want, normalize_span,
 };
 use crate::stand_ins::class_text_of;
 use crate::{
@@ -5187,14 +5187,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                     if shadow_depth == 0
                         && matches!(c.target.as_ref(), CoreExpr::VarRef(vr) if vr.name == return_breaker)
                     {
-                        let is_bare_return = matches!(
-                            c.message.as_ref(),
-                            CoreExpr::Message(m)
-                                if m.name.as_ascii() == Some("break")
-                                    && m.args.is_empty()
-                                    && m.keywords.is_empty()
-                        );
-                        if is_bare_return {
+                        if c.static_message().is_some_and(StaticMessage::is_bare_break) {
                             continue;
                         }
                         return Err(AstError::at_path(

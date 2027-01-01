@@ -510,13 +510,15 @@ export class Translator {
       }
 
       case 'call': {
-        if (node.staticMessage === null) {
+        // A literal message is translated as what it is, and not as a `Message`
+        // node, as which the checks take it (see `Call.staticMessage`).
+        if (node.message.kind !== 'message') {
           return this.#translateApplication(node, span, inner, scope);
         }
 
         const target = this.#breakTargets.get(node);
 
-        const message      = /** @type {Message} */ (node.staticMessage);
+        const message      = /** @type {Message} */ (node.message);
         const { keywords } = message;
         const messagePath  = message.span?.path ?? inner;
 
@@ -1001,7 +1003,7 @@ export class Translator {
         }
 
         const { target, name } = node;
-        const args              = node.args;
+        const args              = Translator.#writtenArgsOf(node);
 
         if ((args === null) || (node.keywords !== null)) {
           return false;
@@ -1073,7 +1075,7 @@ export class Translator {
 
       case 'call': {
         const { target, name } = node;
-        const args              = node.args;
+        const args              = Translator.#writtenArgsOf(node);
 
         if (args === null) {
           return this.#addOptKeywordPiece(node, inner, scope, pieces);
@@ -1169,6 +1171,7 @@ export class Translator {
   #messagePartsOf(node) {
     if (!this.#standard || (node.kind !== 'call')
         || (node.target.kind !== 'intrinsics')
+        || (node.message.kind !== 'message')
         || (node.name !== Call.MESSAGE_METHOD)
         || (node.keywords !== null)) {
       return null;
@@ -2749,7 +2752,7 @@ export class Translator {
   static #isArrayConversion(node) {
     if ((node.kind !== 'call') || (node.target.kind !== 'intrinsics')
         || (node.name !== Intrinsics.AS_METHOD) || (node.keywords !== null)
-        || (node.args?.length !== 2)) {
+        || (Translator.#writtenArgsOf(node)?.length !== 2)) {
       return false;
     }
 
@@ -2757,7 +2760,8 @@ export class Translator {
 
     return (type.kind === 'call') && (type.target.kind === 'intrinsics')
       && (type.name === `${Call.GETTER_PREFIX}Array`)
-      && (type.keywords === null) && (type.args?.length === 0);
+      && (type.keywords === null)
+      && (Translator.#writtenArgsOf(type)?.length === 0);
   }
 
   /**
@@ -2857,7 +2861,7 @@ export class Translator {
     if (!def.opt || def.mutable
         || (test.kind !== 'isVoid') || !isRef(test.expr) || !isEmpty
         || (elseNode === null) || (elseNode.kind !== 'call')
-        || (elseNode.staticMessage === null)
+        || (elseNode.message.kind !== 'message')
         || (elseNode.target.kind !== 'intrinsics')
         || (elseNode.name !== 'array') || (elseNode.keywords !== null)
         || (/** @type {*} */ (elseNode.args).length !== 1)
@@ -2895,6 +2899,18 @@ export class Translator {
     return ((resultGuard === null) || (resultGuard === resultGuardRef))
       ? path
       : (resultGuard.span?.path ?? path);
+  }
+
+  /**
+   * Gets the arguments of a call whose message is a `Message` node, which is how
+   * a parse gives every call of a shape which has a translation of its own.
+   *
+   * @param {Call} node The call.
+   * @returns {?ReadonlyArray<FlanExpression>} The arguments, or `null` if the
+   *   message is any other expression, a literal one included.
+   */
+  static #writtenArgsOf(node) {
+    return (node.message.kind === 'message') ? node.args : null;
   }
 
   /**

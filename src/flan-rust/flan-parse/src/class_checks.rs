@@ -10,10 +10,9 @@ use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
-    CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
+    CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet, StaticMessage,
 };
 use flan_ast::{CLASS_NAME, THIS_NAME, shown_name_of};
-use flan_data_model::Value;
 use flan_util::{
     FlanStringAtom, Span, content_of_string, lone_name_text_of_atom, name_text_of_atom,
 };
@@ -117,36 +116,6 @@ fn static_ref_text(target: &CoreExpr, name: &FlanStringAtom) -> String {
         _ => "...".to_string(),
     };
     format!("{shown}.{}", name_text_of_atom(name))
-}
-
-/// The name of the method which a call calls, given its message, if the program fixes it
-/// (`Call.name`): that of a `Message` node, or a literal one from which a message is made as the
-/// program runs. A message which is a literal isn't looked into: it's an expression like any other,
-/// whose value isn't known before the program runs.
-pub(crate) fn call_method_name_of(message: &CoreExpr) -> Option<&FlanStringAtom> {
-    match message {
-        CoreExpr::Message(m) => Some(&m.name),
-        CoreExpr::Call(c)
-            if matches!(c.target.as_ref(), CoreExpr::Intrinsics)
-                && matches!(
-                    c.message.as_ref(),
-                    CoreExpr::Message(m)
-                        if m.name.as_ascii() == Some("message")
-                            && m.keywords.is_empty()
-                            && (2..=3).contains(&m.args.len())
-                ) =>
-        {
-            if let CoreExpr::Message(m) = c.message.as_ref()
-                && let CoreExpr::Literal(lit) = &m.args[0]
-                && let Value::Symbol(sym) = &lit.value
-            {
-                Some(sym.as_atom())
-            } else {
-                None
-            }
-        }
-        _ => None,
-    }
 }
 
 /// Compact bitset for tracking instance/static variables (bits `0..var_count`)
@@ -2070,16 +2039,6 @@ fn has_static_member_fn_guards(
     false
 }
 
-/// Whether the message of a call of the breaker of `return` is that of one with no value.
-fn is_bare_return(message: &CoreExpr) -> bool {
-    match message {
-        CoreExpr::Message(m) => {
-            m.name.as_ascii() == Some("break") && m.args.is_empty() && m.keywords.is_empty()
-        }
-        _ => false,
-    }
-}
-
 /// Mirrors JS `ClassRefs.hasInitPhase`.
 pub(crate) fn has_init_phase(
     expr: &CoreExpr,
@@ -3518,7 +3477,7 @@ fn check_core_classes_in_expr(
                     }
                     CoreExpr::Call(c) => {
                         if let Some(class_idx) = checker.returning_class_of(c) {
-                            if !is_bare_return(&c.message) {
+                            if !c.static_message().is_some_and(StaticMessage::is_bare_break) {
                                 checker.on_return_value(
                                     class_idx,
                                     opt_span_or(c.span.as_ref(), here),
@@ -3530,7 +3489,7 @@ fn check_core_classes_in_expr(
                             // `super` as call target is claimed by the call.
                             stack.push(Frame::Expr(&c.message, here));
                         } else if checker.is_class_word(&c.target) {
-                            let shown = call_method_name_of(&c.message);
+                            let shown = c.method_name();
                             checker.on_class_side_call(
                                 &c.target,
                                 shown,

@@ -6,6 +6,7 @@ import { FlanParser } from '@this/flan-parse';
 
 import { Call } from '#x/Call';
 import { Literal } from '#x/Literal';
+import { Message } from '#x/Message';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -122,11 +123,26 @@ describe('Call', () => {
     expect(call.args).not.toBe(args);
   });
 
-  test('has no name or arguments where its message is a literal', () => {
-    const call = new Call(VarRef.of('k'), Literal.of(evaluate('#.break(1)')));
+  test('gives a literal message as the `Message` node which says the same', () => {
+    const message = Literal.of(evaluate('#.m(1, "b", k: [2])'));
+    const call    = new Call(VarRef.of('x'), message);
+
+    expect(call.message).toBe(message);
+    expect(call.name).toBe('m');
+    expect(call.argsAreLiterals).toBe(true);
+    expect(call.args?.map((a) => a.kind)).toEqual(['literal', 'literal']);
+    expect(call.keywords?.[0]).toBe('k');
+    expect(call.staticMessage).toEqual(Message.of('m',
+      [Literal.of(evaluate('1')), Literal.of(evaluate('"b"'))], null,
+      ['k', Literal.of(evaluate('[2]'))]));
+  });
+
+  test('has no name or arguments where its message is a literal of another class', () => {
+    const call = new Call(VarRef.of('x'), Literal.of(evaluate('1')));
 
     expect(call.name).toBeNull();
     expect(call.args).toBeNull();
+    expect(call.keywords).toBeNull();
     expect(call.staticMessage).toBeNull();
   });
 

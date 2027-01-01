@@ -852,17 +852,13 @@ fn check_core_loop_breaks_impl(
                         if let CoreExpr::VarRef(v) = c.target.as_ref()
                             && is_loopless(&v.name, &scopes, fn_boundary)
                         {
-                            let single_var_arg = match c.message.as_ref() {
-                                CoreExpr::Message(m)
-                                    if m.args.len() == 1 && m.keywords.is_empty() =>
-                                {
-                                    match &m.args[0] {
-                                        CoreExpr::VarRef(av) => Some(&av.name),
-                                        _ => None,
-                                    }
-                                }
-                                _ => None,
-                            };
+                            let single_var_arg = c
+                                .static_message()
+                                .filter(|m| m.arg_count() == 1 && !m.has_keywords())
+                                .and_then(|m| match m.arg_exprs() {
+                                    [CoreExpr::VarRef(av)] => Some(&av.name),
+                                    _ => None,
+                                });
                             let err_span = opt_span_or(v.span.as_ref(), here);
                             on_problem(make_err(
                                 &v.name,
@@ -1012,39 +1008,14 @@ fn format_ignored_break(breaker_name: &FlanStringAtom) -> String {
     }
 }
 
-/// Checks whether a call's message is a `break` call that passes a value
-/// (matching JS `IgnoredResults.#breakIn`). As in `call_method_name_of()`, a message which is a
-/// literal isn't looked into.
-fn is_break_call_with_value(message: &CoreExpr) -> bool {
-    match message {
-        CoreExpr::Message(m) => m.name.as_ascii() == Some("break") && !m.args.is_empty(),
-        CoreExpr::Call(c)
-            if matches!(c.target.as_ref(), CoreExpr::Intrinsics)
-                && matches!(
-                    c.message.as_ref(),
-                    CoreExpr::Message(m)
-                        if m.name.as_ascii() == Some("message")
-                            && m.keywords.is_empty()
-                            && (2..=3).contains(&m.args.len())
-                ) =>
-        {
-            // A message made at run time may have an argument, whatever its arguments are made
-            // from.
-            matches!(
-                c.message.as_ref(),
-                CoreExpr::Message(m)
-                    if matches!(
-                        &m.args[0],
-                        CoreExpr::Literal(lit)
-                            if matches!(
-                                &lit.value,
-                                Value::Symbol(sym) if sym.as_ascii() == Some("break")
-                            )
-                    )
-            )
-        }
-        _ => false,
-    }
+/// Checks whether a call is one of `break` which may pass a value (matching JS
+/// `IgnoredResults.#breakIn`). A message made at run time may have an argument, whatever its
+/// arguments are made from.
+fn is_break_call_with_value(call: &CoreCall) -> bool {
+    call.method_name().is_some_and(|n| n.as_ascii() == Some("break"))
+        && call
+            .static_message()
+            .is_none_or(|message| message.arg_count() != 0)
 }
 
 /// What a function is, as far as [`check_core_ignored_results`] goes.
@@ -1356,7 +1327,7 @@ fn check_core_ignored_results_impl(
                     CoreExpr::Call(c) => {
                         if let CoreExpr::VarRef(v) = c.target.as_ref()
                             && breaker_scopes.get(&v.name) == Some(Some(true))
-                            && is_break_call_with_value(&c.message)
+                            && is_break_call_with_value(c)
                         {
                             breaks.insert(here.and_then(|span| span.start));
                             on_problem(make_problem(
@@ -1635,7 +1606,7 @@ impl<'a> PlainVoids<'a> {
 
     /// Checks what is directly in a call.
     fn check_call(&mut self, call: &'a CoreCall) {
-        let CoreExpr::Message(message) = &*call.message else {
+        let Some(message) = call.static_message() else {
             let use_desc = match made_call_name(&call.message) {
                 Some(name) => void_receiver_use(name),
                 None => "the receiver of an applied message",
@@ -1644,12 +1615,12 @@ impl<'a> PlainVoids<'a> {
             self.check(&call.message, "a message to apply", "");
             return;
         };
-        let name = message.name.as_ascii().unwrap_or("");
+        let name = message.name().as_ascii().unwrap_or("");
 
         if matches!(&*call.target, CoreExpr::Intrinsics) {
             let use_desc = match name {
                 "interpolate" => {
-                    for hole in message.args.iter().skip(1) {
+                    for hole in message.arg_exprs().iter().skip(1) {
                         self.note_hole(hole);
                     }
                     return;
@@ -1660,7 +1631,7 @@ impl<'a> PlainVoids<'a> {
                 _ if name.starts_with("infix ") => VOID_OPERAND,
                 _ => VOID_ARG,
             };
-            for arg in &message.args {
+            for arg in message.arg_exprs() {
                 self.check(arg, use_desc, "");
             }
             return;
@@ -1672,7 +1643,7 @@ impl<'a> PlainVoids<'a> {
             && let Some((use_desc, form)) = escape_of(&v.name)
         {
             self.escape_start = call.span.as_ref().and_then(|span| span.start);
-            for arg in &message.args {
+            for arg in message.arg_exprs() {
                 self.check(arg, use_desc, format!("; to give none, write `{form}`"));
             }
             self.escape_start = None;
@@ -1682,11 +1653,11 @@ impl<'a> PlainVoids<'a> {
                 "op [..]" | "op [..!]" => "a slice bound",
                 _ => VOID_ARG,
             };
-            for arg in &message.args {
+            for arg in message.arg_exprs() {
                 self.check(arg, use_desc, "");
             }
         }
-        for (_, value) in &message.keywords {
+        for (_, value) in message.keyword_exprs() {
             self.check(value, VOID_KEYWORD_ARG, "");
         }
     }
@@ -1701,12 +1672,12 @@ impl<'a> PlainVoids<'a> {
             let CoreExpr::Call(call) = expr else {
                 continue;
             };
-            let CoreExpr::Message(message) = &*call.message else {
+            let Some(message) = call.static_message() else {
                 continue;
             };
             if matches!(&*call.target, CoreExpr::Intrinsics) {
                 self.holes.insert(std::ptr::from_ref(&**call));
-                for pair in message.args.as_chunks::<2>().0 {
+                for pair in message.arg_exprs().as_chunks::<2>().0 {
                     if let CoreExpr::Literal(key) = &pair[0]
                         && let Value::Symbol(key) = &key.value
                         && key.as_atom().as_ascii() == Some("keywords")
@@ -1714,8 +1685,8 @@ impl<'a> PlainVoids<'a> {
                         waiting.push(&pair[1]);
                     }
                 }
-            } else if message.name.as_ascii() == Some("overlay") {
-                waiting.extend(&message.args);
+            } else if message.name().as_ascii() == Some("overlay") {
+                waiting.extend(message.arg_exprs());
             }
         }
     }
@@ -1730,17 +1701,12 @@ fn made_call_name(message: &CoreExpr) -> Option<&str> {
     if call.span.is_some() || !matches!(&*call.target, CoreExpr::Intrinsics) {
         return None;
     }
-    let CoreExpr::Message(making) = &*call.message else {
-        return None;
-    };
-    if making.name.as_ascii() != Some("message") {
+    let making = call.static_message()?;
+    if making.name().as_ascii() != Some("message") {
         return None;
     }
-    match making.args.first()? {
-        CoreExpr::Literal(name) => match &name.value {
-            Value::Symbol(name) => Some(name.as_atom().as_ascii().unwrap_or("")),
-            _ => None,
-        },
+    match making.arg_value(0)? {
+        Value::Symbol(name) => Some(name.as_atom().as_ascii().unwrap_or("")),
         _ => None,
     }
 }

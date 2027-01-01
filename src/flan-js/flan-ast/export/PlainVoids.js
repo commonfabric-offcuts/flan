@@ -191,9 +191,9 @@ export class PlainVoids {
    * @param {CheckVoid} check As in {@link #checkIn}.
    */
   static #checkCall(node, holes, check) {
-    const { message, target } = node;
+    const { message, staticMessage, target } = node;
 
-    if (message.kind !== 'message') {
+    if (staticMessage === null) {
       const name = PlainVoids.#madeNameElseNull(message);
 
       check(target, (name === null)
@@ -204,7 +204,7 @@ export class PlainVoids {
       return;
     }
 
-    const { args, name } = message;
+    const { args, name } = staticMessage;
 
     if (target.kind === 'intrinsics') {
       if (name === Intrinsics.INTERPOLATE_METHOD) {
@@ -285,7 +285,7 @@ export class PlainVoids {
    * @returns {boolean} Whether it is.
    */
   static #isEscape(node) {
-    return (node.target.kind === 'varRef') && (node.message.name === Block.BREAK_METHOD)
+    return (node.target.kind === 'varRef') && (node.name === Block.BREAK_METHOD)
       && node.target.name.startsWith(Block.breakerNameOf(''));
   }
 
@@ -313,12 +313,12 @@ export class PlainVoids {
   static #madeNameElseNull(message) {
     if ((message.kind !== 'call') || (message.span !== null)
         || (message.target.kind !== 'intrinsics')
-        || (message.message.kind !== 'message')
-        || (message.message.name !== Call.MESSAGE_METHOD)) {
+        || (message.staticMessage === null)
+        || (message.name !== Call.MESSAGE_METHOD)) {
       return null;
     }
 
-    const name = message.message.args[0];
+    const name = message.args[0];
 
     return ((name?.kind === 'literal') && (name.value.typeName === 'symbol'))
       ? name.value.string
@@ -334,11 +334,11 @@ export class PlainVoids {
    * @param {Set<FlanNode>} holes Where to note them.
    */
   static #noteHole(node, holes) {
-    if ((node.kind !== 'call') || (node.message.kind !== 'message')) {
+    if ((node.kind !== 'call') || (node.staticMessage === null)) {
       return;
     }
 
-    const { args } = node.message;
+    const { args } = node;
 
     if (node.target.kind === 'intrinsics') {
       holes.add(node);
@@ -349,7 +349,7 @@ export class PlainVoids {
           PlainVoids.#noteHole(args[i + 1], holes);
         }
       }
-    } else if (node.message.name === 'overlay') {
+    } else if (node.name === 'overlay') {
       for (const piece of args) {
         PlainVoids.#noteHole(piece, holes);
       }

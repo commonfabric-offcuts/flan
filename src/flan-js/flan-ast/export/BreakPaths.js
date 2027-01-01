@@ -267,7 +267,7 @@ export class BreakPaths {
    */
   static #isBreak(node, name) {
     return (node.kind === 'call')
-      && (node.staticMessage !== null)
+      && (node.message.kind === 'message')
       && (node.name === 'break')
       && (node.keywords === null)
       && (/** @type {ReadonlyArray<*>} */ (node.args).length <= 1)
@@ -285,14 +285,14 @@ export class BreakPaths {
    * @returns {?string} The name, or `null` if the tree does not have it.
    */
   static #methodNameElseNull(node) {
-    if (node.staticMessage !== null) {
+    if (node.message.kind === 'message') {
       return node.name;
     }
 
     const message = /** @type {*} */ (node.message);
 
     if ((message.kind !== 'call') || (message.target.kind !== 'intrinsics')
-        || (message.staticMessage === null) || (message.name !== 'message')) {
+        || (message.message.kind !== 'message') || (message.name !== 'message')) {
       return null;
     }
 
