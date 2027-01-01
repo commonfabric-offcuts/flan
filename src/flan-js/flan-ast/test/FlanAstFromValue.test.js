@@ -135,7 +135,7 @@ describe('FlanAst.fromValue()', () => {
       ['static blocks', 'unused class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }'],
       ['class expressions', 'const P = class { public m() => 1 }; const Q = (class N extends P {}); => Q'],
       ['final methods', 'class P { final public m() => 1; static final public s() => 2 }; => P'],
-      ['member classes', 'class P { const n = 1; class I { public g() => n }; unused static class S {}; public m() => new I().g() }; => P']
+      ['member classes', 'class P { const n = 1; class I { public g() => n }; unused static class S {}; unused final class F {}; unused static final class G {}; public m() => new I().g() }; => P']
     ])('%s', (label_unused, text) => {
       const ast    = FlanParser.parseBlock(text, 'prog.flan');
       const asText = Fval1Stringifier.stringify(ast);

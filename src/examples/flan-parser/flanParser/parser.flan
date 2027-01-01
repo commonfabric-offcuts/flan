@@ -3820,13 +3820,13 @@ export class Parser {
     } else if (word == "class") {
       parseMemberClass()
     } else if (word == "final") {
-      checkUnmarked()
       at += 1
       checkFirst("static", word)
 
       const next = peek(line)
 
       if (next[@text] == "public") {
+        checkUnmarked()
         parseNamed(true)
       } else if (next[@text] == "class") {
         at -= 1
