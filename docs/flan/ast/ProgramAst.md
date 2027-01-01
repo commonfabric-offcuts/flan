@@ -11,12 +11,20 @@ type ProgramAst = #core.flan.ast.Program@1 {
 ```
 
 `core.flan.ast.Program@1`: a [program](../programs.md#programs), the root of
-the AST a program parses to, and never inside another node. Its `imports`
-bind their names
-around its `body` (each, as a `const` would, to what its source binds; see
-[`Import`](./ImportAst.md)), found once, when the program is prepared for
-evaluation, before anything is evaluated; the body is a scope inside
-theirs, so a name the body binds hides an import of the same name.
+the AST a program parses to, and never inside another node. Its `imports` bind
+their names around its `body` (each, as a `const` would, to what its source
+binds; see [`Import`](./ImportAst.md)), found once, when the program is prepared
+for evaluation, before anything is evaluated.
+
+No import has a name which the body declares at its top: in the `vars` or the
+`funcs` of the `Block` which the body is, or for a top-level program, as an
+argument of the function which it is or in the `Block` in that. A scope inside
+the top, such as a nested `Block`, may bind the name again, which hides the
+import there.
+
+In text, no declaration at the program's top may have an import's name, even one
+which a parse puts in a nested `Block`, as it does one after a statement (see
+[from text to nodes](./from-text.md)).
 
 What the body is depends on how the program is run. For a program which `flan`
 runs, it is a [`Block`](./BlockAst.md), which has no braces in the text (or, for

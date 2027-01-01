@@ -26,8 +26,9 @@ other means. Before it is evaluated, the value is checked against the
   it.
 * The rules which span fields hold: no name defined twice in a block's
   `vars` and `funcs`, nor in a program's `imports` (a namespace's name
-  among them); a `Program`'s `project` a record of the form which its text would
-  have to have (see [declaring a project](../imports.md#declaring-a-project)),
+  among them), nor by one of those and at the [top of its
+  `body`](./ProgramAst.md); a `Program`'s `project` a record of the form which
+  its text would have to have (see [declaring a project](../imports.md#declaring-a-project)),
   and not present if it has `exports`; no two of its `moduleExports` with one
   `name`, and each `name` an identifier; an `Import`'s `source` of the form
   <code><i>scheme</i>:<i>path</i></code>, and its `bindings` with no `id`
