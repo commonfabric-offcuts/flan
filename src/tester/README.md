@@ -129,8 +129,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `TreeSitterCliRelease.js`; with `--digests`, gets the checksums of another
   version, for changing it.
 * `build/WasmToolsRelease.js`: the versions of `wasm-tools` and `wasmtime` that
-  CI runs, which are the oldest that the project supports, and the SHA-256 of
-  the archive of each for each kind of runner.
+  CI runs, and the SHA-256 of the archive of each for each kind of runner.
 * `build/wasm-tools.js`: with `--fetch`, from `.github/actions/setup` only,
   downloads one of those tools and checks it against the checksum in
   `WasmToolsRelease.js`; with `--digests`, gets the checksums of another version,

@@ -377,20 +377,20 @@ nodeVersionLabel='26 or later'
 npmMinVersion='11'
 pythonMinVersion='3.6'
 rustMinVersion='1.99'
+wasmtimeMinVersion='50'
 
-# Prints the oldest supported version of `wasm-tools` or `wasmtime`, which is the
-# one that CI runs, and is written where the checksums of its release are. Node
-# may be what is missing, so this does not use it.
-function wasm-tool-min-version {
-    local tool="$1"
+# Prints the oldest supported version of `wasm-tools`, which is the one that CI
+# runs, and is written where the checksums of its release are. Node may be what
+# is missing, so this does not use it.
+function wasm-tools-min-version {
     local version
     version="$(sed -n \
-        "s/^.* = new WasmToolsRelease('${tool}', '\([0-9.]*\)', {\$/\1/p" \
+        "s/^.* = new WasmToolsRelease('wasm-tools', '\([0-9.]*\)', {\$/\1/p" \
         "${srcDir}/tester/build/WasmToolsRelease.js")"
 
     if [[ ${version} == '' ]]; then
-        echo "Cannot read the version of \`${tool}\` in" \
-            'src/tester/build/WasmToolsRelease.js.' 1>&2
+        echo 'Cannot read the version in src/tester/build/WasmToolsRelease.js.' \
+            1>&2
         return 1
     fi
 
@@ -616,15 +616,14 @@ function tool-is-present {
             ;;
         wasm-tools)
             local least
-            least="$(wasm-tool-min-version wasm-tools)" || exit "$?"
+            least="$(wasm-tools-min-version)" || exit "$?"
             use-dev-setup
             version-at-least "$(wasm-tools --version 2>/dev/null)" "${least}"
             ;;
         wasmtime)
-            local least
-            least="$(wasm-tool-min-version wasmtime)" || exit "$?"
             use-dev-setup
-            version-at-least "$(wasmtime --version 2>/dev/null)" "${least}"
+            version-at-least "$(wasmtime --version 2>/dev/null)" \
+                "${wasmtimeMinVersion}"
             ;;
         cc)
             cc-is-present
@@ -1136,14 +1135,13 @@ function check-wasm-tool {
 
 function check-wasm-tools {
     local least
-    least="$(wasm-tool-min-version wasm-tools)" || exit "$?"
+    least="$(wasm-tools-min-version)" || exit "$?"
     check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools' "${least}"
 }
 
 function check-wasmtime {
-    local least
-    least="$(wasm-tool-min-version wasmtime)" || exit "$?"
-    check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli' "${least}"
+    check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli' \
+        "${wasmtimeMinVersion}"
 }
 
 # Whether a C compiler is at hand as `cc`. On macOS, `/usr/bin/cc` is there

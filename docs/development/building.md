@@ -575,9 +575,10 @@ on 1.99.1.
   support period and has a new release every few weeks; 1.262 (October
   2026) is the oldest the checks have been run on.
 * `wasmtime`: runs the `wasip2` build of the `fvi` CLI, in
-  `scripts/dev-conformance --wasm`. Version 51.0.2 or later. Wasmtime supports
-  its two newest releases, which are 51 and 52 as of January 2027, and its
-  long-term-support releases.
+  `scripts/dev-conformance --wasm`. Version 50 or later. Wasmtime supports
+  its two newest releases and its long-term-support releases (36 and 48, as
+  of November 2026); 50, the current release, is the oldest the checks have
+  been run on.
 
 The component is built with `wit-bindgen` for the plain `wasm32-wasip2`
 target, so it needs no tool beyond these and the target.
@@ -592,8 +593,8 @@ Install them:
 
 ### Updating the supported versions of Rust and the WASM tools
 
-The oldest supported versions are `rustMinVersion` in
-`scripts/lib/dev-common.sh`, and those of the WASM tools in
+The oldest supported versions are `rustMinVersion` and `wasmtimeMinVersion` in
+`scripts/lib/dev-common.sh`, and that of `wasm-tools` in
 `src/tester/build/WasmToolsRelease.js`, plus the text of the two sections above.
 
 * When a tool's own project drops a version, raise the oldest supported
@@ -603,16 +604,19 @@ The oldest supported versions are `rustMinVersion` in
 * When the project comes to use a feature that the oldest supported version
   lacks, raise it to the version with the feature, and name the feature in
   the tool's section as what sets it.
-* To change that of `wasm-tools` or `wasmtime`, run <code>node
-  src/tester/build/wasm-tools.js --digests <i>tool</i> <i>version</i></code>,
-  which fetches the archive of that release for each kind of runner, checks that
-  its SHA-256 is the one which GitHub lists for it in the release, and prints
-  what to put in `WasmToolsRelease.js`. CI runs that version, downloaded by the
-  same script, which checks the archive against the SHA-256 there and against
-  nothing fetched with it; if they differ, that is an error, and nothing is
-  kept. The project also publishes an attestation of how each archive was built,
-  which <code>gh attestation verify <i>archive</i> --repo
-  bytecodealliance/<i>tool</i></code> checks, given a downloaded archive.
+* Once that of `wasmtime` is changed, so is the one which CI runs, to the newest
+  release of the same number (the newest 51.0, for 51). It is in
+  `WasmToolsRelease.js` too.
+* To change that of `wasm-tools`, or the `wasmtime` which CI runs, run
+  <code>node src/tester/build/wasm-tools.js --digests <i>tool</i>
+  <i>version</i></code>, which fetches the archive of that release for each kind
+  of runner, checks that its SHA-256 is the one which GitHub lists for it in the
+  release, and prints what to put in `WasmToolsRelease.js`. CI runs that
+  version, downloaded by the same script, which checks the archive against the
+  SHA-256 there and against nothing fetched with it; if they differ, that is an
+  error, and nothing is kept. The project also publishes an attestation of how
+  each archive was built, which <code>gh attestation verify <i>archive</i>
+  --repo bytecodealliance/<i>tool</i></code> checks, given a downloaded archive.
 * To lower one, run the checks that use the tool on the older version
   first (`scripts/dev-check --full`), and only to a version its own project
   still supports.
@@ -942,8 +946,8 @@ and every job for a pull request from a fork runs on a standard runner.
 
 Node is of the release line that the standalone binary holds (see "The
 Node of the standalone build" below), the Rust toolchain is `rustup`'s
-`stable`, and `wasm-tools` and `wasmtime` are the oldest supported versions (see
-"WASM tooling" above). The runs cache what `scripts/dev-install-deps` installs,
+`stable`, `wasm-tools` is the oldest supported version, and `wasmtime` the
+newest release of the oldest supported number (see "WASM tooling" above). The runs cache what `scripts/dev-install-deps` installs,
 and Cargo's build output, keyed on the lockfiles. The install step checks
 what a cache restored against the lockfiles as they stand, so a stale cache
 costs time and nothing else.

@@ -1,10 +1,11 @@
 /**
- * The release of each WASM tool that CI runs, which is the oldest that the
- * project supports: its version, with the SHA-256 of its archive for each kind
- * of runner. This is the one place where the versions and the checksums are
- * written. `wasm-tools.js` downloads and checks by it, and
- * `scripts/lib/dev-common.sh` reads the versions from the text of this file, to
- * check what is installed. "Updating the supported versions of Rust and the
+ * The release of each WASM tool that CI runs: its version, with the SHA-256 of
+ * its archive for each kind of runner. This is the one place where those are
+ * written. `wasm-tools.js` downloads and checks by it. That of `wasm-tools` is
+ * the oldest that the project supports, which `scripts/lib/dev-common.sh` reads
+ * from the text of this file, to check what is installed. That of `wasmtime` is
+ * the newest of the oldest line of releases that the project supports, which
+ * that script has itself. "Updating the supported versions of Rust and the
  * WASM tools" in `docs/development/building.md` states how to change them.
  */
 export class WasmToolsRelease {
