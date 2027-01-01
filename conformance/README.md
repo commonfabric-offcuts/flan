@@ -44,9 +44,8 @@ The top level groups the areas by what their cases are mostly about:
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), every value's class and the
   class tree (`flan/classes/`), how `as` and `instanceof` are combined with each
-  other and with other operators (`flan/coercion/coercion-cluster/`), the
-  streams and their
-  printing (`flan/streams/`), terminal palettes, `core.tty`
+  other and with other operators (`flan/coercion/coercion-cluster`), the
+  streams and their printing (`flan/streams/`), terminal palettes, `core:tty`
   (`flan/coreTty/`), the system Flan modules' functions
   (`flan/systemFlan/`), `core:options`' parsing of a command's arguments
   (`flan/coreOptions/`), expressions which produce `void`
@@ -659,11 +658,11 @@ converter writes:
     expecting `"Record"` and `.size` expecting `n`; these are written
     compact.
   * `{"holes": k}` at index `i` becomes
-    <code>value<i>array</i>&#91;i&#93; ?? @hole</code> and
-    <code>value<i>array</i>&#91;i + k - 1&#93; ?? @hole</code>, each
-    expecting `@hole` (a bracket form gives `void` for a hole), written
-    compact, and the array gets `.size` expecting its length minus its
-    holes.
+    <code><i>array</i>&#91;<i>i</i>&#93; ?? @hole</code> and
+    <code><i>array</i>&#91;<i>i + k - 1</i>&#93; ?? @hole</code>, where
+    _array_ is the expression for the array, such as `it[2]`, each expecting
+    `@hole` (a bracket form gives `void` for a hole), written compact, and the
+    array gets `.size` expecting its length minus its holes.
   * `{"pickle": "T"}` and `{"unknown": "T"}` both become
     `.class.name.string` expecting `"Pickle"` and `.tag.string` expecting
     `"T"`, since a pickle of a `labs` type and an unknown tag are the same

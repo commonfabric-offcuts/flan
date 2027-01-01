@@ -40,7 +40,6 @@ writing it.
   terminal, its width, whether results are written as they are made, the
   color depth, and the color mode (and whether deciding it needs the
   terminal's background color, which the caller asks for).
-
 * `vatFiles.flan` -- Giving a vat its code from files, for `vats.make()` of a
   path: how the names of a project's modules map to the paths of files, and what
   is wrong with those, in the words of `flan`.

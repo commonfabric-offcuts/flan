@@ -16,7 +16,7 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   `debug` writer for data values.
 * `flan-tty/`: pure-Rust terminal colors, light/dark palettes, ANSI SGR
   wrapping renderer, OSC 11 / DA1 reply scanner, and `--tty` policy.
-* `flan-ast/`: typed surface AST and canonical 26-node `core.flan.ast.*@1` AST
+* `flan-ast/`: typed surface AST and canonical 27-node `core.flan.ast.*@1` AST
   definitions with code-point source spans, single-source AST schema, iterative
   `CoreAst -> Value` serializer, and iterative drop.
 * `flan-parse/`: streaming Flan lexer, iterative parser (with optional
@@ -24,8 +24,8 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   `Program -> CoreProgram` lowering.
 * `flan-exec/`: runtime values (data values, `iota`, built-in classes and
   metaclasses, `intrinsics`, `stdout`/`stderr`, `stdin`, `fileSystem`,
-  `debugger`, `terminal`, `vats`/`Vat`/`Forwarder`, user-defined classes,
-  `core:guards`, and `core:dataFormats` including `flanCode`), universal
+  `debugger`, `terminal`, `vats`/`Vat`/`Loader`/`Forwarder`, user-defined
+  classes, `core:guards`, and `core:dataFormats` including `flanCode`), universal
   prelude, built-in operators and core methods, and recursive evaluator with
   persistent `Session` (call-depth limits: 512 frames per vat and 4,096 frames
   total across all vats).
@@ -54,8 +54,8 @@ sets), and `scripts/dev-build` collects the deliverables into
 `out/flan-rust/`: `flan`, `fvi`, `fvi.wasm`, `flan.wasm`, and the extracted
 `flan.wit`. They are debug builds, or with its `--release`, release builds,
 which are the ones to use and to time (see "Building" in
-[building](../../docs/development/building.md#building)). The one file a build
-may write here is `Cargo.lock`, which is checked in.
+[building](../../docs/development/building.md#building)). That script writes
+nothing here, and it's an error if the checked-in `Cargo.lock` is out of date.
 
 Both CLIs pass the whole conformance suite. `conformance-xfail.txt` is the list
 of the `flan` commands of the suite which `out/flan-rust/flan` cannot run, each

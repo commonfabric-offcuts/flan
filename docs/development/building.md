@@ -444,8 +444,8 @@ that the first two lack:
   library runs without them, but its measured speeds on Node are those of a Node
   that has them.
 
-So line 26 is the oldest supported, and a version newer than 26 is accepted,
-untested. The checks last ran on 26.12.1.
+So line 26 is the oldest supported, and it is the line which CI runs the checks
+on. A version newer than 26 is accepted, untested.
 
 * macOS: `brew install node`.
 * Linux: your distribution's package, or `nvm`/`fnm`, or NodeSource; whatever
