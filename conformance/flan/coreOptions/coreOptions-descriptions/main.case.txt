@@ -75,6 +75,14 @@ $ flan check.flan '{ options: { a: { long: "a=b" } } }'
 "Argument 1 of `parse()` must be an options description: Option `a`'s `long` is not a name."
 --
 
+$ flan longNames.flan
+[
+  "Argument 1 of `parse()` must be an options description: Option `a`'s `long` is too long: more than 1024 characters.",
+  "ok",
+  "ok"
+]
+--
+
 $ flan check.flan '{ options: { a: { short: "ab" } } }'
 "Argument 1 of `parse()` must be an options description: Option `a`'s `short` is not one character."
 --

@@ -123,7 +123,7 @@ An option's description is a record:
 
 | Key | What it is |
 |:----|:----|
-| `long` | Its long name, a `string`: a name for <code>--<i>name</i></code>, neither empty, nor beginning with `-`, nor holding `=`. |
+| `long` | Its long name, a `string`: a name for <code>--<i>name</i></code>, neither empty, nor beginning with `-`, nor holding `=`. It has at most 1024 characters, as [any symbol](../skeletons/core/base/Symbol.flan#overview-and-semantics) does. |
 | `short` | Its short name, a one-character `string` for <code>-<i>x</i></code>, neither `-` nor `=`. |
 | `takes` | What it takes, if it takes a value: a `string` naming the value as a message reads it (`"a path"`, in ``` `--out` needs a path.```). An option with no `takes` is a **flag**, which takes none. |
 | `optional` | `true` if its value may be left off, the option then given with no value. Only with `takes`; `false` by default. |
@@ -264,6 +264,12 @@ The keys a description may have.
 const DESCRIPTION_KEYS = [@conflicts, @options]
 
 ---
+The most characters an option's `long` may have: as many as a symbol, since the
+options are looked up by it, as a record's key.
+---
+const MAX_LONG_LENGTH = 1024
+
+---
 The values an option's `repeat` may have.
 ---
 const REPEAT_MODES = [@all, @error, @last]
@@ -378,6 +384,8 @@ fn checkOption(key :: Symbol, option) :: void {
     if ((long == "") || long.startsWith(#char("-"))
         || long.locate(#char("="))?) {
       badDescription(`${what}'s $`long$` is not a name.`)
+    } else if (long.length > MAX_LONG_LENGTH) {
+      badDescription(`${what}'s $`long$` is too long: more than ${MAX_LONG_LENGTH} characters.`)
     }
   }
 

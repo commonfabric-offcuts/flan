@@ -34,6 +34,16 @@ $ flan parse.flan -ax
 --
 
 #
+# An argument may be longer than any name of an option can be, which is that of a
+# symbol. `longWords.flan` parses several such words, and writes the tag of each
+# one's problem, and whether the problem has the whole word.
+#
+
+$ flan longWords.flan
+[[@core.problem.CommandOptionUnknown@1,true],[@core.problem.CommandOptionUnknown@1,true],[@core.problem.CommandOptionUnknown@1,false],"ok","ok","ok"]
+--
+
+#
 # A word beginning with one `-` is an option word, a negative number
 # included; `---x` is the long option `-x`.
 #
