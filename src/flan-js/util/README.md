@@ -50,7 +50,9 @@ private `FloatFma`, which gives exactly what the operation gives; private
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url;
   and section 8: base16, the hex digits of `Hex`, read in either case.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv)
-  `src/net-util/export/Base64Url.js`: the shape of the `Base64Url` class.
+  `src/net-util/export/Base64Url.js`: the shape of the `Base64Url` class (by Dan
+  Bornstein, who licenses it here under [this project's
+  license](../../../docs/development/coding-guidelines/README.md#attribution)).
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `base/bytes/src/base64url.ts`: `PortableByteCodec`'s alphabet table and its
   loop of three bytes to four base64url digits, and `HostByteCodec`'s checks on
@@ -143,14 +145,6 @@ private `FloatFma`, which gives exactly what the operation gives; private
 
 ### Possibly recalled
 
-* POSSIBLY-RECALLED: `FloatBits`' count of a 32-bit integer's trailing zero
-  bits, `31 - Math.clz32(u & -u)`, which resembles a common idiom of
-  isolating the lowest set bit; written without a source consulted.
-* POSSIBLY-RECALLED: `FloatBits.leadingZeros64()` and `trailingZeros64()`,
-  which count a 64-bit integer's zero bits from those of the one of its two
-  32-bit halves which is not zero, by `Math.clz32()`, and resemble a common
-  idiom for counting the bits of a 64-bit value in JavaScript; written
-  without a source consulted.
 * POSSIBLY-RECALLED: `FloatFma.#exactFma()` and `#roundToNumber()`, which
   compute `a * b + c` exactly from the integer significands and exponents of
   the three `number`s, as `bigint`s, and round the sum to the nearest
@@ -159,11 +153,13 @@ private `FloatFma`, which gives exactly what the operation gives; private
   polyfills of a fused multiply-add (`Math.fma`), as do the references of the
   tests, the `FloatFma` tests' `referenceFma()`, which computes the same way,
   and the `FloatPow` tests' `nearest()`, which rounds a rational the same
-  way; written without a source consulted.
-* POSSIBLY-RECALLED: `PowFastPath`'s rounding to the nearest integer, ties to
-  even, by `Math.round()` corrected at a tie which it rounds to an odd
-  integer, which resembles common polyfills of `roundeven()`; written without
-  a source consulted.
+  way; written without a source consulted. Neither of two public
+  implementations which it has been compared with computes it this way:
+  OpenJDK's
+  [`Math.fma()`](https://github.com/openjdk/jdk/blob/fa2f4d82f5337afab2291e4757387e4bc328265d/src/java.base/share/classes/java/lang/Math.java),
+  which uses `BigDecimal`, and openlibm's
+  [`s_fma.c`](https://github.com/JuliaMath/openlibm/blob/v0.8.7/src/s_fma.c),
+  which uses pairs of `double`s.
 
 ### CORE-MATH's license
 

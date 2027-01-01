@@ -67,8 +67,8 @@
 # reached, and stops at once if not. Either then installs as
 # above. These are the only operations that change a checked-in lockfile;
 # commit the result. Based on the `lactoserv` project's checked-in lockfiles
-# (https://github.com/danfuzz/lactoserv), with installing and updating
-# separated.
+# (https://github.com/danfuzz/lactoserv, by Dan Bornstein, who licenses it here
+# under this project's license), with installing and updating separated.
 
 # This script is for reaching the network, so it is not restricted (see "No
 # networking" in `scripts/lib/dev-common.sh`).

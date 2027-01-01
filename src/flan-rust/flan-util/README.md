@@ -47,6 +47,14 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
   rules ported in `message_text` and `string_escapes`.
 * Simon Sapin, [The WTF-8 encoding](https://wtf-8.codeberg.page/): generalized
   UTF-8, which `flan_string` encodes and decodes.
+* Compare the Rust standard library's internal WTF-8 modules,
+  [`alloc::wtf8`](https://github.com/rust-lang/rust/blob/1.101.0/library/alloc/src/wtf8/mod.rs)
+  and
+  [`core::wtf8`](https://github.com/rust-lang/rust/blob/1.101.0/library/core/src/wtf8.rs)
+  (MIT OR Apache-2.0), with which `flan_string` shares the names of some methods,
+  such as `code_points()` and `to_string_lossy()`. Their strings hold bytes, and
+  make one character of a pair of surrogates which come together. A `FlanString`
+  holds code points, and leaves the two as they are.
 * [PEP 393](https://peps.python.org/pep-0393/), "Flexible String
   Representation": the idea, in Python's strings, of a width for each string by
   the widest character in it, which each piece of a `FlanString` takes up with
@@ -86,14 +94,6 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/): its recommended
   operation `pow`, correctly rounded, which `float_pow` implements aside from
   ECMA-262's special cases.
-
-### Possibly recalled
-
-* POSSIBLY-RECALLED: `src/flan_string.rs` closely resembles the Rust standard
-  library's internal WTF-8 module (originally by Simon Sapin, MIT OR
-  Apache-2.0): what its builder and its iterator over code points do, some names
-  of methods (`push_code_point`, `to_string_lossy`), and the `Debug` escape
-  formatting. No source was consulted directly while writing it.
 
 ### CORE-MATH's license
 
