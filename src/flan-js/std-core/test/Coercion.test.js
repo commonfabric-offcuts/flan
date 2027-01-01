@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricChar, FabricInt, FabricRecord,
-  FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBlob, FabricChar, FabricInt, FabricNull,
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
@@ -179,15 +179,27 @@ describe('coerce()', () => {
 
   test('each side converts only to its own targets', () => {
     expect(new FabricString('a')['_model_op as'](cls('blob'))).toBeNull();
-    expect(new FabricString('a')['_model_op as'](sym('symbol'))).toBeNull();
     expect(sym('a')['_model_op as'](cls('array'))).toBeNull();
-    expect(sym('a')['_model_op as'](sym('string'))).toBeNull();
     expect(new FabricBlob(new Uint8Array([1]))['_model_op as'](cls('string')))
       .toBeNull();
     expect(new FabricRecord([])['_model_op as'](cls('string'))).toBeNull();
     expect(new FabricArray([])['_model_op as'](cls('int'))).toBeNull();
-    expect(new FabricArray([])['_model_op as'](sym('string'))).toBeNull();
-    expect(new FabricArray([])['_model_op as'](new FabricInt(1n))).toBeNull();
+  });
+
+  test('a side which is asked for what is not a class is an error', () => {
+    const values = [
+      new FabricString('a'), sym('a'), new FabricBlob(new Uint8Array([1])),
+      new FabricRecord([]), new FabricArray([]), new FabricInt(1n),
+      FabricNull.INSTANCE
+    ];
+
+    for (const from of values) {
+      for (const target of [sym('string'), new FabricInt(1n)]) {
+        expect(() => from['_model_op as'](target)).toThrow(
+          'Argument 1 of `."op as"()` must be a `Class`; got a value of class'
+          + ` \`${target.className}\`.`);
+      }
+    }
   });
 });
 

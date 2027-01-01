@@ -119,3 +119,35 @@ $ flan --debug-ast --eval 'x as Int'
   }
 }
 --
+
+#
+# A built-in `op as` takes only a class. So one called by its name, with a value
+# which is not a class, is an error, whatever the value to convert is.
+#
+
+$ flan notClass.flan
+@Null: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Boolean: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Int: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Float: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Char: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@String: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Symbol: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Blob: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Array: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Record: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Pickle: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Message: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Quant: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@OutputStream: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@"metaclass Int": Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Function: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Plain: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@Sub: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Symbol`.
+@String: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Int`.
+@String: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Array`.
+@String: Argument 1 of `."op as"()` must be a `Class`; got a value of class `Plain`.
+@String: no error
+@String: no error
+@String: no error
+--

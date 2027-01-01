@@ -1093,8 +1093,19 @@ export class BaseFabricValue {
   /**
    * Gets the type a class stands for, if it is the class of a type whose
    * values are not objects (as registered with `_prot_registerTypeClass()`):
-   * so a data type's class (`Int`) gives its type's name (`int`). This is how
-   * the `op as` methods read and check their argument, the target.
+   * so a data type's class (`Int`) gives its type's name (`int`).
+   *
+   * @param {*} cls The class, or any value.
+   * @returns {?string} The type name, or `null` if `cls` is not such a class.
+   */
+  static typeNameOfClassElseNull(cls) {
+    return BaseFabricValue.#typeNamesByClass.get(cls) ?? null;
+  }
+
+  /**
+   * Gets the type which a conversion is to, if it is to one whose values are
+   * not objects (see {@link BaseFabricValue.typeNameOfClassElseNull}). This is
+   * how the `op as` methods read and check their argument, the target.
    *
    * @param {BaseFabricValue} target The target.
    * @returns {?string} The type name, or `null` if `target` is another class,
@@ -1103,7 +1114,7 @@ export class BaseFabricValue {
    *   forwarder: the error of a call of the method `op as`.
    */
   static typeNameOfTargetElseNull(target) {
-    const result = BaseFabricValue.#typeNamesByClass.get(target) ?? null;
+    const result = BaseFabricValue.typeNameOfClassElseNull(target);
 
     if ((result === null) && !target.isClassOrForwarder) {
       throw FlanRuntimeError.methodArgClass(

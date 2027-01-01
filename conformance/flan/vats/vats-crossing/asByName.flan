@@ -1,0 +1,16 @@
+class Here {
+  static public "op as from"(-) :: Here => new Here()
+}
+
+const r = child(read("operatorsChild.flan"))
+
+fn attempt(call) => try { => call() ?? @none } catch (e) { => errors.messageOf(e) }
+
+=> [
+  attempt(fn () => ?(1)."op as"(r[@Celsius])),
+  attempt(fn () => ?new Here()."op as"(r[@Celsius])),
+  attempt(fn () => ?r[@plain]."op as"(Here)),
+  (r[@plain] as Here).class.name,
+  attempt(fn () => ?r[@warm]."op as"(1)),
+  attempt(fn () => ?r[@plain]."op as"(1))
+]

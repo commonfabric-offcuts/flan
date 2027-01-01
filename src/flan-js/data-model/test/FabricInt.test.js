@@ -1,6 +1,5 @@
 import {
-  BaseFabricValue, FabricClass, FabricFloat, FabricInt, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricClass, FabricFloat, FabricInt, FabricString
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 
@@ -364,8 +363,6 @@ describe('FabricInt', () => {
 
       expect(int['_model_op as'](FabricClass.typeClassForNameElseNull('Int'))).toBe(null);
       expect(int['_model_op as'](FabricClass.typeClassForNameElseNull('String'))).toBe(null);
-      expect(int['_model_op as'](new FabricSymbol('float'))).toBe(null);
-      expect(int['_model_op as'](new FabricFloat(1))).toBe(null);
     });
   });
 });

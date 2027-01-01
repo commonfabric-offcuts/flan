@@ -413,8 +413,9 @@ describe('FabricIntrinsics', () => {
         .toBe('none');
       expect(evaluate(vat, '(5.0)."op as"((0.0).class) ?? @none').string)
         .toBe('none');
-      expect(evaluate(vat, '(5)."op as"(@float) ?? @none').string)
-        .toBe('none');
+      expect(() => evaluate(vat, '(5)."op as"(@float) ?? @none')).toThrow(
+        'Argument 1 of `."op as"()` must be a `Class`; got a value of class'
+        + ' `Symbol`.');
       expect(evaluate(vat, '(5)."op as"(intrinsics.Function) ?? @none').string)
         .toBe('none');
     });
