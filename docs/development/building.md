@@ -1506,6 +1506,15 @@ disables the timeout; positive values must round to at least `1` ms and fit in a
 `--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
 JS build), and `--rust`, `--rust-gc-stress`, and `--sea` as the run needs.
 
+By the WASM build, the whole suite takes well under twice as long as by the
+native `fvi`: about 35 seconds on a machine with 18 cores. To run so fast, the
+script has `wasmtime` compile the `fvi.wasm` ahead, to `fvi.cwasm` beside it,
+which takes a second. (`wasmtime` would otherwise compile it for each command,
+since it keeps what it compiles in the home directory, and each case has one of
+its own.) A program under `wasmtime` has only the files and the environment
+variables which it is given: here, the files of the case's directory, and the
+environment of the command line.
+
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
 `conformance/README.md` specifies, with the chosen implementation as `fvi` and
