@@ -315,6 +315,19 @@ severalRun.txt:1:13: Unexpected token `1`; expected an expression operator or en
 exit 1
 
 #
+# What goes on with nothing, such as a second `else`, is left out with what it is
+# after.
+#
+
+$ printf 'if (1) {\n  2\n} else {\n  3\n} else {\n  4\n}\n\na(1)\n\na(1 1)\n' > second.txt; flan --check second.txt
+--
+stderr:
+second.txt:5:3: Cannot use `else` except after the `}` of an `if`, on the same line.
+second.txt:11:5: Unexpected token `1`; expected `,` or `)`.
+--
+exit 1
+
+#
 # So it is of the project file, which then has nothing more checked.
 #
 

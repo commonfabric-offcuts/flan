@@ -179,3 +179,21 @@ stderr:
 (program):1:7: Cannot declare `continue`: it is a reserved word.
 --
 exit 2
+
+#
+# Nothing goes on with a `while`.
+#
+
+$ fvi --no-read 'while (false) { 1 } else { 2 }'
+--
+stderr:
+(program):1:21: Cannot use `else` except after the `}` of an `if`, on the same line.
+--
+exit 2
+
+$ fvi --no-read 'while (false) { 1 } finally { 2 }'
+--
+stderr:
+(program):1:21: Cannot use `finally` except after the `}` of a `try`'s block, on the same line.
+--
+exit 2

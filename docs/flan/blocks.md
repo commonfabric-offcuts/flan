@@ -492,10 +492,12 @@ The syntax errors of blocks and control flow, each with where it is located. See
   named `block` is a statement, whose value is not used. Located at the
   `break`.
 * ``Cannot use `else` except after the `}` of an `if`, on the same line.``
-  -- The word `else` anywhere but directly after the `}` of an
-  [`if`](#if)'s block on the same line: in particular, one which
-  begins a line after that `}`, since the line break ended the `if` (and
-  its statement) there. Located at the `else`.
+  -- The word `else` where an expression should begin: in particular, one which
+  begins a line after the `}` of an [`if`](#if)'s block, since the line break
+  ended the `if` (and its statement) there. Or an `else` directly after the `}`
+  of an `if`, a [`while`](#while), or a [`try`](./try-and-throw.md) which it
+  cannot go on with, such as a second `else`. Located at the `else`. Anywhere
+  else in an expression, as in `1 else { 2 }`, an `else` is an unexpected token.
 * ``Cannot use an `if` as an operand without parentheses.`` -- An
   [`if`](#if) with an access or a binary operator after it, or as
   the operand of an operator (`if (c) { => 1 }.class`,

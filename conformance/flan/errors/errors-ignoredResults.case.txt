@@ -27,7 +27,8 @@ exit 2
 
 #
 # The syntax errors of a `try`: no `catch` or `finally`, a `catch` or
-# `finally` with no `try`, and words which are now reserved.
+# `finally` with no `try` or after one which it can't go on with, and words
+# which are now reserved.
 #
 
 $ fvi --no-read 'try { => 1 }'
@@ -48,6 +49,48 @@ $ fvi --no-read 'finally { 1 }'
 --
 stderr:
 (program):1:1: Cannot use `finally` except after the `}` of a `try`'s block, on the same line.
+--
+exit 2
+
+$ fvi --no-read 'try { 1 } catch { 2 } catch { 3 }'
+--
+stderr:
+(program):1:23: Cannot use `catch` except after the `}` of a `try`'s block, on the same line.
+--
+exit 2
+
+$ fvi --no-read '(try { 1 } finally { 2 } catch { 3 })'
+--
+stderr:
+(program):1:26: Cannot use `catch` except after the `}` of a `try`'s block, on the same line.
+--
+exit 2
+
+$ fvi --no-read 'try { 1 } finally { 2 } finally { 3 }'
+--
+stderr:
+(program):1:25: Cannot use `finally` except after the `}` of a `try`'s block, on the same line.
+--
+exit 2
+
+$ fvi --no-read 'try { 1 } catch { 2 } else { 3 }'
+--
+stderr:
+(program):1:23: Cannot use `else` except after the `}` of an `if`, on the same line.
+--
+exit 2
+
+$ fvi --no-read 'try { 1 } else { 2 }'
+--
+stderr:
+(program):1:1: A `try` must be followed by a `catch`, a `finally`, or both.
+--
+exit 2
+
+$ fvi --no-read '1 catch { 2 }'
+--
+stderr:
+(program):1:3: Unexpected token `catch`; expected an expression operator or end of statement.
 --
 exit 2
 

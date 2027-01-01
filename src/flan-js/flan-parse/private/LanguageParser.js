@@ -2756,8 +2756,7 @@ export class LanguageParser extends LanguageValueParser {
         // `parseExpression()` reads.
         return { node, bare, operator: null, start, end };
       } else if (this.#bareForms.has(node) && (next.kind !== 'malformed')) {
-        throw FlanSyntaxError.formNotOperand(
-          this.#bareWordOf(node), next.location);
+        throw this.#errorAfterBareForm(node, next);
       } else if (LanguageParser.#isBinaryOperator(next)) {
         return { node, bare, operator: next.text, start, end };
       }
@@ -3525,6 +3524,37 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.formNotOperand(
         this.#bareWordOf(node), keyword.location);
     }
+  }
+
+  /**
+   * Makes the error for a form which stands bare (see {@link #bareForms}), not
+   * in parentheses, with a token after it which does not end the expression.
+   * After an `if`, a `while`, or a `try`, a word which goes on with an `if` or
+   * a `try` is meant to do so, where this one can't be gone on with. Anything
+   * else would make the form an operand.
+   *
+   * @param {FlanExpression} node The form's node.
+   * @param {Token} next The token after it.
+   * @returns {FlanSyntaxError} The error.
+   */
+  #errorAfterBareForm(node, next) {
+    const word = this.#bareWordOf(node);
+
+    if ((next.kind === 'word')
+        && LanguageParser.#CONTINUABLE_WORDS.has(word)) {
+      switch (next.text) {
+        case If.ELSE_KEYWORD: {
+          return FlanSyntaxError.elseWithoutIf(next.location);
+        }
+
+        case Try.CATCH_KEYWORD:
+        case Try.FINALLY_KEYWORD: {
+          return FlanSyntaxError.catchWithoutTry(next.text, next.location);
+        }
+      }
+    }
+
+    return FlanSyntaxError.formNotOperand(word, next.location);
   }
 
   /**
@@ -7491,6 +7521,14 @@ export class LanguageParser extends LanguageValueParser {
     Block.KEYWORD, Class.FINAL_KEYWORD, Class.KEYWORD, FunctionNode.KEYWORD,
     FunctionNode.RETURN_KEYWORD, If.KEYWORD, Loop.BREAK_KEYWORD,
     Loop.CONTINUE_KEYWORD, Loop.WHILE_KEYWORD, Throw.KEYWORD, Try.KEYWORD
+  ]));
+
+  /**
+   * @type {Set<string>} The first words of the forms which an `else`, a
+   * `catch`, or a `finally` directly after is taken as meant to go on with.
+   */
+  static #CONTINUABLE_WORDS = Object.freeze(new Set([
+    If.KEYWORD, Loop.WHILE_KEYWORD, Try.KEYWORD
   ]));
 
   /**
