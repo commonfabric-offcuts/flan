@@ -1,8 +1,9 @@
 @this/standard-pickles
 ========================
 
-The standard tags of the `labs` data model that FVJ1 and `fid1` treat in ways
-of their own, each described in one place:
+The standard tags of the data model of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project that FVJ1 and `fid1`
+treat in ways of their own, each described in one place:
 
 * `StandardPickleTag`: each of the two standard pickle tags,
   `KeyPair@1` and `Unavailable@1`, whose values are plain `pickle`s here,

@@ -163,7 +163,7 @@ has no way to carry it.
 
 ## References
 
-* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the grammar
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html): JSON, the grammar
   `json` reads exactly and both formats write.
 * [ECMA-404, 2nd edition](https://ecma-international.org/publications-and-standards/standards/ecma-404/):
   the JSON syntax, as the same grammar.

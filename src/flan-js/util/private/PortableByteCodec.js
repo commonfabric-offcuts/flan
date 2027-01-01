@@ -8,7 +8,7 @@
  * to report.
  *
  * Based on `labs` `base/bytes/src/base64url.ts` (the Common Fabric `labs`
- * project): the alphabet and its reverse-lookup table, and
+ * project, 0BSD): the alphabet and its reverse-lookup table, and
  * `toBase64Polyfill()`'s loop of three bytes to four digits and its
  * treatment of a final partial group. The encoders here build their text
  * through arrays of character codes rather than by appending a character at

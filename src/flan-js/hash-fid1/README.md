@@ -53,7 +53,7 @@ against the format's examples and fixtures.
   otherwise goes to the hasher itself, after what is buffered).
 * [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
   the digest over the stream (through `@this/sha256`).
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, the
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) section 5: base64url, the
   hash value's text form.
 * [WTF-8](https://wtf-8.codeberg.page/) (Simon Sapin): the encoding of
   strings with unpaired surrogates in the stream.

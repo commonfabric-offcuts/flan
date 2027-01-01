@@ -416,7 +416,7 @@ export class TextWidth {
    * `0x9f`), which xterm ignores in UTF-8 while GNOME VTE and WezTerm take
    * some of them as introducers and as the string terminator.
    *
-   * "The DEC parser" is the state machine Paul Williams describes, and "the
+   * "The DEC parser" is the state machine Paul Flo Williams describes, and "the
    * terminals surveyed" are xterm, Alacritty, WezTerm, and GNOME VTE, as
    * their parsers' sources show; all are listed in this package's
    * `README.md`, under "References".

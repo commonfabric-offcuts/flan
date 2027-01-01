@@ -1888,12 +1888,14 @@ impl FileSystemHandle {
 
     /// Closes and drops all files opened since `watermark`, and gives the failures, in
     /// order. One which can't be closed doesn't keep the rest from being closed.
+    #[must_use = "a failure which no call raises is to be passed on"]
     pub fn close_since(&self, watermark: usize) -> Vec<RuntimeError> {
         close_in_order(self.take_since(watermark))
     }
 
     /// Closes all tracked open files (called when a program ends), and gives the failures, in
     /// order.
+    #[must_use = "a failure which no call raises is to be passed on"]
     pub fn close_all(&self) -> Vec<RuntimeError> {
         self.close_since(0)
     }

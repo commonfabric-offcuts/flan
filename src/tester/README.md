@@ -185,8 +185,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `run-session.py`: runs one interactive session for `check-examples.js`, in
     a pseudo-terminal, and writes its transcript. It is in Python for the
     reason given under "Python" in `docs/development/building.md`.
-  * `HeadingAnchors.js`: the anchors which GitHub makes from a page's headings.
-    Runtime-neutral.
+  * `HeadingAnchors.js`: the anchors which GitHub makes from a page's headings,
+    by the rules of `github-slugger`. Runtime-neutral.
   * `MarkdownDoc.js`: a Markdown file read as far as those checks need: its
     fenced blocks (`FencedBlock`), the links in its prose (`MarkdownLink`),
     and its headings, with their anchors (`MarkdownHeading`). Runtime-neutral.
@@ -491,9 +491,9 @@ directory.
   headings. `HeadingAnchors.slugOf()` is based on its `slug()` (lowercase,
   remove the characters of some Unicode categories, make spaces hyphens), and
   the numbering of a repeat (`-1`, `-2`) in its `add()` on
-  `BananaSlug.slug()`. `slugOf()` removes what `github-slugger`'s
-  `script/generate-regex.js` removes, which is drawn from its Unicode 13
-  tables where `slugOf()` uses the JS engine's.
+  `BananaSlug.slug()`. The two differ only for letters, marks, and numbers
+  assigned since Unicode 13: `github-slugger` has tables of that version, and
+  removes those characters, where `slugOf()` uses the JS engine's, and keeps them.
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, 1991), the SGR control sequences that `site/SgrState.js`
   interprets and `conformance/QuotedOutput.js` splits text at; and xterm's
@@ -509,4 +509,6 @@ directory.
   sequences into *span*s with inline styles; they are stateful streaming
   parsers, where this project's is a one-pass regex scan.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
-  this project's is adapted from.
+  this project's is adapted from (by Dan Bornstein, who licenses it here under
+  [this project's
+  license](../../docs/development/coding-guidelines/README.md#attribution)).

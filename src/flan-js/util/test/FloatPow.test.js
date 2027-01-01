@@ -102,7 +102,8 @@ function referenceIntegerPow(x, n) {
 
 /**
  * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
- * `mulberry32`, as in the benchmark documents.
+ * `mulberry32` (CC0), with bryc's JavaScript arithmetic (public domain, or
+ * MIT), as in the benchmark documents (see `src/tester/README.md`).
  *
  * @param {number} seed The seed.
  * @returns {() => number} A function returning floats in `[0, 1)`.
@@ -206,11 +207,11 @@ describe('FloatPow.pow()', () => {
   });
 
   test('gives each of a sample of CORE-MATH\'s worst cases correctly rounded', () => {
-    // From CORE-MATH's `src/binary64/pow/pow.wc`: 24 which the third phase
-    // decides, 12 exact or halfway between two `number`s, 12 which the
-    // second phase decides, and 2 near `1.0` whose third phase is too near
-    // a boundary to decide. Each expected value is CORE-MATH's, and
-    // mpmath's at several hundred bits.
+    // From CORE-MATH's `src/binary64/pow/pow.wc` (MIT; at the commit which this
+    // package's `README.md` gives): 24 which the third phase decides, 12 exact
+    // or halfway between two `number`s, 12 which the second phase decides, and
+    // 2 near `1.0` whose third phase is too near a boundary to decide. Each
+    // expected value is CORE-MATH's, and mpmath's at several hundred bits.
     const cases = [
       [1988580363009869, 0.3125, 60366.32440738044],
       [4.359503785025154e-152, 7.963826968997128e-19, 0.9999999999999998],

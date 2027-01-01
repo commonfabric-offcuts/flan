@@ -33,7 +33,7 @@ private `FloatFma`, which gives exactly what the operation gives; private
 
 ## References
 
-* [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629): UTF-8; section 3's
+* [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629.html): UTF-8; section 3's
   encoding procedure is the shape of `PortableUtf8Encoder`'s loop.
 * The Unicode Standard (version 18.0,
   [chapter 3](https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/)),
@@ -47,10 +47,12 @@ private `FloatFma`, which gives exactly what the operation gives; private
   `HostUtf8Encoder` uses where the host has it.
 * [WTF-8](https://wtf-8.codeberg.page/) (Simon Sapin): the encoder's
   treatment of unpaired surrogates.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url;
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) section 5: base64url;
   and section 8: base16, the hex digits of `Hex`, read in either case.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv)
-  `src/net-util/export/Base64Url.js`: the shape of the `Base64Url` class.
+  `src/net-util/export/Base64Url.js`: the shape of the `Base64Url` class (by Dan
+  Bornstein, who licenses it here under [this project's
+  license](../../../docs/development/coding-guidelines/README.md#attribution)).
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `base/bytes/src/base64url.ts`: `PortableByteCodec`'s alphabet table and its
   loop of three bytes to four base64url digits, and `HostByteCodec`'s checks on
@@ -88,9 +90,10 @@ private `FloatFma`, which gives exactly what the operation gives; private
   component, and needs no version on a tag with no prefix), with the size limits
   of its [section
   2.5.1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax).
-* V8's `String::kMaxLength`, in `include/v8-primitive.h` (V8 14.6, the engine
-  of Node 26): `(1 << 29) - 24` code units on a 64-bit host, the bound that
-  `StringUtil.MAX_LENGTH` is.
+* V8's `String::kMaxLength`, in
+  [`include/v8-primitive.h`](https://github.com/v8/v8/blob/14.6.202.34/include/v8-primitive.h)
+  (V8 14.6.202.34, the engine of Node 26): `(1 << 29) - 24` code units on a
+  64-bit host, the bound that `StringUtil.MAX_LENGTH` is.
 * The bounds of the other major engines, which `StringUtil.MAX_LENGTH`'s
   documentation compares V8's with: SpiderMonkey's `JSString::MAX_LENGTH`,
   which is `JS::MaxStringLength`, `(1 << 30) - 2`, in
@@ -107,7 +110,7 @@ private `FloatFma`, which gives exactly what the operation gives; private
 * [CORE-MATH](https://core-math.gitlabpages.inria.fr/)'s correctly rounded
   `pow` for binary64, `cr_pow()`, by Tom Hubrecht and Paul Zimmermann:
   `src/binary64/pow/pow.c`, `pow.h`, `dint.h`, and `qint.h` of
-  <https://gitlab.inria.fr/core-math/core-math> at commit
+  [CORE-MATH's source](https://gitlab.inria.fr/core-math/core-math) at commit
   `2ce8a3cef5a8403648c8651010e3e2d6927fc8e9` (2026-12-20), MIT license (see
   [CORE-MATH's license](#core-maths-license)), of which `FloatPow`,
   `PowFastPath`, `Dint`, and `Qint` are a port, keeping its structure, its
@@ -116,18 +119,22 @@ private `FloatFma`, which gives exactly what the operation gives; private
   `FloatPow` tests take.
 * Tom Hubrecht, Claude-Pierre Jeannerod, and Paul Zimmermann, "Towards a
   correctly-rounded and fast power function in binary64 arithmetic", ARITH
-  2023 (with full proofs at <https://inria.hal.science/hal-04159652>): the
-  algorithm which CORE-MATH's `pow` implements, and the proof that it rounds
-  correctly.
+  2023; and its [extended
+  version](https://inria.hal.science/hal-04159652v2/file/pow.pdf) with the full
+  proofs, by those three with Laurence Rideau and Laurent Théry (HAL preprint
+  hal-04159652v2, 2024): the algorithm which CORE-MATH's `pow` implements, and
+  the proof that it rounds correctly.
 * Christoph Lauter and Vincent Lefèvre, "An efficient rounding boundary test
   for `pow(x, y)` in double precision", IEEE Transactions on Computers 58(2),
-  2009: the detection of the powers which are exact or halfway between two
-  `number`s, which `FloatPow` ports from CORE-MATH's `exact_pow()`.
+  2009 ([DOI](https://doi.org/10.1109/TC.2008.202)): the detection of the powers
+  which are exact or halfway between two `number`s, which `FloatPow` ports from
+  CORE-MATH's `exact_pow()`.
 * Jonathan Richard Shewchuk, "Adaptive Precision Floating-Point Arithmetic and
   Fast Robust Geometric Predicates", Discrete & Computational Geometry 18(3),
-  1997: Theorem 17, `Split`, which Shewchuk says Dekker first proved, and
-  Theorem 18, `Two-Product`, a method which Dekker attributes to G. W.
-  Veltkamp; the exact product of two `number`s in `FloatFma`.
+  1997 ([PDF](https://people.eecs.berkeley.edu/~jrs/papers/robustr.pdf)): Theorem
+  17, `Split`, which Shewchuk says Dekker first proved, and Theorem 18,
+  `Two-Product`, a method which Dekker attributes to G. W. Veltkamp; the exact
+  product of two `number`s in `FloatFma`.
 * Sylvie Boldo and Guillaume Melquiond, "Emulation of a FMA and
   correctly-rounded sums: proved algorithms using rounding to odd", IEEE
   Transactions on Computers 57(4), 2008
@@ -143,14 +150,6 @@ private `FloatFma`, which gives exactly what the operation gives; private
 
 ### Possibly recalled
 
-* POSSIBLY-RECALLED: `FloatBits`' count of a 32-bit integer's trailing zero
-  bits, `31 - Math.clz32(u & -u)`, which resembles a common idiom of
-  isolating the lowest set bit; written without a source consulted.
-* POSSIBLY-RECALLED: `FloatBits.leadingZeros64()` and `trailingZeros64()`,
-  which count a 64-bit integer's zero bits from those of the one of its two
-  32-bit halves which is not zero, by `Math.clz32()`, and resemble a common
-  idiom for counting the bits of a 64-bit value in JavaScript; written
-  without a source consulted.
 * POSSIBLY-RECALLED: `FloatFma.#exactFma()` and `#roundToNumber()`, which
   compute `a * b + c` exactly from the integer significands and exponents of
   the three `number`s, as `bigint`s, and round the sum to the nearest
@@ -159,11 +158,13 @@ private `FloatFma`, which gives exactly what the operation gives; private
   polyfills of a fused multiply-add (`Math.fma`), as do the references of the
   tests, the `FloatFma` tests' `referenceFma()`, which computes the same way,
   and the `FloatPow` tests' `nearest()`, which rounds a rational the same
-  way; written without a source consulted.
-* POSSIBLY-RECALLED: `PowFastPath`'s rounding to the nearest integer, ties to
-  even, by `Math.round()` corrected at a tie which it rounds to an odd
-  integer, which resembles common polyfills of `roundeven()`; written without
-  a source consulted.
+  way; written without a source consulted. Neither of two public
+  implementations which it has been compared with computes it this way:
+  OpenJDK's
+  [`Math.fma()`](https://github.com/openjdk/jdk/blob/fa2f4d82f5337afab2291e4757387e4bc328265d/src/java.base/share/classes/java/lang/Math.java),
+  which uses `BigDecimal`, and openlibm's
+  [`s_fma.c`](https://github.com/JuliaMath/openlibm/blob/v0.8.7/src/s_fma.c),
+  which uses pairs of `double`s.
 
 ### CORE-MATH's license
 

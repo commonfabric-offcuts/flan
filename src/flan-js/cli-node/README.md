@@ -27,3 +27,12 @@ out its tests.
 Its tests run under Node only, among them `terminalOutput.test.js`, which
 runs `fvi` as a program under a pseudo-terminal to check what it decides by
 whether its output really is a terminal.
+
+## References
+
+* Node's [`fs`](https://nodejs.org/api/fs.html) module: the synchronous reads
+  and writes, and the files.
+* Node's [`tty`](https://nodejs.org/api/tty.html) module: what the terminal is,
+  and its raw mode.
+* Node's [`vm`](https://nodejs.org/api/vm.html) module: its `breakOnSigint`
+  option, by which `NodeRepl` lets `SIGINT` stop an evaluation.

@@ -34,7 +34,7 @@ project's
   the FVJ1 wire format, which this package implements as the manual's
   `formats/fvj1.md` maps it onto `FabricValue` types; the `labs` FVJ1
   conformance fixture is imported into the suite.
-* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, which
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html): JSON, which
   `@this/codec-json` parses for this package.
 * ECMA-262 [`Number::toString(x, 10)`
   ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the float
@@ -45,7 +45,7 @@ project's
   of
   [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md)
   requires.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) section 5: base64url, for
   `Bytes@1` and `Hash@1` states and the integer states; sections 3.2 and 4,
   the padding the decoder accepts; and section 3.5, the zero bits past the
   last whole byte, which it requires.

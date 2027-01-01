@@ -71,7 +71,8 @@ A header is a JSDoc-style block comment, `/** ... */`, at the top of the file
 header that fits on one line is written as one line, `/** ... */`. It opens
 with a claim, in a full sentence, rather than a title, and carries no
 `@fileoverview` or `@module` tag. Line comments (`//`) are for remarks inside
-code, not for file headers. These rules are those of the `labs` project's
+code, not for file headers. These rules are those of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's
 `docs/development/code-comment-style.md` ("File headers").
 
 ### Packages

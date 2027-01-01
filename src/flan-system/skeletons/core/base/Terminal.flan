@@ -99,7 +99,7 @@ input is lost, even if it was typed ahead for whatever runs next.
   OSC 11, whose `?` queries the background color, and the Primary Device
   Attributes query, DA1.
 * Xlib's [color
-  strings](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Color_Strings),
+  strings](https://xorg.freedesktop.org/archive/current/doc/libX11/libX11/libX11.html#Color_Strings),
   "RGB Device String Specification": the
   <code>rgb:<i>R</i>/<i>G</i>/<i>B</i></code> form of the reply to OSC 11, each
   component one to four hex digits, a value scaled to 4, 8, 12, or 16 bits.

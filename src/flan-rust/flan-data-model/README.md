@@ -32,6 +32,22 @@ and canonical ECMA-262 `float` formatting.
   fails if the names or the payload schemas there differ from those here.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md).
+* For the hashes, `docs/formats/hashing.md`, and `labs`'s
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
+  the `fid1` byte stream. What that is made of comes from:
+  * [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final), Secure Hash
+    Standard (August 2015): SHA-256, which `sha256` implements.
+  * The [DWARF standard, version 5](https://dwarfstd.org/doc/DWARF5.pdf),
+    section 7.6, Variable Length Data: unsigned LEB128.
+  * [WTF-8](https://wtf-8.codeberg.page/) (Simon Sapin): the bytes of strings.
+  * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
+    bytes of a `float`.
+* The test vectors for SHA-256: NIST's example with intermediate values
+  ([`SHA256.pdf`](https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-and-Guidelines/documents/examples/SHA256.pdf)),
+  for `"abc"` and the 448-bit message; and DI Management's [test vectors for
+  SHA-1, SHA-2 and SHA-3](https://di-mgt.com.au/sha_testvectors.html), which
+  list those two along with the empty message, the 896-bit message, and a
+  million `a`s.
 * [ECMA-262 `Number::toString`](https://tc39.es/ecma262/#sec-numeric-types-number-tostring):
   canonical finite `float` formatting thresholds and minimal round-trip digits.
 * [`num-bigint`](https://crates.io/crates/num-bigint) (MIT OR Apache-2.0):

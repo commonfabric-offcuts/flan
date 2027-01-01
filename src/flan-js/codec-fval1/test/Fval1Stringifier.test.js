@@ -59,7 +59,8 @@ const kindsOf = (text, format) => Fval1Stringifier
 
 /**
  * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
- * `mulberry32`, as in the benchmark documents.
+ * `mulberry32` (CC0), with bryc's JavaScript arithmetic (public domain, or
+ * MIT), as in the benchmark documents (see `src/tester/README.md`).
  *
  * @param {number} seed The seed.
  * @returns {() => number} A function returning floats in `[0, 1)`.
