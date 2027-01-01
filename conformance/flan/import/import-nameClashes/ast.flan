@@ -1,0 +1,3 @@
+import a from core:base
+const #ident("a.Int") = 1
+[a.Int, a.String, #ident("a.Int")]

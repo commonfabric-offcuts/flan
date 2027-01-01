@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanInternalError, FlanSyntaxError } from '@this/error';
+import { FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
@@ -267,12 +267,29 @@ export class LanguageParser extends LanguageValueParser {
   #namespaces = new Map();
 
   /**
-   * The names of the bindings namespace references have made (see
-   * {@link #namespaceRefOf}), which name imports.
+   * The names of the bindings which namespace references have made (see
+   * {@link #namespaceRefOf}).
    *
    * @type {Set<string>}
    */
-  #namespaceRefs = new Set();
+  #namespaceRefNames = new Set();
+
+  /**
+   * The last reference to a namespace's binding, if there is one: its node, and
+   * the namespace's name and the binding's key.
+   *
+   * @type {?{ node: VarRef, namespace: string, key: string }}
+   */
+  #lastNamespaceRef = null;
+
+  /**
+   * The names which the binding of a namespace reference may not have, besides
+   * those of others: those which are declared around the program, and those
+   * which {@link #takenNamesElseNull} gave for an earlier parse of the text.
+   *
+   * @type {Set<string>}
+   */
+  #takenNames = new Set();
 
   /**
    * Where the last reference to each namespace starts, by the namespace's
@@ -709,6 +726,8 @@ export class LanguageParser extends LanguageValueParser {
     this.#replMode = true;
 
     for (const [name, kind] of priorBindings) {
+      this.#takenNames.add(name);
+
       if (!this.#declared.has(name)) {
         this.#preludeDeclared.push([name, kind]);
         this.#declared.set(name, kind);
@@ -744,8 +763,11 @@ export class LanguageParser extends LanguageValueParser {
    *   order (none, by default).
    * @param {ReadonlyArray<string>} [without] The names which the universal
    *   prelude is to lack, `intrinsics` if it is among them (none, by default).
+   * @param {Iterable<string>} [taken] Names which the binding of a namespace
+   *   reference is not to have: what {@link #takenNamesElseNull} gave for an
+   *   earlier parse of the text (none, by default).
    */
-  openImports(boundInside = [], prelude = [], without = []) {
+  openImports(boundInside = [], prelude = [], without = [], taken = []) {
     const intrinsics = UniversalPrelude.INTRINSICS_NAME;
 
     this.#importsOpen = true;
@@ -772,6 +794,11 @@ export class LanguageParser extends LanguageValueParser {
 
     for (const [name, kind] of this.#preludeDeclared) {
       this.#declared.set(name, kind);
+      this.#takenNames.add(name);
+    }
+
+    for (const name of [...boundInside, ...taken]) {
+      this.#takenNames.add(name);
     }
   }
 
@@ -797,6 +824,32 @@ export class LanguageParser extends LanguageValueParser {
    */
   openPrelude() {
     this.#isPrelude = true;
+  }
+
+  /**
+   * Gets the names which the binding of a namespace reference may not have, if
+   * one has such a name: then the text, which is parsed by now, or has an
+   * error, is to be parsed again, with these to avoid (see {@link
+   * #openImports}). Besides those which were known before the parse, they are
+   * the names which the text writes as `#ident(...)`, wherever it does, and
+   * those which are made of such a name: that of a named block's breaker, and
+   * of a renamed constructor argument. No other name could be the same, as an
+   * identifier has no `.` in it.
+   *
+   * @returns {?ReadonlySet<string>} The names, or `null` if no binding has one.
+   */
+  takenNamesElseNull() {
+    if (this.#namespaceRefNames.size === 0) {
+      return null;
+    }
+
+    const written = [...this.#identNames].flatMap((name) => [
+      name, Block.breakerNameOf(name), `${LanguageParser.#ARG_PREFIX}${name}`
+    ]);
+
+    return written.some((name) => this.#namespaceRefNames.has(name))
+      ? new Set([...this.#takenNames, ...written])
+      : null;
   }
 
   /**
@@ -1997,10 +2050,11 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Makes the reference `<namespace>.<key>` is: a reference to a binding of
-   * the namespace's import, of the key, under the name `<namespace>.<key>`
-   * (which only `#ident()` could write otherwise), which the import gets
-   * once the whole program is parsed (see {@link #importsWithRefs}). Each
-   * key is bound once, however many references there are to it.
+   * the namespace's import, of the key, which the import gets once the whole
+   * program is parsed (see {@link #importsWithRefs}). Each key is bound once,
+   * however many references there are to it. The binding's name is
+   * `<namespace>.<key>`, or if that is taken, that and a number
+   * (`<namespace>.<key> 2`), the first which is not.
    *
    * @param {string} namespace The namespace's name.
    * @param {string} key The key.
@@ -2010,36 +2064,21 @@ export class LanguageParser extends LanguageValueParser {
   #namespaceRefOf(namespace, key, position) {
     /** @type {{ bindings: Array<{ key: string, name: string }> }} */
     const found = /** @type {*} */ (this.#namespaces.get(namespace));
-    const name  = `${namespace}.${key}`;
+    let   name  = found.bindings.find((b) => b.key === key)?.name;
 
-    if (!found.bindings.some((b) => b.key === key)) {
+    if (name === undefined) {
+      name = LanguageParser.#freshName(`${namespace}.${key}`, {
+        has: (n) => this.#takenNames.has(n) || this.#namespaceRefNames.has(n)
+      });
       found.bindings.push({ key, name });
-      this.#namespaceRefs.add(name);
+      this.#namespaceRefNames.add(name);
     }
 
-    return VarRef.of(name, this.#spanOf(position));
-  }
+    const node = VarRef.of(name, this.#spanOf(position));
 
-  /**
-   * Gets the text of a name which a reference like `<namespace>.<key>` has made
-   * (see {@link #namespaceRefOf}), as an error which can only mean a name
-   * shows it: each part as it is, if a program can write it so there, and
-   * otherwise as a string literal (`"a b".key`). Called only for an error.
-   *
-   * @param {string} name The name.
-   * @returns {string} The text.
-   */
-  #namespaceRefTextOf(name) {
-    for (const [namespace, { bindings }] of this.#namespaces) {
-      const binding = bindings.find((b) => b.name === name);
+    this.#lastNamespaceRef = { node, namespace, key };
 
-      if (binding !== undefined) {
-        return `${VarRef.namespaceTextOf(namespace)}.`
-          + IdentifierUtil.nameTextOf(binding.key);
-      }
-    }
-
-    throw FlanInternalError.unexpectedState('name of no namespace');
+    return node;
   }
 
   /**
@@ -2556,16 +2595,22 @@ export class LanguageParser extends LanguageValueParser {
    *   declaration in REPL mode.
    */
   #parseAssignmentRest(target, first, closer) {
+    const lastRef = this.#lastNamespaceRef;
+
+    if ((lastRef !== null) && (lastRef.node === target)) {
+      // A namespace's binding, which is an import's, and may not be assigned.
+      const { namespace, key } = lastRef;
+
+      LanguageParser.#checkAssignable(
+        `${VarRef.namespaceTextOf(namespace)}.${IdentifierUtil.nameTextOf(key)}`,
+        LanguageParser.#IMPORT_DECLARATION, first, null);
+    }
+
     const name    = target.name;
-    const isNsRef = this.#namespaceRefs.has(name)
-      && (this.#declarationOf(name) === null);
-    const kind    = isNsRef
-      ? LanguageParser.#IMPORT_DECLARATION
-      : this.#declarationOf(name);
-    const depth   = isNsRef ? -1 : this.#depthOf(name);
+    const kind    = this.#declarationOf(name);
+    const depth   = this.#depthOf(name);
     const inClass = this.#classScopes.at(-1);
-    const waits   = !isNsRef && (inClass !== undefined)
-      && (depth < inClass.depth)
+    const waits   = (inClass !== undefined) && (depth < inClass.depth)
       && !LanguageParser.#isReservedWord(first.text);
 
     // At a REPL entry's top level, plain `x = expr` on an undeclared name
@@ -2575,9 +2620,7 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseImplicitLetRest(name, first, closer);
     }
 
-    const text = isNsRef
-      ? this.#namespaceRefTextOf(name)
-      : VarRef.referenceTextOf(name);
+    const text = VarRef.referenceTextOf(name);
 
     if (!waits) {
       LanguageParser.#checkAssignable(text, kind, first, null);
@@ -8280,7 +8323,8 @@ export class LanguageParser extends LanguageValueParser {
    * one neither hides nor is hidden by one the text has.
    *
    * @param {string} base The base.
-   * @param {Readonly<Set<string>>} used The names written as `#ident(...)`.
+   * @param {{ has: (name: string) => boolean }} used The names not to make,
+   *   such as the set of those written as `#ident(...)`.
    * @returns {string} The name.
    */
   static #freshName(base, used) {

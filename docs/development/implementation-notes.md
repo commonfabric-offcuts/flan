@@ -901,7 +901,15 @@ A namespace import's reference <code><i>namespace</i>.<i>name</i></code> is a
 binds (once per name), so the translator, `FreeVariables`, `IgnoredResults`, and
 `ProgramChecks` treat it as any import's name; the parser resolves it by scope
 (`#declarationOf()`), so a nearer declaration of the namespace's name hides the
-namespace. The translator locates a namespace binding's missing name at the
+namespace. Nothing tells by the variable's name that it is a namespace's: the
+parser goes by the pair of names, and keeps what the last such reference was, for
+an assignment to it. If the text has the variable's name for something else, the
+import's is made fresh. That may come later in the text than the reference does.
+So where the parser finds a clash at the end, or an error, it parses the text
+again, with the names which it found then to avoid
+(`LanguageParser#takenNamesElseNull()`, and `Parser::taken_names()` in the Rust).
+Nearly every text is parsed just once, since a clash takes an `#ident(...)`. The
+parser written in Flan has all of the tokens first, and looks through those. The translator locates a namespace binding's missing name at the
 first reference to it.
 
 The JS packages are layered for this: `@this/std-core` holds the object

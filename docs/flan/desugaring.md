@@ -543,7 +543,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 
 * A [namespace import](./imports.md#imports)'s reference `ns.name` is a
   reference to the variable `ns.name`, which the import binds to the source's
-  binding `name`: not a getter call.
+  binding `name`: not a getter call. If something else in the program has the
+  name `ns.name`, which only `#ident(...)` can write, the import's variable has
+  [another one](./ast/ImportAst.md), so neither is taken for the other.
 * A program's [preludes](./imports.md#the-universal-prelude) are
   imports, the first of its imports.
 * A [top-level program](./programs.md#top-level-programs) is a function

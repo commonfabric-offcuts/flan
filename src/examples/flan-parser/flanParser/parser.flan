@@ -16,7 +16,9 @@ import {
 } from this:checks.literals
 import { checkLoopEscapes, checkResults } from this:checks.results
 import { checkVoids } from this:checks.voids
-import { classNode, newSide, returnBlockNode } from this:classes
+import {
+  classNode, CONSTRUCTOR_NAMES, newSide, returnBlockNode
+} from this:classes
 import {
   arrayNode, blockNode, conversionNode, madeArgs, optItem, plainArgs,
   plainBlockNode, recordNode, settledTexts, spreadNode
@@ -390,6 +392,17 @@ export class Parser {
   // bindings of its import so far.
   let namespaces = {}
 
+  // The names which no binding of a namespace's may have, as the keys of a
+  // record: those bound around the program, and once there is a reference to one
+  // of a namespace's, those which `addTakenNames()` adds, and those which such
+  // bindings have.
+  let takenNames = {}
+  let hasTakenNames = false
+
+  // The last reference to one of a namespace's names: where it starts, its
+  // `start`, and the `namespace` and the `name`.
+  let ?lastNamespaced = void
+
   // What is bound here: a record of the `names` of the innermost block, or what
   // else binds names as one does, what is `around` it, likewise, and how many
   // scopes are, its `depth`. Each name has a record of what `kind` of thing
@@ -497,6 +510,8 @@ export class Parser {
       boundName    = itemName
       hidesPrelude = preludeNames[itemName]?
     }
+
+    takenNames = { ...names, (itemName ?? @intrinsics): true }
 
     isModule            = form == @module
     moduleExportRefusal = ?MODULE_EXPORT_REFUSALS[form]
@@ -1164,17 +1179,71 @@ export class Parser {
 
     // What a reference binds is noted once, at the first one.
     const key      = readMemberName(place)
-    const whole    = `${name}.${key.string}`
     const bindings = namespaces[name]
+    const ?found   = bindings.filter(fn (-, binding) => binding[@key] == key)[0]
+    const binding  = found ?? { :key, name: namespacedName(name, key.string) }
 
-    if (!bindings.filter(fn (-, binding) => binding[@key] == key)[0]?) {
-      namespaces = {
-        ...namespaces,
-        (name): [...bindings, { :key, name: whole as Symbol }]
-      }
+    if (!found?) {
+      namespaces = { ...namespaces, (name): [...bindings, binding] }
     }
 
-    return varRefNode(whole, spanFrom(start))
+    lastNamespaced = { name: key.string, namespace: name, :start }
+
+    return varRefNode(binding[@name].string, spanFrom(start))
+  }
+
+  ---
+  Makes the name of the variable which a namespace's import binds to one of its
+  names: the two joined by a `.`, or if that is taken, that and a number, the
+  first which is not.
+
+  * args:
+    * namespace: The namespace's own name.
+    * name: The name in it.
+  * returns: The name. No other binding gets it after this.
+  ---
+  fn namespacedName(namespace :: String, name :: String) :: Symbol {
+    const base = `${namespace}.${name}`
+    let result = base
+    let n      = 2
+
+    if (!hasTakenNames) {
+      addTakenNames()
+    }
+
+    while (takenNames[result]?) {
+      result = `${base} ${n}`
+      n += 1
+    }
+
+    takenNames = { ...takenNames, (result): true }
+
+    return result as Symbol
+  }
+
+  ---
+  Adds to `takenNames` each name which the text writes as `#ident(...)`, wherever
+  it does, and what is made of such a name: that of a named block's breaker, and
+  that of a renamed constructor argument. No other name could be one of a
+  namespace's, as an identifier has no `.` in it.
+  ---
+  fn addTakenNames() :: void {
+    hasTakenNames = true
+
+    tokens.forEach(fn (index, token) {
+      const ?name = (((token[@text] == "#") && isIdentForm(index))
+        ? boundNameAt(index)
+        : void)
+
+      if (name?) {
+        takenNames = {
+          ...takenNames,
+          (name): true,
+          (`break ${name}`): true,
+          (`${CONSTRUCTOR_NAMES[@arg]}${name}`): true
+        }
+      }
+    })
   }
 
   // Imports.
@@ -2273,16 +2342,14 @@ export class Parser {
       stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
     }
 
-    const ?first   = boundNameAt(at)
     const target   = readReference(line)
     const name     = target.payload[@name]
     const ?found   = lookUp(name, true)
-
-    // One of a namespace's names is that of the namespace and more.
-    const isWhole  = first? && (name.string != first) && !found?
+    const isWhole  = lastNamespaced? && (lastNamespaced[@start] == start)
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
     const shown    = (isWhole
-      ? `${shownNamespace(first)}.${shownMember(name.string[first.length + 1..])}`
+      ? `${shownNamespace(lastNamespaced[@namespace])}.${
+        shownMember(lastNamespaced[@name])}`
       : shownName(name.string))
     const depth    = found? ? found[@depth] : -1
     const operator = tokens[at][@text]

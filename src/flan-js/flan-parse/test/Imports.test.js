@@ -249,6 +249,31 @@ describe('namespace imports', () => {
     expect(/** @type {VarRef} */ (program.body).name).toBe('ns.a b');
   });
 
+  test.each`
+    text                                                  | names
+    ${'a.b; const #ident("a.b") = 1; [#ident("a.b")]'}    | ${['a.b 2']}
+    ${'const #ident("a.b") = 1; [a.b, a.c, #ident("a.b")]'} | ${['a.b 2', 'a.c']}
+    ${'const #ident("a.b") = 1; const #ident("a.b 2") = 1; [a.b, a.b, #ident("a.b"), #ident("a.b 2")]'} | ${['a.b 3']}
+    ${'block #ident("b.c") { break #ident("b.c") }; [a.b]'} | ${['a.b']}
+    ${'[a."b c", a.b]'}                                    | ${['a.b c', 'a.b']}
+  `('binds fresh names where others have them: `$text`', ({ text, names }) => {
+    const program = FlanParser.parseProgram(`import a from core:base\n${text}`);
+    const bound   = program.imports.filter((i) => i.namespace === 'a')
+      .flatMap(({ bindings }) => bindings.map(({ name }) => name));
+
+    expect(bound).toStrictEqual(names);
+  });
+
+  test('binds fresh names where two namespaces would make one', () => {
+    const program = FlanParser.parseProgram(
+      'import a from core:base\nimport #ident("a.b") from core:tty\n'
+        + '[#ident("a.b").c, a."b.c"]');
+
+    expect(program.imports.map(({ bindings }) => bindings)).toStrictEqual([
+      [{ key: 'b.c', name: 'a.b.c 2' }], [{ key: 'c', name: 'a.b.c' }]
+    ]);
+  });
+
   test('throws for a namespace which no reference names', () => {
     expect(() => importsOf('import ns from core:tty\n=> 1'))
       .toThrow('1:8: Unused import `ns`: use it, or remove it.');

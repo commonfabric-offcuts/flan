@@ -1,0 +1,6 @@
+import { debug, flanCode } from core:dataFormats
+const program = flanCode.parse("=> [a.Int == Int, #ident(\"a.Int\") == String]",
+  prelude: "import { String: #ident(\"a.Int\") } from core:base; import a from core:base")
+debug.write(stdout, vats.make(program).init(), layout: @compact)
+debug.write(stdout, flanCode.parse("[a.Int, #ident(\"a.Int\")]", form: @topLevel,
+  itemName: @"a.Int", prelude: "import a from core:base").payload[@imports], layout: @compact)
