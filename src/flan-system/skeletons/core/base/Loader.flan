@@ -4,9 +4,9 @@
 ---
 The object by which a vat is given its code: its program, and
 [modules](../../../../../docs/flan/imports.md#modules) of its own. Each is given
-as its AST, one at a time, wherever the giver has them from. Once the vat is
-initialized, the loader also gives [what a module exports](#exportsof). The
-manual's sections on [giving a vat its
+as its AST, one at a time, wherever the giver has them from. Once the vat's
+initialization has begun, the loader also gives [what a module
+exports](#exportsof). The manual's sections on [giving a vat its
 code](../../../../../docs/flan/vats.md#giving-a-vat-its-code) and on [adding code
 to a running vat](../../../../../docs/flan/vats.md#adding-code-to-a-running-vat)
 have examples.
@@ -268,8 +268,10 @@ export final class Loader extends Object {
 
   ---
   Gets what a module of the vat's exports, evaluating the module first if it isn't
-  yet, after those which it imports from. The vat must be initialized, and the
-  module must have been added, with all that it needs.
+  yet, after those which it imports from. The vat's
+  [`.init()`](./Vat.flan#init) must have been called, though it need not have
+  returned, so the vat's program can call this as it is initialized. The module
+  must have been added, with all that it needs.
 
   A **public** module is one which an import by `project:` could reach: one
   which the program
@@ -295,8 +297,8 @@ export final class Loader extends Object {
     first. So whoever has the loader can add that, once no other addition is under
     way, by [`.addName()`](#addname) or [`.addModule()`](#addmodule), and then
     whatever else is needed, and call this again.
-  * [`VatNotInitialized`](../../../../../docs/flan/errors.md#vatnotinitialized): It
-    is too early.
+  * [`VatNotInitialized`](../../../../../docs/flan/errors.md#vatnotinitialized):
+    The vat's `.init()` hasn't been called yet.
   * [`ModuleNotReady`](../../../../../docs/flan/errors.md#modulenotready): The
     module, or one which it needs, failed as it was evaluated before, or is in the
     middle of being evaluated, and had this called.

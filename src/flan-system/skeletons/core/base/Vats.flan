@@ -79,6 +79,12 @@ program in the file, or for a directory, the one in its `project.flan` or
 read too, by the rules of [projects](../../../../../docs/flan/imports.md#projects).
 A program in any other file has no modules of its own.
 
+The code runs as [a vat's
+program](../../../../../docs/flan/vats.md#initialization-and-the-face) does, though.
+So if it declares a function `main`, the vat's [`.init()`](./Vat.flan#init) calls
+that, where `flan` doesn't, and it's an error for the program to have a `=>` result
+too.
+
 The **`fileSystem`** which it's given reaches the files, and nothing else does. The
 path is one which that takes. Each path which `.make()` gives it is, by its text,
 the path itself or one which begins with that of the project's directory. So a

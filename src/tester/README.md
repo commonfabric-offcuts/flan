@@ -110,11 +110,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   its tree's manifest (the same ranges, exactly); `scripts/dev-install-deps`
   runs it before each install. See "Dependency versions" in
   `docs/development/building.md`.
-* `build/build-sea.js`: builds the standalone `fvi` binary (a Node
-  single-executable application) from the built tree; `scripts/dev-build
+* `build/build-sea.js`: builds the standalone `fvi` and `flan` binaries (each a
+  Node single-executable application) from the built tree; `scripts/dev-build
   --sea` runs it.
-* `build/SeaNodeRelease.js`: the version of Node that the standalone binary
-  is built with and holds, and the SHA-256 of its official archive for each
+* `build/SeaNodeRelease.js`: the version of Node that the standalone binaries
+  are built with and hold, and the SHA-256 of its official archive for each
   supported platform.
 * `build/sea-node.js`: finds the `node` that `build-sea.js` builds with, and
   (with `--fetch`, from `scripts/dev-install-deps` only) downloads that

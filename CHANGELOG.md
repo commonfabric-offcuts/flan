@@ -1,5 +1,5 @@
 Changelog
-==
+=========
 
 <!--
 To anyone editing this file: it has no section for unreleased changes. A

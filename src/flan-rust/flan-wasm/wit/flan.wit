@@ -15,7 +15,7 @@ interface inspector {
     /// Parses `text` as a single value and re-renders it in `format`.
     reformat: func(text: string, format: format) -> result<string, string>;
 
-    /// Parses `text` as a single value, evaluates `expr` (e.g. `value[0]`)
+    /// Parses `text` as a single value, evaluates `expr` (e.g. `it[0]`)
     /// against it, and renders the result in `format`.
     evaluate: func(text: string, expr: string, format: format) -> result<string, string>;
 }

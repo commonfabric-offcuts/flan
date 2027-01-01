@@ -1,11 +1,11 @@
 /**
- * The `node` that builds the standalone `fvi` binary (see `build-sea.js`),
- * which is also the one copied into the binary: the official build of the
- * one version of Node that `SeaNodeRelease` names, whatever Node is running.
- * So the binary does not depend on the Node of whoever builds it, and one
- * build of Node both prepares the application and holds it, as Node requires
- * of an application with a code cache. (It has to be an official build in
- * any case: the binary's Node must have been compiled with
+ * The `node` that builds the standalone `fvi` and `flan` binaries (see
+ * `build-sea.js`), which is also the one copied into each: the official build
+ * of the one version of Node that `SeaNodeRelease` names, whatever Node is
+ * running. So a binary does not depend on the Node of whoever builds it, and
+ * one build of Node both prepares the application and holds it, as Node
+ * requires of an application with a code cache. (It has to be an official build
+ * in any case: the binary's Node must have been compiled with
  * single-executable-application (SEA) support, which the Homebrew build of
  * Node, the one the prerequisites recommend on macOS, is not.)
  *

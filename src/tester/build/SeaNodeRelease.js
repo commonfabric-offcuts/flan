@@ -1,7 +1,7 @@
 /**
- * The release of Node that the standalone `fvi` binary is built with and
- * holds: one named version, with the SHA-256 of its official archive for
- * each platform the standalone build supports. This is the one place the
+ * The release of Node that the standalone `fvi` and `flan` binaries are built
+ * with and hold: one named version, with the SHA-256 of its official archive
+ * for each platform the standalone build supports. This is the one place the
  * version and the checksums are written; `sea-node.js` downloads and checks
  * by it. "The Node of the standalone build" in
  * `docs/development/building.md` says when and how to change them.

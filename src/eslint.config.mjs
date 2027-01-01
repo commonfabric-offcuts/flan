@@ -1,8 +1,9 @@
 /**
- * Linter configuration for the JavaScript trees under `src/` (`flan-js` and
- * `flan-js-wasm`). Adapted from `lactoserv`'s `src/eslint.config.mjs`
- * (<https://github.com/danfuzz/lactoserv>, Dan Bornstein, Apache-2.0): most of
- * the rule settings below are its; the `local/*` rules are this project's own.
+ * Linter configuration for the JavaScript trees under `src/` (`flan-js`,
+ * `flan-js-wasm`, and `tester`). Adapted from `lactoserv`'s
+ * `src/eslint.config.mjs` (<https://github.com/danfuzz/lactoserv>, Dan
+ * Bornstein, Apache-2.0): most of the rule settings below are its; the
+ * `local/*` rules are this project's own.
  *
  * Run via `scripts/dev-lint`, which installs ESLint into `out/lint/`, copies
  * this file next to it (so the imports below resolve), and runs it with `src/`
