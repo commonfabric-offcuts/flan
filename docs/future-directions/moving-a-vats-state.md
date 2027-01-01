@@ -50,7 +50,7 @@ There are three ways it could go:
 * **An upgrade in place.** The system keeps the state and gives the program new
   code, with a function of the program's which converts the one to fit the
   other. Erlang's
-  [`code_change`](https://www.erlang.org/doc/apps/stdlib/gen_server.html) is
+  [`code_change`](https://www.erlang.org/doc/apps/stdlib/gen_server.html#c:code_change/3) is
   such a function, for the state of a server process. A vat's state would be
   harder to convert, since functions and objects of classes are in it, each with
   code of its own.

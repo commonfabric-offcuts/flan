@@ -99,9 +99,10 @@ $ flan
 @none
 ```
 
-**The stack** is captured when an error is made, as JS does it. It is an array
-of the frames from the innermost out, each a record `{ span, name?, builtIn? }`.
-The `span` is that of what was being evaluated in the frame: in the first frame,
+**The stack** is captured when an error is made, as [V8 does
+it](https://v8.dev/docs/stack-trace-api) for JavaScript. It is an array of the
+frames from the innermost out, each a record `{ span, name?, builtIn? }`. The
+`span` is that of what was being evaluated in the frame: in the first frame,
 where the error arose, and in each later one, the call of the frame inside it.
 It is an empty record for a call with no [span](./ast/spans.md), as in an AST
 built without them. The `name` is that of the function or method which the frame

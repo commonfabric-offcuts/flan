@@ -85,8 +85,9 @@ getter call `."get length"` calls a method `get get length`.
 
 ## Access forms
 
-Each of these follows an expression, its receiver, and is a method call on
-it:
+Each of these follows an expression, its receiver, and is a method call on it,
+as access and operators are messages in Smalltalk-80 (see the
+[references](./README.md#references)):
 
 | Form | Is the method call |
 |:-----|:-------------------|

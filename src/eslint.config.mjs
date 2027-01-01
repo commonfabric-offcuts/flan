@@ -1,9 +1,9 @@
 /**
  * Linter configuration for the JavaScript trees under `src/` (`flan-js`,
  * `flan-js-wasm`, and `tester`). Adapted from `lactoserv`'s
- * `src/eslint.config.mjs` (<https://github.com/danfuzz/lactoserv>, Dan
- * Bornstein, Apache-2.0): most of the rule settings below are its; the
- * `local/*` rules are this project's own.
+ * `src/eslint.config.mjs` (<https://github.com/danfuzz/lactoserv>, by Dan
+ * Bornstein, who licenses it here under this project's license): most of the
+ * rule settings below are its; the `local/*` rules are this project's own.
  *
  * Run via `scripts/dev-lint`, which installs ESLint into `out/lint/`, copies
  * this file next to it (so the imports below resolve), and runs it with `src/`
@@ -291,6 +291,16 @@ const hostErrorSelector = 'NewExpression[callee.name=/^(Error|TypeError|RangeErr
 const hostUnicodeSelector =
   ':matches(Identifier[name="Intl"], Literal[regex.pattern=/\\\\[pP][{](?!C[cs][}])/])';
 
+// Matches a call, as a statement, of a method which gives the failures to close
+// files, so that they are dropped and nobody is told of them: `closeAll()` and
+// the like, `endAll()`, and the `end()` of a vat's `handle` (or its `#end()`).
+// Any other `end()` is of something else.
+const droppedFailuresSelector =
+  'ExpressionStatement > CallExpression:matches('
+    + '[callee.property.name=/^(closeAll|closeAllOf|closeSince|endAll)$/], '
+    + '[callee.object.name="handle"][callee.property.name="end"], '
+    + '[callee.property.type="PrivateIdentifier"][callee.property.name="end"])';
+
 const disallowedSyntaxLibrary = {
   'no-restricted-syntax': [
     'error',
@@ -306,6 +316,10 @@ const disallowedSyntaxLibrary = {
     {
       selector: hostUnicodeSelector,
       message:  'Use `@this/unicode`, whose data is of the release\'s version of Unicode, not the host\'s.'
+    },
+    {
+      selector: droppedFailuresSelector,
+      message:  'This drops failures to close files. Pass them on, or, if they are to be dropped, say so with `void`, and why.'
     }
   ]
 };

@@ -1,11 +1,15 @@
 /**
- * The anchors of a page's headings, as GitHub makes them. An anchor depends on
- * the headings before its own, and so a page's headings are added in order.
+ * The anchors of a page's headings, as `github-slugger` makes them, which does
+ * as GitHub does (see this tooling's `README.md`). An anchor depends on the
+ * headings before its own, and so a page's headings are added in order.
  * Runtime-neutral.
  */
 export class HeadingAnchors {
-  /** @type {Map<string, number>} How many headings have each slug. */
-  #counts = new Map();
+  /**
+   * @type {Map<string, number>} Each anchor which a heading has, with the last
+   * number that was put after it to make an anchor for another heading.
+   */
+  #lastNumbers = new Map();
 
   // @defaultConstructor
 
@@ -14,19 +18,28 @@ export class HeadingAnchors {
   //
 
   /**
-   * Adds the page's next heading. The numbering of a repeat is based on
-   * `github-slugger`'s `BananaSlug.slug()` (see this tooling's `README.md`).
+   * Adds the page's next heading. If an earlier heading has the anchor that
+   * this one would have, this one's has a number after it: the next which makes
+   * an anchor that no heading has yet. Based on `BananaSlug.slug()` of
+   * `github-slugger` (ISC).
    *
    * @param {string} text The heading's text, with nothing of how it is marked.
    * @returns {string} Its anchor.
    */
   add(text) {
-    const slug  = HeadingAnchors.slugOf(text);
-    const count = this.#counts.get(slug) ?? 0;
+    const slug   = HeadingAnchors.slugOf(text);
+    let   number = this.#lastNumbers.get(slug) ?? 0;
+    let   anchor = slug;
 
-    this.#counts.set(slug, count + 1);
+    while (this.#lastNumbers.has(anchor)) {
+      number++;
+      anchor = `${slug}-${number}`;
+    }
 
-    return (count === 0) ? slug : `${slug}-${count}`;
+    this.#lastNumbers.set(slug, number);
+    this.#lastNumbers.set(anchor, 0);
+
+    return anchor;
   }
 
   //
@@ -35,20 +48,20 @@ export class HeadingAnchors {
 
   /**
    * Makes the anchor (GitHub's "slug") for a heading, before any
-   * de-duplicating suffix. Based on `github-slugger`'s `slug()` (see this
-   * tooling's `README.md`), and removing what its `script/generate-regex.js`
-   * removes: everything but letters, marks, decimal and letter numbers,
-   * connector punctuation, surrogates, the space, `-`, and anything
-   * alphabetic (such as a circled letter, a symbol). Its tables are Unicode
-   * 13's, and the regular expression here uses the engine's, so the two can
-   * differ only for characters assigned since.
+   * de-duplicating suffix. Based on `slug()` of `github-slugger` (ISC), and
+   * removing what its `script/generate-regex.js` removes: everything but
+   * letters, marks, decimal and letter numbers, connector punctuation,
+   * surrogates, the space, `-`, and anything alphabetic (such as a circled
+   * letter, a symbol). Its tables are Unicode 13's, and the regular expression
+   * here uses the engine's, so this keeps some characters assigned since, which
+   * that removes.
    *
-   * @param {string} text The heading's text, with nothing of how it is marked.
+   * @param {string} text The heading's text, with nothing of how it is marked,
+   *   and with no whitespace at its ends, as a Markdown heading has none.
    * @returns {string} The anchor.
    */
   static slugOf(text) {
     return text
-      .trim()
       .toLowerCase()
       .replace(/[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc}\p{Cs}\p{Alphabetic} -]/gu, '')
       .replace(/ /g, '-');

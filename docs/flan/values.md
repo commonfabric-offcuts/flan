@@ -6,10 +6,8 @@ the `fvi` tool read, write, and compute with. A value of the model is a
 `FabricValue`: a piece of data drawn from a fixed set of types, each of which
 has a page of its own, its class's page in the
 [reference](../../src/flan-system/skeletons/core/base.flan). The model follows
-the data model of the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project
-([`1-fabric-values.md`](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md)),
-and each type's page names the part of that model it corresponds to. One type,
+[one from the Common Fabric `labs` project](#where-the-model-comes-from), and
+each type's page names the part of that model it corresponds to. One type,
 [`char`](../../src/flan-system/skeletons/core/base/Char.flan), corresponds to
 nothing in it.
 
@@ -20,6 +18,27 @@ JSONC](../formats/json.md), and the [`debug` form](../formats/debug.md), map
 values onto syntaxes of their own. [Flan](./README.md), the language, extends
 FVAL1's syntax so that a program can compute values, and works with values by
 calling the [methods](./shared-methods.md) of their classes.
+
+## Where the model comes from
+
+Flan follows the Fabric value model, with its JSON format, FVJ1, and its hash,
+FID1, as the Common Fabric [`labs`](https://github.com/commonfabric/labs)
+project specified them. This project has [a copy of that
+specification](../../archive/README.md), which is its canonical reference for
+all three:
+
+* The values:
+  [`1-fabric-values.md`](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md).
+* FID1:
+  [`2-hash-byte-format.md`](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md).
+* FVJ1:
+  [`3-json-encoding.md`](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md).
+
+`labs` has replaced that model with another, which Flan doesn't follow. So where
+this manual names the data model of `labs`, or its specification, it means the
+one in the copy, and not what `labs` has now. The [conformance
+fixtures](../../conformance/README.md#the-labsfvj1fixture-area) for FVJ1 and
+FID1 still come from `labs`.
 
 ## What a value is
 

@@ -82,12 +82,14 @@ A class is a guard which accepts its own instances, as in `x :: Int`.
 Every class except a metaclass has a **metaclass**, which its `.class` gives: a
 class of which it is the only instance. The metaclass of a class `C` is named
 `metaclass C` (`.name` gives `@"metaclass C"`), with a prefix as other made
-names have one (`get x`, `op +`). As in Smalltalk-80 (which names it with a
-suffix instead, `C class`), its superclass is the metaclass of `C`'s superclass.
-`Any` has no superclass, and the superclass of its metaclass is `Class`. So the
-metaclasses form a tree under `Class`, of the same shape as the tree of their
-classes. A metaclass is of the class `Class`, and has no metaclass of its own.
-So `Class.class` is `metaclass Class`, whose class is `Class`.
+names have one (`get x`, `op +`). As in Smalltalk-80 (Adele Goldberg and David
+Robson, _Smalltalk-80: The Language and its Implementation_, Addison-Wesley,
+1983, chapter 5, "Metaclasses"), which names it with a suffix instead,
+`C class`, its superclass is the metaclass of `C`'s superclass. `Any` has no
+superclass, and the superclass of its metaclass is `Class`. So the metaclasses
+form a tree under `Class`, of the same shape as the tree of their classes. A
+metaclass is of the class `Class`, and has no metaclass of its own. So
+`Class.class` is `metaclass Class`, whose class is `Class`.
 
 ```
 Class

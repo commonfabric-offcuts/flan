@@ -1,7 +1,11 @@
 ---
 Parsing of a command's arguments against a description of its options, as `fvi`
-and `flan` parse theirs: the POSIX utility syntax, with GNU long options, each
-option's value attached to it.
+and `flan` parse theirs. As [POSIX has
+it](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html),
+short options can share a word, and `--` ends the options. There are long
+options too, as [GNU has
+them](https://sourceware.org/glibc/manual/latest/html_node/Argument-Syntax.html).
+Unlike in either, an option's value is always attached to it.
 
 ```console
 $ flan
@@ -66,10 +70,8 @@ it are read as ever (and a problem among them is thrown), and nothing after it
 is read, not even the rest of its own word, if it is in a cluster of short
 options. The words after it are the result's `args`, as they are, and the
 [conflicts](#the-description) are not checked. After the first positional
-argument, or after `--`, it is an argument like any other. This is the common
-rule among option parsers (`flan`'s, and GNU's utilities' and Go's `flag`
-package's, for instance): `--help` works whatever follows it, and a mistake
-before it is still reported.
+argument, or after `--`, it is an argument like any other. So `--help` works
+whatever follows it, and a mistake before it is still reported.
 
 ```console
 $ flan

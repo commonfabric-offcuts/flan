@@ -40,11 +40,11 @@ settled that way, the `lactoserv` form stands.
   evolving the agreement on a
   [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) payload
   over time.
-* **Timeouts, sleeps, retries, and polling.** `labs` forbids them, for reasons
-  specific to its own setting. They are used here where the task calls for
-  them: the deadline and the pauses with which `TerminalQuery` waits for the
-  terminal's reply, and the pauses before `SyncIoUtil` retries a read or write
-  for which a non-blocking descriptor reported `EAGAIN`.
+* **Timeouts, sleeps, retries, and polling.** `labs` has its code avoid all of
+  them, other than certain waits in its tests. They are used here where the task
+  calls for them: the deadline and the pauses with which `TerminalQuery` waits
+  for the terminal's reply, and the pauses before `SyncIoUtil` retries a read or
+  write for which a non-blocking descriptor reported `EAGAIN`.
 * **Import maps and source layout.** A package here keeps the classes it
   exports in `export/` and its private classes in `private/`, one class per
   file, and a file imports a sibling through the package's import maps, as
@@ -90,8 +90,7 @@ settled that way, the `lactoserv` form stands.
   of
   [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md))
   without stating its JSON form, and the `labs` decoder checks the number's
-  value, so that it accepts those three. The rule here anticipates a change to
-  the specification.
+  value, so that it accepts those three.
 
 ## Priorities
 
@@ -140,6 +139,12 @@ site naming that source (and its license, where known). Each package's
 projects it draws on, including the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project and `lactoserv`. So does
 each manual page that relies on outside specifications.
+
+What is adapted here from `lactoserv` is the work of Dan Bornstein, its author,
+who licenses it here under this project's license. So a comment which credits
+it says that, in place of naming `lactoserv`'s own license, which is Apache-2.0.
+That does not cover anything in `lactoserv` by another author, which would be
+here under Apache-2.0, and marked with it.
 
 A package's References may also have a `### Possibly recalled` subsection. Each
 bullet there, tagged `POSSIBLY-RECALLED:`, names a passage of the package that

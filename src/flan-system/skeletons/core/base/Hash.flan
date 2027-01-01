@@ -216,7 +216,7 @@ the resulting `blob`.
   [`2-hash-byte-format.md`](../../../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
   the `fid1` algorithm (see the
   [hashing](../../../../../docs/formats/hashing.md) page).
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) section 5: the base64url
   payload form.
 * [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
   the digest of the `sha256` algorithm (see the

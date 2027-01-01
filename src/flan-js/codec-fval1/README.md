@@ -36,7 +36,7 @@ with FVAL1's layout.
   ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the float
   digits, to which the writer adds a trailing `.` for a whole number, per the
   manual's `float` page.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url,
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) section 5: base64url,
   for hash payloads.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),

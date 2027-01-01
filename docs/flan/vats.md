@@ -526,7 +526,8 @@ which has the methods of the **supervisor protocol**:
 * [`.vatEnded()`](#vatended) is told that the vat has ended. A supervisor may
   leave it out.
 
-One object may be the supervisor of several vats.
+One object may be the supervisor of several vats. Erlang, Node.js, and E have
+precedents for this (see the [references](#references)).
 
 ```console
 $ flan
@@ -796,4 +797,15 @@ entry which failed (see [checkpoints](../tools/flan.md#checkpoints)).
 * The E language's [vat](http://www.erights.org/elib/concurrency/vat.html)
   (erights.org, "The Vat"): the name and the notion, a single thread of
   control together with the objects it hosts, each object hosted by exactly
-  one vat.
+  one vat. What is sent to a vat of E's waits in a queue, and is delivered one
+  at a time, each to its end, as what a [supervisor](#supervisors) is told is.
+* Erlang's [supervisors](https://www.erlang.org/doc/system/sup_princ.html): the
+  name, and that where one gives up, the one above it acts. And its
+  [monitors](https://www.erlang.org/doc/system/ref_man_processes.html#monitors),
+  by which a process is told, in a message, that another has ended, and why. A
+  supervisor of Erlang's starts its processes, and restarts them, where one of
+  Flan's is only told.
+* Node.js's
+  [`unhandledRejection`](https://nodejs.org/api/process.html#event-unhandledrejection)
+  event: a handler which is given the error of a rejected promise which no code
+  has handled, and the promise.

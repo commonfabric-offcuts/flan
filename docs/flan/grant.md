@@ -261,7 +261,7 @@ $ flan
 ## References
 
 * The Unicode Standard,
-  [chapter 3](https://www.unicode.org/versions/latest/core-spec/chapter-3/)
+  [chapter 3](https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/)
   section 3.9 (Unicode Encoding Forms), "U+FFFD Substitution of Maximal
   Subparts": the maximal subpart of an ill-formed subsequence (definition D93b),
   and the practice of replacing each with one `U+FFFD`, by which `fvi` and

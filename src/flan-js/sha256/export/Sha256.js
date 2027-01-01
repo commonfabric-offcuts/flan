@@ -21,8 +21,8 @@ import { NodeHasher } from '#p/NodeHasher';
  * `Flan.init()` calls and whose promise it returns, imports the Noble
  * implementation (and its dependency) on demand; until that settles,
  * hashing throws. Selecting an implementation once this way is based on
- * `labs` `base/content-hash/src/index.ts`, which makes the choice through
- * `chooseImplementation()` in `implementation.ts` there.
+ * `labs` `base/content-hash/src/index.ts` (0BSD), which makes the choice
+ * through `chooseImplementation()` in `implementation.ts` there.
  *
  * {@link Sha256.digest} hashes bytes already in hand. {@link Sha256.create}
  * makes an incremental hasher, which takes bytes through `update(bytes)`

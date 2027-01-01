@@ -468,13 +468,13 @@ fn span_to_value(span: Option<&Span>) -> Result<Option<Value>, RuntimeError> {
     };
     let mut map = BTreeMap::new();
     if let Some(length) = span.length {
-        map.insert(FlanStringAtom::from("length"), Value::int(length as u64));
+        map.insert(FlanStringAtom::from("length"), Value::int(length));
     }
     if let Some(path) = &span.path {
         map.insert(FlanStringAtom::from("path"), Value::string(path.clone()));
     }
     if let Some(start) = span.start {
-        map.insert(FlanStringAtom::from("start"), Value::int(start as u64));
+        map.insert(FlanStringAtom::from("start"), Value::int(start));
     }
     if map.is_empty() {
         Ok(None)

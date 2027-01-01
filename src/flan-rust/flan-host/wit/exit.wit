@@ -1,0 +1,15 @@
+// What `flan-host` uses of WASI by itself, since Rust's `std` has no way to: the
+// function which ends a program with a given status. `std` uses the older `exit`,
+// which says only whether the program succeeded.
+
+package flan:host;
+
+world exiting {
+    import wasi:cli/exit@0.2.12;
+}
+
+package wasi:cli@0.2.12 {
+    interface exit {
+        exit-with-code: func(status-code: u8);
+    }
+}

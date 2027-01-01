@@ -9,7 +9,8 @@ use std::process::ExitCode;
 /// * On macOS, this is the main thread, which the linker has given such a stack.
 /// * On WASM, which has no threads, the stack is what the WASM host gives. The host states how much
 ///   that is in the environment variable `FLAN_WASM_STACK`, in bytes. If it doesn't, the stack is
-///   taken to be no more than `wasmtime` gives by default.
+///   taken to be no more than `wasmtime` gives by default. This doesn't return there, since the
+///   process would then have no exit status but success or failure.
 /// * Elsewhere, it's a thread of its own. The main thread only waits for it, and leaves it all of
 ///   the process's signals.
 pub fn run_cli(work: fn() -> u8) -> ExitCode {
@@ -24,12 +25,25 @@ pub fn run_cli(work: fn() -> u8) -> ExitCode {
         {
             flan::exec::declare_stack(bytes);
         }
-        ExitCode::from(work())
+        let status = work();
+        #[cfg(target_os = "wasi")]
+        exiting::wasi::cli::exit::exit_with_code(status);
+        ExitCode::from(status)
     }
     #[cfg(not(any(target_os = "macos", target_family = "wasm")))]
     {
         run_on_thread(work)
     }
+}
+
+/// The binding of WASI's function to exit with a status.
+#[cfg(target_os = "wasi")]
+mod exiting {
+    wit_bindgen::generate!({
+        world: "exiting",
+        path: "wit",
+        generate_all,
+    });
 }
 
 /// Runs a CLI's work on the evaluator's thread, and waits for it.
