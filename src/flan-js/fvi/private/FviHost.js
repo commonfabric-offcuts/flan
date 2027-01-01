@@ -184,8 +184,7 @@ export class FviHost {
     this.#io.writeMessage(
       ((subject === '') || FviHost.#isLocated(error))
         ? `${message}\n`
-        : `${subject}: ${message}\n`,
-      () => this.#output.endPartialLine());
+        : `${subject}: ${message}\n`);
   }
 
   //

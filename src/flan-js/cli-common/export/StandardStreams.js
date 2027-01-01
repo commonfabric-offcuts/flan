@@ -31,8 +31,8 @@ import { Exit } from '#x/Exit';
  * Once the program has closed `stderr` ({@link #closeStderr}), stderr is closed
  * for the tool too: what the tool would write there is dropped.
  *
- * An instance is stateful, holding how to write out the output held back,
- * the write which waits on it, and whether `stderr` is closed.
+ * An instance is stateful, holding how to write out the output held back, the
+ * write which waits on that, how to end a line, and whether `stderr` is closed.
  */
 export class StandardStreams {
   /** @type {object} The host's I/O environment. */
@@ -49,6 +49,12 @@ export class StandardStreams {
    * `null` if nothing is held back.
    */
   #flushHeld = null;
+
+  /**
+   * @type {() => void} Function which ends the line that the run's output left
+   * partway through at a terminal, if it did.
+   */
+  #endLine = () => { /* Nothing to end. */ };
 
   /**
    * @type {number} The stream which the write waiting on the output held
@@ -149,6 +155,18 @@ export class StandardStreams {
     }
 
     return StandardStreams.WRITE_FAILED_STATUS;
+  }
+
+  /**
+   * Notes how to end a line which the run's output leaves partway through at a
+   * terminal, so that a message of the tool's own starts on a line of its own
+   * ({@link #writeMessage}).
+   *
+   * @param {() => void} endLine Function which ends the line, if there is one
+   *   to end.
+   */
+  endLineBy(endLine) {
+    this.#endLine = endLine;
   }
 
   /**
@@ -261,17 +279,16 @@ export class StandardStreams {
 
   /**
    * Writes a message of the tool's own to stderr, such as that of the error
-   * which ends the run, after writing out the output held back. If that fails,
-   * other than for a reader gone, the message is still written, and then the
-   * failure is thrown, for {@link #endingStatusOf} to report after the message.
+   * which ends the run, after writing out the output held back, and ending the
+   * line which that left partway through at a terminal, if it did. If that
+   * fails, other than for a reader gone, the message is still written, and then
+   * the failure is thrown, for {@link #endingStatusOf} to report after the
+   * message.
    *
    * @param {string} text The message, with a newline at its end.
-   * @param {() => void} [endLine] Function which ends the line that the run's
-   *   output left partway through at a terminal, if it did; by default, one
-   *   which does nothing.
    * @throws {FlanRuntimeError} Thrown if a write fails, as for {@link #write}.
    */
-  writeMessage(text, endLine = () => { /* Nothing to end. */ }) {
+  writeMessage(text) {
     /** @type {?FlanRuntimeError} */
     let failure = null;
 
@@ -290,7 +307,7 @@ export class StandardStreams {
     attempt(() => this.#flushHeldBefore(2, text));
     attempt(() => {
       // Where the line is one of stdout's, its end is held back too.
-      endLine();
+      this.#endLine();
       this.#flushHeldBefore(2, text);
     });
     this.write(2, text);

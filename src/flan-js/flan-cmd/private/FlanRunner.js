@@ -685,21 +685,15 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
 
       // The message, if there is a stderr for it, starts on a line of its own,
       // whatever the program left on the terminal.
-      const endLine   = () => {
+      streams.endLineBy(() => {
         if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
           partialLine.end();
         }
-      };
-      const messageIo = Object.freeze({
-        ...io,
-        writeMessage: (/** @type {string} */ message) =>
-          io.writeMessage(message, endLine)
       });
 
       return vat.hasStackOf(e)
-        ? FlanRunner.#failWith(
-          messageIo, e, sourceText, sourcePath, moduleTexts)
-        : FlanRunner.#failWith(messageIo, e, null, null);
+        ? FlanRunner.#failWith(io, e, sourceText, sourcePath, moduleTexts)
+        : FlanRunner.#failWith(io, e, null, null);
     } finally {
       vat.finish();
 

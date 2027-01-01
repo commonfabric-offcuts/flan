@@ -248,8 +248,10 @@ describe('writeMessage()', () => {
       }
     });
 
+    streams.endLineBy(() => endLine(streams));
+
     try {
-      streams.io.writeMessage('message\n', () => endLine(streams));
+      streams.io.writeMessage('message\n');
     } catch (e) {
       thrown = /** @type {Error} */ (e).message;
     }
