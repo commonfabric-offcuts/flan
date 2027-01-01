@@ -1,0 +1,5 @@
+import a from core:base
+let #ident("a.Int") = 1
+#ident("a.Int") = 2
+stdout.printStr(`${[a.Int == Int, #ident("a.Int")]}\n`)
+a.Int = 3

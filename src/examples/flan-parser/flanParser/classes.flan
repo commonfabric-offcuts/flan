@@ -16,7 +16,7 @@ named like an instance variable, before that name; and those of the arguments of
 the constructor of a class which has none in the text. Like `OPT_VALUE_NAME`,
 each has a space in it.
 ---
-const CONSTRUCTOR_NAMES = {
+export const CONSTRUCTOR_NAMES = {
   arg: "arg ", args: "new args", keywords: "new keywords"
 }
 

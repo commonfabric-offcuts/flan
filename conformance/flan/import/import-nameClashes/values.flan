@@ -1,0 +1,28 @@
+import a from core:base
+import { String: #ident("a.Blob") } from core:base
+const #ident("a.Int") = 1
+const #ident("a.Int 2") = 2
+fn #ident("a.Array")() => 3
+class C {
+  const #ident("a.Char")
+  constructor(#ident("a.Char")) {}
+  public m() => [a.Char, #ident("a.Char")]
+}
+fn inner(#ident("a.Float")) => [a.Float, #ident("a.Float")]
+fn hidden(a) => [a, #ident("a.Int")]
+fn show(what, values) {
+  stdout.printStr(`${what}: `)
+  debugger.inspectTo(values, stdout, layout: @compact)
+}
+show("constants", [a.Int, #ident("a.Int"), #ident("a.Int 2"), a.Int])
+show("an import", [a.Blob, #ident("a.Blob")])
+show("a function", [a.Array, #ident("a.Array")()])
+show("a class's variable", new C(4).m())
+show("an argument", inner(5))
+show("in a template", `${[a.Int == Int, #ident("a.Int")]}`)
+show("an argument with the namespace's name", hidden(6))
+{
+  show("declared after", a.Symbol)
+  const #ident("a.Symbol") = 7
+  show("declared before", [a.Symbol, #ident("a.Symbol")])
+}

@@ -1,0 +1,13 @@
+import #ident("break k") from core:base
+import #ident("arg a") from core:base
+class C {
+  const #ident("a.Int")
+  const made
+  constructor(#ident("a.Int")) { made = #ident("arg a").Int }
+  public m() => [made, #ident("a.Int")]
+}
+debugger.inspectTo(new C(1).m(), stdout, layout: @compact)
+block #ident("k.Int") {
+  debugger.inspectTo(#ident("break k").Int, stdout)
+  break #ident("k.Int")
+}

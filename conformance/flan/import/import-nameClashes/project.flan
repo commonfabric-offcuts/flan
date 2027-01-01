@@ -1,0 +1,5 @@
+import a from module:one
+import #ident("a.b") from module:two
+import { all } from module:user
+debugger.inspectTo([a."b.x", #ident("a.b").x, a."b.x 2", #ident("a.b")."x 2"], stdout, layout: @compact)
+debugger.inspectTo(all, stdout, layout: @compact)

@@ -1,0 +1,4 @@
+import #ident("a.b") from module:two
+import a from module:one
+export const #ident("a.b.x") = 5
+export const all = [#ident("a.b").x, a."b.x", #ident("a.b.x")]

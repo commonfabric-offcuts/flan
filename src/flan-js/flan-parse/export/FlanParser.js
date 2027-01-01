@@ -132,32 +132,15 @@ export class FlanParser {
    */
   static parseTopLevelProgram(source, path = null, itemName = null,
       prelude = [], options = {}) {
-    const parser     = FlanParser.#parserOf(source, path, options);
-    const whole      = FlanParser.#preludeOf(prelude);
-    /** @type {Array<Import>} */
-    const imports    = [];
-    const statements = [];
-
-    parser.openImports((itemName === null) ? [] : [itemName], whole);
-    parser.openProject('topLevel');
-    parser.skipToStatement();
-
-    for (;;) {
-      const statement = parser.parseStatement();
-
-      if (statement === null) {
-        // The text ends: a program with no statements.
-        break;
-      } else if (statement.kind === 'import') {
-        imports.push(/** @type {Import} */ (statement));
-      } else {
-        statements.push(statement);
-      }
-
-      if (!parser.consumeSeparator()) {
-        break;
-      }
-    }
+    const whole = FlanParser.#preludeOf(prelude);
+    const { parser, parsed } = FlanParser.#parsedOf(source, path, options,
+      (toOpen, taken) => {
+        toOpen.openImports(
+          (itemName === null) ? [] : [itemName], whole, [], taken);
+        toOpen.openProject('topLevel');
+      },
+      FlanParser.#topLevelStatementsOf);
+    const { imports, statements } = parsed;
 
     const span     = FlanParser.#spanCovering([...imports, ...statements]);
     const bodySpan = FlanParser.#spanCovering(statements);
@@ -238,13 +221,13 @@ export class FlanParser {
       throw FlanArgError.mustBe('notInProject', 'string|null');
     }
 
-    const parser = FlanParser.#parserOf(source, path, parseOptions);
-    const whole  = FlanParser.#preludeOf(prelude);
-
-    parser.openImports([], whole);
-    parser.openProject(notInProject);
-
-    const parsed = parser.parseBlockBody(null);
+    const whole = FlanParser.#preludeOf(prelude);
+    const { parser, parsed } = FlanParser.#parsedOf(source, path, parseOptions,
+      (toOpen, taken) => {
+        toOpen.openImports([], whole, [], taken);
+        toOpen.openProject(notInProject);
+      },
+      (toParse) => toParse.parseBlockBody(null));
     const body   = FlanParser.#blockOf(parser, parsed);
 
     return FlanParser.#rooted(parser,
@@ -291,14 +274,14 @@ export class FlanParser {
       throw FlanArgError.mustBe('builtIns', 'Array<string>');
     }
 
-    const parser = FlanParser.#parserOf(source, path, parseOptions);
-    const whole  = FlanParser.#preludeOf(prelude, builtIns);
-
-    parser.openImports([], whole, builtIns);
-    parser.openProject('module');
-    parser.openModule();
-
-    const parsed = parser.parseBlockBody(null);
+    const whole = FlanParser.#preludeOf(prelude, builtIns);
+    const { parser, parsed } = FlanParser.#parsedOf(source, path, parseOptions,
+      (toOpen, taken) => {
+        toOpen.openImports([], whole, builtIns, taken);
+        toOpen.openProject('module');
+        toOpen.openModule();
+      },
+      (toParse) => toParse.parseBlockBody(null));
     const body   = FlanParser.#blockOf(parser, parsed);
 
     return FlanParser.#rooted(parser,
@@ -417,14 +400,14 @@ export class FlanParser {
    */
   static parseReplEntry(source, path = null, priorBindings = new Map(),
       prelude = [], options = {}) {
-    const parser = FlanParser.#parserOf(source, path, options);
-    const whole  = FlanParser.#preludeOf(prelude);
-
-    parser.openImports([], whole);
-    parser.openProject('session');
-    parser.openRepl(priorBindings);
-
-    const parsed = parser.parseBlockBody(null);
+    const whole = FlanParser.#preludeOf(prelude);
+    const { parser, parsed } = FlanParser.#parsedOf(source, path, options,
+      (toOpen, taken) => {
+        toOpen.openImports([], whole, [], taken);
+        toOpen.openProject('session');
+        toOpen.openRepl(priorBindings);
+      },
+      (toParse) => toParse.parseBlockBody(null));
     const { imports, statements, result } = parsed;
     /** @type {Set<Block>} */
     const topBlocks = new Set();
@@ -499,13 +482,13 @@ export class FlanParser {
    *   whether it is one of an expression, rather than of statements.
    */
   static #evalProgramOf(source, path, prelude, options, notInProject) {
-    const parser = FlanParser.#parserOf(source, path, options);
-    const whole  = FlanParser.#preludeOf(prelude);
-
-    parser.openImports([], whole);
-    parser.openProject(notInProject);
-
-    const parsed = parser.parseBlockBody(null);
+    const whole = FlanParser.#preludeOf(prelude);
+    const { parser, parsed } = FlanParser.#parsedOf(source, path, options,
+      (toOpen, taken) => {
+        toOpen.openImports([], whole, [], taken);
+        toOpen.openProject(notInProject);
+      },
+      (toParse) => toParse.parseBlockBody(null));
     const { imports, statements, result, separated } = parsed;
 
     const isExpression = (result === null) && !separated
@@ -633,6 +616,54 @@ export class FlanParser {
 
     return Program.of(imports, body, FlanParser.#spanCovering(parts), fileDoc,
       exports, project, [...moduleExports]);
+  }
+
+  /**
+   * Parses what is in a program's text, once, or if the name which the parser
+   * made for a namespace reference turns out to be another variable's, again,
+   * with that and the like to avoid (see
+   * `LanguageParser#takenNamesElseNull()`). An error of such a parse may only
+   * come of the name, so it counts only if the last one has it.
+   *
+   * @template T
+   * @param {string} source The text.
+   * @param {?string} path The source's path, or `null` for none.
+   * @param {{ docs?: boolean }} options The parse options.
+   * @param {(parser: LanguageParser, taken: Iterable<string>) => void} open
+   *   Function which readies a parser for the kind of program, given the names
+   *   to avoid, for `LanguageParser#openImports()`.
+   * @param {(parser: LanguageParser) => T} parse Function which parses what is
+   *   in the text.
+   * @returns {{ parser: LanguageParser, parsed: T }} The parser, and what the
+   *   function gave.
+   */
+  static #parsedOf(source, path, options, open, parse) {
+    /** @type {Iterable<string>} */
+    let taken = [];
+
+    for (;;) {
+      const parser = FlanParser.#parserOf(source, path, options);
+      let   parsed;
+      let   error  = null;
+
+      open(parser, taken);
+
+      try {
+        parsed = parse(parser);
+      } catch (e) {
+        error = e;
+      }
+
+      const nowTaken = parser.takenNamesElseNull();
+
+      if (nowTaken !== null) {
+        taken = nowTaken;
+      } else if (error !== null) {
+        throw error;
+      } else {
+        return { parser, parsed: /** @type {T} */ (parsed) };
+      }
+    }
   }
 
   /**
@@ -813,6 +844,39 @@ export class FlanParser {
       start:  first.start,
       length: (last.start + last.length) - first.start
     };
+  }
+
+  /**
+   * Parses the imports and the statements of a top-level program.
+   *
+   * @param {LanguageParser} parser The parser, which is ready for one.
+   * @returns {{ imports: Array<Import>, statements: Array<*> }} They, in order.
+   */
+  static #topLevelStatementsOf(parser) {
+    /** @type {Array<Import>} */
+    const imports    = [];
+    const statements = [];
+
+    parser.skipToStatement();
+
+    for (;;) {
+      const statement = parser.parseStatement();
+
+      if (statement === null) {
+        // The text ends: a program with no statements.
+        break;
+      } else if (statement.kind === 'import') {
+        imports.push(/** @type {Import} */ (statement));
+      } else {
+        statements.push(statement);
+      }
+
+      if (!parser.consumeSeparator()) {
+        break;
+      }
+    }
+
+    return { imports, statements };
   }
 
   static {
