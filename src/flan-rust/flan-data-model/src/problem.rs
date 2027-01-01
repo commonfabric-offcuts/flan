@@ -82,6 +82,10 @@ struct CatalogEntry {
     name: &'static str,
     ends_run: bool,
     self_located: bool,
+    /// The fields, each with its key and its kind. One which may be absent has two: `Opt`, and
+    /// what it is otherwise.
+    #[cfg(test)]
+    fields: &'static [(&'static str, &'static [&'static str])],
     render: fn(&FabricRecord, &mut FlanStringAtomBuf) -> bool,
 }
 
@@ -634,6 +638,10 @@ macro_rules! define_problems {
                     name: stringify!($name),
                     ends_run: opt_flag!($($ends_run)?),
                     self_located: opt_flag!($($self_located)?),
+                    #[cfg(test)]
+                    fields: &[
+                        $(($key, &[stringify!($kind) $(, stringify!($inner))?])),*
+                    ],
                     render: |rec: &FabricRecord, $out: &mut FlanStringAtomBuf| -> bool {
                         struct Facts<'a> {
                             $(
@@ -860,9 +868,9 @@ define_problems! {
             /// 1-based argument index.
             index: Int = "index",
             /// Expected value description.
-            expected: String = "expected",
+            expected: NonEmptyString = "expected",
             /// Actual value description.
-            actual: String = "actual",
+            actual: NonEmptyString = "actual",
         },
         render: |f, out| {
             out.push_str("Argument ");
@@ -1029,14 +1037,11 @@ define_problems! {
     ClassNotWritable {
         fields: {
             /// Format name (e.g., `"fval1"`).
-            format_name: Symbol = "formatName",
+            format_name: NonEmptySymbol = "formatName",
             /// The offending class name.
             class_name: Symbol = "className",
         },
         render: |f, out| {
-            if f.format_name.is_empty() {
-                return false;
-            }
             out.push_str("Cannot write a value of class `");
             out.push_str(&content_of_string(f.class_name));
             out.push_str("` as ");
@@ -1062,14 +1067,11 @@ define_problems! {
     ColorUnknown {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Unknown color name.
             name: Symbol = "name",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             out.push_str("Unknown ");
             push_opt_word(out, f.subject);
             out.push_str("color: `");
@@ -1155,12 +1157,9 @@ define_problems! {
             /// `"stackOverflow"` or `"other"`.
             kind: Symbol = "kind",
             /// Optional detail message for `"other"`.
-            message: Opt(String) = "message",
+            message: Opt(NonEmptyString) = "message",
         },
         render: |f, out| {
-            if f.message.is_some_and(|text| text.is_empty()) {
-                return false;
-            }
             if f.kind.as_ascii() == Some("stackOverflow") {
                 out.push_str("The engine failed: the stack overflowed.");
             } else if let Some(msg) = f.message {
@@ -1299,7 +1298,7 @@ define_problems! {
         fields: {
             path: String = "path",
             /// What's wrong, with where it is.
-            why: String = "why",
+            why: NonEmptyString = "why",
         },
         render: |f, out| {
             out.push_str("Cannot make a vat of `");
@@ -1477,9 +1476,9 @@ define_problems! {
             /// Method name.
             method_name: Symbol = "methodName",
             /// Expected description.
-            expected: String = "expected",
+            expected: NonEmptyString = "expected",
             /// Actual description.
-            actual: String = "actual",
+            actual: NonEmptyString = "actual",
         },
         render: |f, out| {
             out.push_str("The result of `.");
@@ -1620,7 +1619,7 @@ define_problems! {
             /// Target class name.
             to_class_name: Symbol = "toClassName",
             /// Explanation of why conversion failed.
-            why: String = "why",
+            why: NonEmptyString = "why",
         },
         render: |f, out| {
             out.push_str("Cannot convert a value of class `");
@@ -1676,9 +1675,6 @@ define_problems! {
         },
         render: |f, out| {
             let _ = f.format_name;
-            if f.message.is_empty() {
-                return false;
-            }
             if let Some(line) = f.line {
                 let Some(column) = f.column else {
                     return false;
@@ -1774,16 +1770,13 @@ define_problems! {
     OperandClassesDiffer {
         fields: {
             /// Operator verb (e.g., `"add"`, `"multiply"`).
-            verb: String = "verb",
+            verb: NonEmptyString = "verb",
             /// The left operand's class name.
             first_class_name: Symbol = "firstClassName",
             /// The right operand's class name.
             second_class_name: Symbol = "secondClassName",
         },
         render: |f, out| {
-            if f.verb.is_empty() {
-                return false;
-            }
             out.push_str("Cannot ");
             out.push_str(&visible_of_string(f.verb));
             out.push_str(" a value of class `");
@@ -1798,16 +1791,13 @@ define_problems! {
     OptionExcluded {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Option key name.
             key: Symbol = "key",
             /// Conflicting option description.
             other: String = "other",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             out.push_str("Cannot use the ");
             push_opt_noun(out, f.subject);
             out.push_str(" `");
@@ -1822,16 +1812,13 @@ define_problems! {
     OptionNegative {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Option key name.
             key: Symbol = "key",
             /// Actual negative integer.
             value: Int = "value",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             push_opt_start(out, f.subject);
             out.push_str(" `");
             out.push_str(&content_of_string(f.key));
@@ -1845,16 +1832,13 @@ define_problems! {
     OptionNotForFormat {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Option key name.
             key: Symbol = "key",
             /// Format name.
             format_name: Symbol = "formatName",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             out.push_str("Cannot use the ");
             push_opt_noun(out, f.subject);
             out.push_str(" `");
@@ -1869,7 +1853,7 @@ define_problems! {
     OptionNotWellFormed {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Option key name.
             key: Symbol = "key",
             /// Expected shape description.
@@ -1878,9 +1862,6 @@ define_problems! {
             why: NonEmptyString = "why",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             let Some(expected) = f.expected else {
                 out.push_str("Cannot use ");
                 push_opt_noun(out, f.subject);
@@ -1904,14 +1885,11 @@ define_problems! {
     OptionUnknown {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Unknown option keys, in key order.
             keys: Symbols = "keys",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             out.push_str("Unknown ");
             push_opt_noun(out, f.subject);
             if f.keys.len() != 1 {
@@ -1927,7 +1905,7 @@ define_problems! {
     OptionWrongClass {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Option key name.
             key: Symbol = "key",
             /// Expected class names.
@@ -1936,9 +1914,6 @@ define_problems! {
             class_name: Symbol = "className",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             push_opt_start(out, f.subject);
             out.push_str(" `");
             out.push_str(&content_of_string(f.key));
@@ -1954,7 +1929,7 @@ define_problems! {
     OptionWrongValue {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Option key name.
             key: Symbol = "key",
             /// Expected value description.
@@ -1963,9 +1938,6 @@ define_problems! {
             actual: NonEmptyString = "actual",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             push_opt_start(out, f.subject);
             out.push_str(" `");
             out.push_str(&content_of_string(f.key));
@@ -2007,16 +1979,13 @@ define_problems! {
     PartWrongClass {
         fields: {
             /// Part description (lowercase initial; capitalized in message).
-            part: String = "part",
+            part: NonEmptyString = "part",
             /// Expected class names.
             expected: Symbols = "expected",
             /// Actual value's class name.
             class_name: Symbol = "className",
         },
         render: |f, out| {
-            if f.part.is_empty() {
-                return false;
-            }
             let mut cap = FlanStringAtomBuf::new();
             let mut cps = f.part.code_points();
             if let Some(first_cp) = cps.next() {
@@ -2047,9 +2016,6 @@ define_problems! {
             unit: Symbol = "unit",
         },
         render: |f, out| {
-            if f.format_name.is_empty() {
-                return false;
-            }
             out.push_str("Cannot write the quant unit `");
             out.push_str(&content_of_string(f.unit));
             out.push_str("` as ");
@@ -2150,9 +2116,6 @@ define_problems! {
             tag: Symbol = "tag",
         },
         render: |f, out| {
-            if f.format_name.is_empty() || f.kind.is_empty() {
-                return false;
-            }
             out.push_str("Cannot write the ");
             out.push_str(&content_of_string(f.kind));
             out.push_str(" tag `");
@@ -2271,14 +2234,11 @@ define_problems! {
     WidthUnknown {
         fields: {
             /// Option subject (`@print`, `@keyword`, ...).
-            subject: Symbol = "subject",
+            subject: NonEmptySymbol = "subject",
             /// Unknown width symbol.
             name: Symbol = "name",
         },
         render: |f, out| {
-            if f.subject.is_empty() {
-                return false;
-            }
             out.push_str("Unknown ");
             push_opt_word(out, f.subject);
             out.push_str("width: `");
@@ -2362,12 +2322,9 @@ define_problems! {
     VoidUsed {
         fields: {
             /// Description of the required-value position.
-            use_desc: String = "use",
+            use_desc: NonEmptyString = "use",
         },
         render: |f, out| {
-            if f.use_desc.is_empty() {
-                return false;
-            }
             out.push_str("Cannot use an expression which produces `void` as ");
             out.push_str(&visible_of_string(f.use_desc));
             out.push_char('.');
@@ -2931,9 +2888,6 @@ define_problems! {
             format_name: NonEmptySymbol = "formatName",
         },
         render: |f, out| {
-            if f.format_name.is_empty() {
-                return false;
-            }
             out.push_str("Cannot write a string with a split surrogate pair as ");
             push_format_name(out, f.format_name);
             out.push_char('.');
@@ -3462,8 +3416,8 @@ mod tests {
     use num_bigint::BigInt;
 
     use super::{
-        MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, ProblemError, RuntimeError,
-        render_problem_message,
+        CATALOG, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, ProblemError,
+        RuntimeError, render_problem_message,
     };
     use crate::pickle::FabricPickle;
     use crate::record::FabricRecord;
@@ -4155,5 +4109,81 @@ mod tests {
         )
         .unwrap();
         assert_eq!(render_problem_message(&empty_fmt_pickle), None);
+    }
+
+    /// Gets the quoted texts at the start of some JavaScript, joined, where a `+` joins them.
+    fn js_text(mut js: &str) -> String {
+        let mut text = String::new();
+        loop {
+            js = js.trim_start();
+            let quote = js.chars().next().expect("a text begins");
+            assert!(quote == '\'' || quote == '`', "not a text: {js:.40}");
+            let (part, rest) = js[1..].split_once(quote).expect("the text ends");
+            text.push_str(part);
+            match rest.trim_start().strip_prefix('+') {
+                Some(after) => js = after,
+                None => return text,
+            }
+        }
+    }
+
+    /// The catalog of the JavaScript implementation is read from its source, in which each problem's
+    /// entry begins with its name and its fields: `['VatNotMade', 'path:string why:string+',`.
+    #[test]
+    fn declares_the_problems_and_fields_which_the_javascript_catalog_does() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../flan-js/error/export/ProblemCatalog.js"
+        );
+        let js = std::fs::read_to_string(path).expect("the JavaScript catalog can be read");
+        let (_, arg_fields) = js.split_once("const argFields =").expect("it's there");
+        let arg_fields = js_text(arg_fields);
+        let js_entries: BTreeMap<&str, Vec<String>> = js
+            .split("\n      ['")
+            .skip(1)
+            .map(|entry| {
+                let (name, rest) = entry.split_once("',").expect("a name ends");
+                let fields = js_text(rest).replace("${argFields}", &arg_fields);
+                let mut fields: Vec<_> = fields.split_whitespace().map(str::to_string).collect();
+                fields.sort();
+                (name, fields)
+            })
+            .collect();
+
+        let entries: BTreeMap<&str, Vec<String>> = CATALOG
+            .iter()
+            .map(|entry| {
+                let fields = entry.fields.iter().map(|(key, kinds)| {
+                    let (mark, kind) = match kinds {
+                        ["Opt", kind] => ("?", *kind),
+                        [kind] => ("", *kind),
+                        other => panic!("not a field's kinds: {other:?}"),
+                    };
+                    let kind = match kind {
+                        "Int" => "int",
+                        "Symbol" => "symbol",
+                        "String" => "string",
+                        "Boolean" => "boolean",
+                        "Span" => "span",
+                        // A list may never be empty.
+                        "Symbols" => "symbols+",
+                        "Strings" => "strings+",
+                        "NonEmptySymbol" => "symbol+",
+                        "NonEmptyString" => "string+",
+                        other => panic!("no such kind: {other}"),
+                    };
+                    format!("{key}{mark}:{kind}")
+                });
+                let mut fields: Vec<_> = fields.collect();
+                fields.sort();
+                (entry.name, fields)
+            })
+            .collect();
+
+        assert_eq!(entries.len(), CATALOG.len());
+        for (name, fields) in &entries {
+            assert_eq!(Some(fields), js_entries.get(name), "the fields of `{name}`");
+        }
+        assert!(entries.keys().eq(js_entries.keys()), "the same problems");
     }
 }
