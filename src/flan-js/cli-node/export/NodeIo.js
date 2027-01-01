@@ -5,6 +5,7 @@ import * as tty from 'node:tty';
 import { LimitedFiles } from '@this/cli-common';
 import { FlanRuntimeError } from '@this/error';
 
+import { HostErrorCode } from '#p/HostErrorCode';
 import { RealFiles } from '#p/RealFiles';
 import { SyncIoUtil } from '#p/SyncIoUtil';
 import { TerminalQuery } from '#x/TerminalQuery';
@@ -246,14 +247,19 @@ export class NodeIo {
    */
   subDirectory(path, followLinks) {
     return LimitedFiles.subDirectoryOf({
-      currentDirectory: () => RealFiles.currentDirectory(),
-      entryAt:          (at) => RealFiles.entryAt(at),
-      identityOf:       (at) => RealFiles.identityOf(at),
-      realPathOf:       (at) => RealFiles.realPathOf(at),
-      openRealSource:   (at, isAllowed) =>
-        this.#inputOver(RealFiles.openToRead(at, isAllowed)),
-      openRealOutput:   (at, append, isAllowed) =>
-        this.#outputOver(RealFiles.openToWrite(at, append, isAllowed))
+      currentDirectory: () =>
+        HostErrorCode.naming(() => RealFiles.currentDirectory()),
+      entryAt:          (at) =>
+        HostErrorCode.naming(() => RealFiles.entryAt(at)),
+      identityOf:       (at) =>
+        HostErrorCode.naming(() => RealFiles.identityOf(at)),
+      realPathOf:       (at) =>
+        HostErrorCode.naming(() => RealFiles.realPathOf(at)),
+      openRealSource:   (at, isAllowed) => this.#inputOver(
+        HostErrorCode.naming(() => RealFiles.openToRead(at, isAllowed))),
+      openRealOutput:   (at, append, isAllowed) => this.#outputOver(
+        HostErrorCode.naming(
+          () => RealFiles.openToWrite(at, append, isAllowed)))
     }, path, followLinks);
   }
 
@@ -443,19 +449,18 @@ export class NodeIo {
   static #INVALID_ARG_CODE = 'ERR_INVALID_ARG_VALUE';
 
   /**
-   * Gets the error a failed read or write is reported as: for a host error
-   * with a code (Node's system errors have one, a POSIX name such as `EIO`,
-   * or `UNKNOWN`), an `Error` whose message is that code alone, rather than
-   * Node's wording; anything else, which is not a failure of the input or
-   * the output itself, as it is.
+   * Gets the error a failed read or write is reported as: for a host error with
+   * a code (see `HostErrorCode`), an `Error` whose message is that code alone,
+   * rather than Node's wording; anything else, which is not a failure of the
+   * input or the output itself, as it is.
    *
    * @param {*} error What the read or write threw.
    * @returns {*} What to throw instead.
    */
   static #failureOf(error) {
-    const code = error?.code;
+    const code = HostErrorCode.ofElseNull(error);
 
-    return (typeof code === 'string') ? new Error(code) : error;
+    return (code === null) ? error : new Error(code);
   }
 
   /**
@@ -486,11 +491,9 @@ export class NodeIo {
       return error;
     }
 
-    const code = (error?.code === NodeIo.#INVALID_ARG_CODE)
+    return failureOf((error?.code === NodeIo.#INVALID_ARG_CODE)
       ? 'EINVAL'
-      : error?.code;
-
-    return failureOf((typeof code === 'string') ? code : null);
+      : HostErrorCode.ofElseNull(error));
   }
 
   static {
