@@ -1214,6 +1214,7 @@ Some objects' methods raise several of these, as follows:
   name), where _code_ is the host's error code alone, such as `ENOSPC`, and is
   left out, with the colon, if the host gives none (see [writes which
   fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
+  likewise, for a close which fails, `` Cannot close `<stream>`: <code>. ``;
   for their [keyword arguments](./functions.md#keyword-arguments), besides the
   runtime's `` Method `.write()` does not take the keyword argument
   `<key>`. `` for one
@@ -1263,7 +1264,8 @@ Some objects' methods raise several of these, as follows:
   which the stream's source of bytes fails, as a host's input does with an I/O
   error, `` Cannot read from `<stream>`: <code>. `` (or <code>Cannot read:
   <i>code</i>.</code> for a stream with no name), where _code_ is as for a
-  write. Each is located at the method call. Input which
+  write, as it is for a close which fails, `` Cannot close `<stream>`: <code>.
+  `` Each is located at the method call. Input which
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
   format's syntax error, located in the input as a whole and named by its
   source, as `(stdin):2:5:` (see [mixing
@@ -1652,12 +1654,13 @@ place of `(program)` when the program is loaded from a file (`--load-from`), and
 with no pointer to `--help`, which is for errors in the options. An input whose
 read fails partway, as with an I/O error, is reported at the input, as
 <code><i>source</i>: Cannot read: <i>code</i>.</code>, where _code_ is the
-host's error code alone, such as `EIO`; a file an option names (`--load-from`,
-<code>--tty=@<i>path</i></code>) is reported the same way, as that option's
-usage error (<code>fvi: --load-from: <i>path</i>: Cannot read:
-<i>code</i>.</code>). A message which has a location does not begin with `fvi:`.
-Only one which has none does, such as a usage error in the options or a file
-that cannot be opened (<code>fvi: <i>path</i>: Cannot open file:
+host's error code alone, such as `EIO`, and one which can't be closed once it is
+read, as <code><i>source</i>: Cannot close: <i>code</i>.</code>; a file an
+option names (`--load-from`, <code>--tty=@<i>path</i></code>) is reported the
+same way, as that option's usage error (<code>fvi: --load-from: <i>path</i>:
+Cannot read: <i>code</i>.</code>). A message which has a location does not begin
+with `fvi:`. Only one which has none does, such as a usage error in the options
+or a file that cannot be opened (<code>fvi: <i>path</i>: Cannot open file:
 <i>code</i>.</code>, with the host's error code alone, such as `ENOENT`, or
 `Cannot open file.` if the host gives none). See the [`fvi`
 manual](../tools/fvi.md).

@@ -577,7 +577,8 @@ before the program waits for input. The program opens files through
 `fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), as a program
 run by `flan` does, and `fvi` closes the files still open when the program ends,
-however it ends.
+however it ends. If it can't close one, it [reports
+that](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail).
 
 A variable in the program which is not `it`, and which no declaration before
 it in the list declares (nor import binds, the prelude's included, if the
@@ -1103,6 +1104,10 @@ A value error (status `1`) is any of:
 * A write to stdout, to stderr, or to the file `--write-to` or `--append-to`
   names fails where the output goes, as when a disk fills up, other than by
   finding the reader of stdout or stderr gone (status `141`).
+* One of those, or a file which the program opened, can't be closed as the run
+  ends (see [closes which
+  fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)).
+  The status is `1` even if the program gave another, or there is a usage error.
 
 A usage error (status `2`) is any of:
 
@@ -1163,7 +1168,9 @@ option's usage error (<code>fvi: --write-to: <i>path</i>: Cannot open file:
 is reported at the input, as <code><i>source</i>: Cannot read:
 <i>code</i>.</code> (a value error), where _code_ is the host's error code
 alone, such as `EIO`; a file an option names, as that option's usage error
-(<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
+(<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>). One
+which can't be closed once it is read is reported likewise, as <code>Cannot
+close: <i>code</i>.</code>
 
 A value error is reported even if results from before it can't be written, to
 stdout or to the file of `--write-to`. The failure of that

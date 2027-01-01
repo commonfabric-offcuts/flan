@@ -9,6 +9,7 @@ import { FabricLoader } from '#x/FabricLoader';
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('#x/FabricLoader').LoaderVat} LoaderVat */
 
 /**
@@ -24,7 +25,8 @@ import { FabricLoader } from '#x/FabricLoader';
  *   exportsOf: LoaderVat['exportsOf'],
  *   loader: LoaderVat['loader'],
  *   endReasonElseNull: () => ?FabricPickle,
- *   end: () => void,
+ *   end: () => Array<FlanError>,
+ *   passOn: (failures: ReadonlyArray<FlanError>) => void,
  *   supervise: (supervisor: FabricObject, vat: FabricVat) => void,
  *   whenEnded: (listener: () => void) => void
  * }} VatHandle
@@ -38,7 +40,10 @@ import { FabricLoader } from '#x/FabricLoader';
  * ended ones included, until `reap()` drops one. `ended` is whether the vat has
  * ended; `endReasonElseNull()` gives the problem which ended it, a pickle, or
  * `null` while it has not; `loader()` and `exportsOf()` are as for a
- * `LoaderVat`; `end()` ends it, if it has not ended, releasing what it holds;
+ * `LoaderVat`; `end()` ends it, if it has not ended, releasing what it holds,
+ * and gives the failures to close the files which it had open, or which a vat
+ * beneath it had, in the order they were closed; `passOn()` gives such
+ * failures, which no call is to raise, to whatever is to report them;
  * `supervise()` gives it its supervisor, with the `Vat` which stands for it
  * where that is told of it; and `whenEnded()` registers a function to call once
  * it ends (at once, if it has).
@@ -163,9 +168,19 @@ export class FabricVat extends FabricObject {
    * releasing what it holds; a call of it after this raises `VatEnded`.
    *
    * @returns {null} `void`.
+   * @throws {FlanError} Thrown if a file which the vat had open, or a vat
+   *   beneath it, can't be closed. By then, everything which was to be closed
+   *   has been, and every vat has ended. It is the first such failure. The
+   *   others are passed on.
    */
   _model_end() {
-    this.#handle.end();
+    const [failure, ...rest] = this.#handle.end();
+
+    if (failure !== undefined) {
+      this.#handle.passOn(rest);
+      throw failure;
+    }
+
     return null;
   }
 

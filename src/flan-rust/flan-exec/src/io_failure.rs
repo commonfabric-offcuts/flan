@@ -18,8 +18,24 @@ pub enum IoTarget {
     Stream(FlanStringAtom),
 }
 
-/// Makes the error of an operation of the host's which failed: `open`, `stat`, `read`, or
-/// `write`. It has no target where what reports the error names that itself.
+/// A failure of a host to close what it had open, which is closed all the same.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CloseError {
+    /// The host's error code (e.g., `"EIO"`), if it gave one.
+    pub code: Option<String>,
+}
+
+impl CloseError {
+    /// Converts an [`io::Error`] into a [`CloseError`].
+    pub fn from_io(err: &io::Error) -> Self {
+        Self {
+            code: errno_code_of(err),
+        }
+    }
+}
+
+/// Makes the error of an operation of the host's which failed: `open`, `stat`, `read`,
+/// `write`, or `close`. It has no target where what reports the error names that itself.
 pub fn io_failed(operation: &str, code: Option<String>, target: Option<IoTarget>) -> RuntimeError {
     let (path, object_name) = match target {
         Some(IoTarget::File(path)) => (Some(path), None),

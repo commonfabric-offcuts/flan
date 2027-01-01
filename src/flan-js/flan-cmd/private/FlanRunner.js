@@ -611,6 +611,14 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
       return 0;
     }
 
+    // A message after the program has run, if there is a stderr for it, starts
+    // on a line of its own, whatever the program left on the terminal.
+    streams.endLineBy(() => {
+      if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
+        partialLine.end();
+      }
+    });
+
     // The vat releases what it holds when the program ends, however it
     // ends, as any vat does: the files the program opened and left open are
     // closed, and the vats it made end. A call of `exit.break(...)` ends it
@@ -695,27 +703,19 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
         return status;
       }
 
-      // The message, if there is a stderr for it, starts on a line of its own,
-      // whatever the program left on the terminal.
-      streams.endLineBy(() => {
-        if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
-          partialLine.end();
-        }
-      });
-
       return vat.hasStackOf(e)
         ? FlanRunner.#failWith(io, e, locator, sourcePath, moduleLocators)
         : FlanRunner.#failWith(io, e, null, null);
     } finally {
       vat.finish();
 
-      if (fileSystem instanceof FabricFileSystem) {
-        fileSystem.closeAll();
-      }
-
-      if (vats instanceof FabricVats) {
-        vats.endAll();
-      }
+      streams.noteCloseFailures([
+        ...vat.takeCloseFailures(),
+        ...((fileSystem instanceof FabricFileSystem)
+          ? fileSystem.closeAll()
+          : []),
+        ...((vats instanceof FabricVats) ? vats.endAll() : [])
+      ]);
     }
 
     return 0;

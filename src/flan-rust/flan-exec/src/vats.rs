@@ -641,14 +641,9 @@ impl VatState {
     }
 
     /// Closes all files opened through this vat's own and remade `fileSystem`
-    /// capabilities.
-    pub(crate) fn close_opened_files(&self) {
-        if let Some(ref fs) = self.file_system {
-            fs.close_all();
-        }
-        for fs in &self.extra_file_systems {
-            fs.close_all();
-        }
+    /// capabilities, in the order they were opened, and gives the failures, in that order.
+    pub(crate) fn close_opened_files(&self) -> Vec<RuntimeError> {
+        FileSystemHandle::close_all_of(self.file_system.iter().chain(&self.extra_file_systems))
     }
 
     /// Collects all `VatsHandle`s that created children for this vat (both while
@@ -686,13 +681,14 @@ impl VatState {
     }
 
     /// Releases all crossing tables, cached system modules, init state, and
-    /// opened files when this vat ends, returning child `VatId`s to end next.
-    pub(crate) fn release_on_end(&mut self) -> Vec<VatId> {
+    /// opened files when this vat ends, returning child `VatId`s to end next. Adds to
+    /// `failures` each failure to close a file.
+    pub(crate) fn release_on_end(&mut self, failures: &mut Vec<RuntimeError>) -> Vec<VatId> {
         if self.released {
             return Vec::new();
         }
         self.released = true;
-        self.close_opened_files();
+        failures.append(&mut self.close_opened_files());
         let all_vats = {
             let mut out = Vec::new();
             if let Some(vh) = self.vats_handle.take() {
@@ -1047,6 +1043,8 @@ pub(crate) struct VatTable {
     ended_vat_count: usize,
     /// What the system has to tell supervisors, if there is anything.
     pub(crate) messages: Option<Box<VatMessages>>,
+    /// Failures to close files which no call raised, in order, for the host to take.
+    close_failures: Vec<RuntimeError>,
 }
 
 impl VatTable {
@@ -1093,6 +1091,7 @@ impl VatTable {
             remade_origin: HashMap::new(),
             ended_vat_count: 0,
             messages: None,
+            close_failures: Vec::new(),
         }
     }
 
@@ -1293,9 +1292,14 @@ impl VatTable {
 
     /// Ends `id` (if present and not already ended) and releases its resources
     /// and crossing tables, returning child `VatId`s to end with
-    /// `EndedByController`. Tells its supervisor, if it has one, unless its
-    /// controller ended it.
-    pub(crate) fn end_vat_single(&mut self, id: VatId, ending: VatEnding) -> Vec<VatId> {
+    /// `EndedByController`. Adds to `failures` each failure to close a file. Tells
+    /// its supervisor, if it has one, unless its controller ended it.
+    pub(crate) fn end_vat_single(
+        &mut self,
+        id: VatId,
+        ending: VatEnding,
+        failures: &mut Vec<RuntimeError>,
+    ) -> Vec<VatId> {
         let Some(vat) = self.vats.get_mut(&id) else {
             return Vec::new();
         };
@@ -1303,7 +1307,7 @@ impl VatTable {
             vat.ending = Some(ending);
             self.ended_vat_count += 1;
         }
-        let children = vat.release_on_end();
+        let children = vat.release_on_end(failures);
         let news = vat.supervision.take().and_then(|supervision| {
             let ending = vat.ending.as_ref().filter(|e| !e.is_by_controller())?;
             let reason =
@@ -1335,7 +1339,7 @@ impl VatTable {
     /// Ends `id` (if present and not already ended) and releases its resources.
     #[cfg(test)]
     pub(crate) fn end_vat(&mut self, id: VatId, ending: VatEnding) {
-        let _ = self.end_vat_single(id, ending);
+        let _ = self.end_vat_single(id, ending, &mut Vec::new());
     }
 
     /// Removes a reaped and unreferenced vat slot. Its [`VatId`] is never reused.
@@ -1515,12 +1519,16 @@ impl VatTable {
             .flat_map(|v| v.module_records.values())
     }
 
-    /// Closes all opened files across every vat (called when the host session
-    /// drops).
-    pub(crate) fn close_all_opened_files(&self) {
-        for vat in self.vats.values() {
-            vat.close_opened_files();
-        }
+    /// Passes on failures to close files which no call raises, as where a vat which another
+    /// made ended by itself, for the host to take and report
+    /// ([`Self::take_close_failures`]).
+    pub(crate) fn pass_on(&mut self, mut failures: Vec<RuntimeError>) {
+        self.close_failures.append(&mut failures);
+    }
+
+    /// Takes the failures which were passed on, in the order the files were closed.
+    pub(crate) fn take_close_failures(&mut self) -> Vec<RuntimeError> {
+        std::mem::take(&mut self.close_failures)
     }
 
     /// Iterates all live vats' exit breaker IDs for GC root marking.

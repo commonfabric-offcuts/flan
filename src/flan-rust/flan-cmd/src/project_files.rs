@@ -8,14 +8,13 @@ use std::fs::File;
 use std::io;
 
 use flan::ast::{ModuleForm, PROJECT_FILE_NAMES, Project, Suffixes, is_project_file};
-use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{
     FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
     errno_code_of, io_failure_message,
 };
 use flan::util::{FlanString, visible_of, visible_of_string};
 
-use crate::{ReadError, read_bounded_utf8_limit};
+use crate::{ReadError, read_whole_file};
 
 /// Gets the path of the program to run for a path which `flan` is given: for a
 /// directory, that of the project file in it, and otherwise the path itself. If
@@ -224,7 +223,7 @@ fn reader_of((file_path, form): (FlanString, ModuleForm)) -> ModuleReader {
             let message = io_failure_message("open", errno_code_of(&e), None);
             ModuleTextError::Unavailable(failure_at(&file_path, &message))
         })?;
-        read_bounded_utf8_limit(file, &path, MAX_STRING_LENGTH)
+        read_whole_file(file, &path)
             .map(|text| ModuleText { text, form })
             .map_err(|e| match e {
                 ReadError::Failed(message) => {

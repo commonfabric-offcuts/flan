@@ -9,6 +9,7 @@ import { FabricVat } from '#x/FabricVat';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('#x/FabricVat').VatHandle} VatHandle */
 
 /**
@@ -119,11 +120,12 @@ export class FabricVats extends FabricObject {
    * Ends every vat made here which has not ended, as the host does when the
    * vat this belongs to ends: the vats a vat controls end with it. They stay
    * listed (see {@link #madeHandles}), ended.
+   *
+   * @returns {Array<FlanError>} The failures to close the files which the vats
+   *   had open, in the order they were closed.
    */
   endAll() {
-    for (const handle of [...this.#made]) {
-      handle.end();
-    }
+    return this.madeHandles.flatMap((handle) => handle.end());
   }
 
   /**

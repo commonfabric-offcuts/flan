@@ -29,7 +29,7 @@ use crate::heap::{
     BreakerHandle, BreakerId, FuncHandle, FuncId, GuardHandle, GuardId, SessionHeap,
     UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
-use crate::io_failure::{IoTarget, errno_code_of, io_failed};
+use crate::io_failure::{CloseError, IoTarget, errno_code_of, io_failed};
 use crate::problem_err;
 use crate::runtime_array::{ArrayElements, ArrayView, RuntimeArrayBuilder, RuntimeArrayObject};
 use crate::session::EvalError;
@@ -592,8 +592,11 @@ pub trait StreamWriter: Send {
     fn flush(&mut self) -> Result<(), StreamWriteError>;
 
     /// Closes the underlying descriptor/file if owned. Default is a no-op
-    /// (standard streams keep their OS descriptors open).
-    fn close(&mut self) {}
+    /// (standard streams keep their OS descriptors open). Whether or not it fails, a later
+    /// call does nothing.
+    fn close(&mut self) -> Result<(), CloseError> {
+        Ok(())
+    }
 
     /// Returns whether the underlying host stream has been closed externally
     /// (for example, `fvi`'s `-` result file once `stdout` is closed).
@@ -780,13 +783,19 @@ impl OutputStreamHandle {
             .columns
     }
 
-    /// Closes this stream so further writes return [`Problem::StreamClosed`].
-    pub fn close(&self) {
+    /// Closes this stream so further writes return [`Problem::StreamClosed`], even if the
+    /// host fails.
+    pub fn close(&self) -> Result<(), RuntimeError> {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
-        if !guard.closed {
-            guard.closed = true;
-            guard.writer.close();
+        if guard.closed {
+            return Ok(());
         }
+        guard.closed = true;
+        let target = target_of(&self.name, guard.is_file);
+        guard
+            .writer
+            .close()
+            .map_err(|e| io_failed("close", e.code, Some(target)))
     }
 
     /// Returns whether this stream has been closed.

@@ -703,22 +703,23 @@ export class ProblemCatalog {
       ['IndexNotInt', 'className:symbol',
         (f) => `Index must be an \`Int\`; got ${value(f)}.`],
 
-      // `operation` is `open`, `stat`, `read`, or `write`. What a read or a
-      // write was on is a file, by its `path`, or a stream, by its
+      // `operation` is `open`, `stat`, `read`, `write`, or `close`. What one of
+      // the last three was on is a file, by its `path`, or a stream, by its
       // `objectName`; or neither, where what shows the message names it.
       ['IoFailed',
         'operation:symbol code?:symbol+ path?:string objectName?:symbol',
         (f) => {
           const name = f.path ?? f.objectName;
           const of   = (/** @type {string} */ word) =>
-            ((name === null) ? '' : ` ${word} \`${text(name)}\``);
+            ((name === null) ? '' : `${word} \`${text(name)}\``);
           const what = new Map([
+            ['close', () => `close${of('')}`],
             ['open', () => 'open file'],
-            ['read', () => `read${of('from')}`],
+            ['read', () => `read${of(' from')}`],
             ['stat', () => 'get file status'],
-            ['write', () => `write${of('to')}`]
+            ['write', () => `write${of(' to')}`]
           ]).get(f.operation)
-            ?? (() => `do the operation \`${text(f.operation)}\`${of('on')}`);
+            ?? (() => `do the operation \`${text(f.operation)}\`${of(' on')}`);
 
           return (f.code === null)
             ? `Cannot ${what()}.`

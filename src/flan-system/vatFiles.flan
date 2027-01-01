@@ -94,7 +94,7 @@ is not UTF-8, that isn't one: it's an error in the code, with its place there.
 ---
 fn isFileFailure(error) :: Boolean => (
   (error.problem.tag == @"core.problem.IoFailed@1")
-    && [@open, @read].locate(error.problem.payload[@operation])?)
+    && [@open, @read, @close].locate(error.problem.payload[@operation])?)
 
 ---
 What is given to the vat from one path.
@@ -408,16 +408,15 @@ class CodeFiles {
   }
 
   ---
-  Reads the text of a file.
+  Reads the text of a file. One which can't be read is left open, for what made
+  `fileSystem` to close, so that the error is that of the read.
   ---
   fn textOf(path :: String) :: String {
     const stream = fileSystem.openRead(path)
+    const text   = string.readToEnd(stream)
 
-    try {
-      return string.readToEnd(stream)
-    } finally {
-      stream.close()
-    }
+    stream.close()
+    return text
   }
 
   ---

@@ -472,6 +472,7 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
         }
     };
 
+    streams.note_close_failures(&session.finish());
     streams.finish_run(run_status)
 }
 
