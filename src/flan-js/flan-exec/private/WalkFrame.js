@@ -3,6 +3,7 @@ import {
 } from '@this/data-model';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('#p/IdentityWalk').IdentityMap} IdentityMap */
 /**
  * @typedef {FabricArray|FabricMessage|FabricPickle|FabricRecord} Container
  * A value with parts: an array, whose parts are its elements; a record, its
@@ -25,6 +26,9 @@ export class WalkFrame {
    */
   #cursor;
 
+  /** @type {IdentityMap} The function which replaces a value in it. */
+  #map;
+
   /**
    * @type {number} Where the current part is: an array's index of it, and
    * anything else's count of the parts before it; `-1` before the first.
@@ -43,10 +47,12 @@ export class WalkFrame {
    * @param {Container} container The container.
    * @param {*} cursor What goes through its parts, as
    *   {@link WalkFrame.cursorElseNull} gives it.
+   * @param {IdentityMap} map The function which replaces a value in it.
    */
-  constructor(container, cursor) {
+  constructor(container, cursor, map) {
     this.#container = container;
     this.#cursor    = cursor;
+    this.#map       = map;
   }
 
   //
@@ -56,6 +62,11 @@ export class WalkFrame {
   /** @returns {Container} The container. */
   get container() {
     return this.#container;
+  }
+
+  /** @returns {IdentityMap} The function which replaces a value in it. */
+  get map() {
+    return this.#map;
   }
 
   /**
