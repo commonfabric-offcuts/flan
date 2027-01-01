@@ -18,5 +18,5 @@ the same way, through `BaseFabricValue.registerHashAlgorithm(HashSha256)`.
   `base/content-hash`: the SHA-256 digest primitive, which `@this/sha256`
   follows; its test fixtures' digest of the empty payload is among this
   package's test cases.
-* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, the
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) section 5: base64url, the
   hash value's text form.

@@ -40,19 +40,21 @@ grapheme clusters. So if the version of only one side changes, that test fails.
 * `src/flan-js/text-width/`: JavaScript implementation (`TextWidth.js`,
   `TextCell.js`).
 * [`string-width`](https://github.com/sindresorhus/string-width) (Sindre
-  Sorhus, MIT): what the rules for a cluster's width are based on.
+  Sorhus, MIT), version 8.3.0: what the rules for a cluster's width are based
+  on.
 * Unicode [UAX #29](https://www.unicode.org/reports/tr29/) (Text Segmentation),
   [UAX #11](https://www.unicode.org/reports/tr11/) (East Asian Width), and
   [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode Emoji).
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, June 1991; ISO/IEC 6429): general forms of control sequences,
   control strings, and string terminators.
-* Paul Williams, [A parser for DEC's ANSI-compatible video
-  terminals](https://vt100.net/emu/dec_ansi_parser): DEC parser state machine
-  behavior for control strings (`CAN`/`SUB`/`ESC` abort) and intermediate
-  escape sequences.
+* Paul Flo Williams, [A parser for DEC's ANSI-compatible video
+  terminals](https://vt100.net/emu/dec_ansi_parser) (vt100.net, CC BY 4.0,
+  modified 2017-08-25): DEC parser state machine behavior for control strings
+  (`CAN`/`SUB`/`ESC` abort) and intermediate escape sequences.
 * xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)
   and source (`charproc.c`, `VTPrsTbl.c`, `ptydata.c`, `ptyx.h`, `xterm.man`),
   and cross-checked terminal parsers: Alacritty (`vte`), WezTerm (`vtparse`),
   and GNOME VTE (`parser.hh`, `vteseq.cc`), for `BEL`-terminated OSC, `SUB`
-  display width, and control-character handling inside escape sequences.
+  display width, and control-character handling inside escape sequences. The
+  `README.md` of `src/flan-js/text-width/` links each of those files.

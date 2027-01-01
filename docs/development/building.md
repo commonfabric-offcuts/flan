@@ -713,7 +713,8 @@ calls for a local run before the merge:
   binary, `scripts/dev-conformance --sea`.
 * Anything that could behave differently in the JS build and the standalone
   binary: the suite against the JS build, `scripts/dev-conformance --js`.
-* The importers of the `labs` fixtures, or the fixtures:
+* The importers of the fixtures of the Common Fabric
+  [`labs`](https://github.com/commonfabric/labs) project, or the fixtures:
   `scripts/dev-sync-labs-fixtures --recorded`.
 * Anything in the Rust tree that could behave differently in its WASM builds:
   `scripts/dev-build --rust`, since CI on a pull request builds only the native
