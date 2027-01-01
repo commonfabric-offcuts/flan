@@ -152,25 +152,6 @@ export class ReplSession {
   }
 
   /**
-   * Delivers the messages which wait for supervisors, in the session's vat and
-   * in those beneath it, as an entry has been evaluated and its value printed.
-   *
-   * @param {(fn: () => ?BaseFabricValue) => ?BaseFabricValue} [run] Wrapper
-   *   around the calls of the supervisors, as {@link #evaluate} takes it.
-   * @throws {*} What a method of a supervisor of this vat's threw, if that ends
-   *   the run; what the calls changed has then been restored.
-   */
-  deliverMessages(run = (fn) => fn()) {
-    if (Frames.state.messages !== null) {
-      this.#runRestoring(run, () => {
-        this.#vat.deliverMessages();
-        return null;
-      });
-      this.#undoLog.commit();
-    }
-  }
-
-  /**
    * Translates and evaluates a parsed REPL entry in this session, committing
    * its top-level definitions and imports (and updating `_` if automatic and
    * the result is non-`void`) when evaluation completes without throwing.
@@ -196,33 +177,6 @@ export class ReplSession {
     const frame      = ExecFrame.fromEnvironment(
       this.#env, translated.externalNames, translated.frameSize);
 
-    const result = this.#runRestoring(run,
-      () => translated.exec.evaluateElseNull(frame));
-
-    this.#undoLog.commit();
-    this.#commitImports(program, translated.importBindings);
-    this.#commitDefs(translated.exportedDefs, frame);
-
-    if ((result !== null) && this.#autoLastValue) {
-      this.#env = this.#env.with(ReplSession.#LAST_VALUE_NAME, result);
-    }
-
-    return result;
-  }
-
-  /**
-   * Does work which runs code of the session's vat. If the work ends the run
-   * (by a failure of the engine, say) or is interrupted, this restores what
-   * there was before it: the variables, and which files are open and vats are
-   * made. Otherwise, it leaves what the work changed to be committed.
-   *
-   * @param {(fn: () => ?BaseFabricValue) => ?BaseFabricValue} run Wrapper
-   *   around the work, as {@link #evaluate} takes it.
-   * @param {() => ?BaseFabricValue} work The work.
-   * @returns {?BaseFabricValue} What the work returned.
-   * @throws {*} What it threw.
-   */
-  #runRestoring(run, work) {
     const fileSystem      = this.#vat.capabilityElseNull('fileSystem');
     const vats            = this.#vat.capabilityElseNull('vats');
     const openFilesBefore = (fileSystem instanceof FabricFileSystem)
@@ -251,7 +205,24 @@ export class ReplSession {
     let result;
 
     try {
-      result = run(work);
+      result = run(() => {
+        let value;
+
+        try {
+          value = translated.exec.evaluateElseNull(frame);
+        } catch (e) {
+          if (!(this.#shouldRollback(e) || (this.#vat.exitStatusOf(e) !== null))) {
+            this.#vat.deliverMessages();
+          }
+
+          throw e;
+        }
+
+        // What there is to tell the session's own supervisors has waited for the
+        // entry to be done.
+        this.#vat.deliverMessages();
+        return value;
+      });
     } catch (e) {
       VatSides.settle();
 
@@ -285,6 +256,14 @@ export class ReplSession {
       state.iotaFactory = iotaFactory;
       state.vatCall     = vatCall;
       state.unsettled   = null;
+    }
+
+    this.#undoLog.commit();
+    this.#commitImports(program, translated.importBindings);
+    this.#commitDefs(translated.exportedDefs, frame);
+
+    if ((result !== null) && this.#autoLastValue) {
+      this.#env = this.#env.with(ReplSession.#LAST_VALUE_NAME, result);
     }
 
     return result;

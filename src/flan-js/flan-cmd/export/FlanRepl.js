@@ -192,11 +192,7 @@ export class FlanRepl {
 
     this.#wrotePartialLine = false;
 
-    let result = this.#evaluateEntry(text, options);
-
-    if (result.exitStatus === null) {
-      result = this.#deliverMessages(options);
-    }
+    const result = this.#evaluateEntry(text, options);
 
     return ((result.exitStatus === null) && this.#endIfStreamClosed())
       ? this.#result(FlanRepl.#STREAM_CLOSED_STATUS)
@@ -216,26 +212,6 @@ export class FlanRepl {
     this.#background = background;
     this.#styles.formatFor(1, FlanRepl.#RESULT_FORMAT);
     this.#styles.formatFor(2, FlanRepl.#RESULT_FORMAT);
-  }
-
-  /**
-   * Delivers the messages which wait for supervisors, as an entry is done.
-   *
-   * @param {{ run?: (fn: () => *) => * }} options As {@link #evaluate} takes
-   *   them.
-   * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The entry's
-   *   outcome, with that of this.
-   */
-  #deliverMessages(options) {
-    const vat     = /** @type {Vat} */ (this.#vat);
-    const session = /** @type {ReplSession} */ (this.#session);
-
-    try {
-      session.deliverMessages(options.run);
-      return this.#result(null);
-    } catch (e) {
-      return this.#handleError(e, vat, 'telling a supervisor');
-    }
   }
 
   /**
@@ -352,8 +328,7 @@ export class FlanRepl {
 
     this.#sources.set(path, text);
 
-    /** @type {?string} */
-    let printing = null;
+    let printing = false;
 
     try {
       const value = session.evaluate(program, {
@@ -362,7 +337,7 @@ export class FlanRepl {
       });
 
       if (value !== null) {
-        printing = 'printing';
+        printing = true;
         const run    = options.run ?? ((/** @type {() => *} */ fn) => fn());
         const stdout = /** @type {FabricOutputStream} */
           (vat.capabilityElseNull('stdout'));
@@ -411,12 +386,11 @@ export class FlanRepl {
    *
    * @param {*} error The thrown value.
    * @param {Vat} vat The vat it ran in.
-   * @param {?string} after `null` if the error occurred while evaluating the
-   *   entry; or else what was being done after that, as the message about an
-   *   interrupt calls it.
+   * @param {boolean} printing Whether the error occurred while printing the
+   *   completed entry's value rather than while evaluating the entry.
    * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The outcome.
    */
-  #handleError(error, vat, after) {
+  #handleError(error, vat, printing) {
     const status = vat.exitStatusOf(error);
 
     if (status !== null) {
@@ -425,8 +399,8 @@ export class FlanRepl {
     }
 
     if ((/** @type {*} */ (error))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED') {
-      if (after !== null) {
-        this.#writeError(`Interrupted while ${after}.`);
+      if (printing) {
+        this.#writeError('Interrupted while printing.');
       } else {
         this.#writeError('Interrupted.');
         this.#writeError(FlanRepl.#RESTORED_NOTE);
@@ -438,7 +412,7 @@ export class FlanRepl {
     if (ReplSession.endsVat(error)) {
       this.#writeError(this.#formatError(error));
 
-      if (after === null) {
+      if (!printing) {
         this.#writeError(FlanRepl.#RESTORED_NOTE);
       }
 

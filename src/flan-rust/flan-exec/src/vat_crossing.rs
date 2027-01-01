@@ -933,6 +933,18 @@ pub(crate) fn check_grant(grant: Option<&RuntimeValue>) -> Result<(), EvalError>
 }
 
 /// Makes the error of a keyword argument which isn't of its class.
+/// Gets the supervisor which a vat is to be made with, if there is one.
+pub(crate) fn supervisor_of(
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<Option<&RuntimeValue>, EvalError> {
+    match keywords.get(&FlanStringAtom::from("supervisor")) {
+        Some(value) if !value.is_object() => {
+            Err(keyword_wrong_class("supervisor", "Object", value))
+        }
+        value => Ok(value),
+    }
+}
+
 fn keyword_wrong_class(key: &str, expected: &str, value: &RuntimeValue) -> EvalError {
     EvalError::Runtime(problem_err(Problem::OptionWrongClass {
         subject: FlanStringAtom::from("keyword"),
@@ -1048,6 +1060,7 @@ pub(crate) fn begin_vat_make(
     let exit_breaker = heap.alloc_exit_breaker(1, child_id);
     let created_id = vats.create_child(exit_breaker.id, is_system);
     debug_assert_eq!(created_id, child_id);
+    vats.get_mut(child_id).expect("just made").maker = Some(caller_vat);
 
     let mut prelude_vals: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
     for &cls in BuiltinClass::PRELUDE {

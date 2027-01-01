@@ -32,6 +32,7 @@ mod templates;
 mod tests;
 mod vat_code;
 mod vat_crossing;
+mod vat_messages;
 mod vats;
 mod vm;
 

@@ -20,6 +20,7 @@ use crate::streams::FileSystemHandle;
 use crate::system_iotas;
 use crate::system_modules::ModuleLibrary;
 use crate::vat_code::VatCode;
+use crate::vat_messages::{Supervision, VatMessage, VatMessages};
 
 /// Strictly monotonic identifier of a vat within one host run.
 ///
@@ -422,6 +423,11 @@ impl VatEnding {
         }
     }
 
+    /// Returns whether the vat's controller ended it, or ended with it.
+    fn is_by_controller(&self) -> bool {
+        self.pickle.tag().as_ascii() == Some("core.problem.EndedByController@1")
+    }
+
     /// Returns the `core.problem.*@1` pickle for `vat.endReason`.
     pub(crate) fn end_reason(&self) -> &FabricPickle {
         &self.pickle
@@ -609,6 +615,10 @@ pub(crate) struct VatState {
     pub(crate) code: Option<Box<VatCode>>,
     pub(crate) ending: Option<VatEnding>,
     pub(crate) released: bool,
+    /// The vat, or the host, which made this one.
+    pub(crate) maker: Option<VatId>,
+    /// The supervisor which this vat was made with, if any, until it ends.
+    pub(crate) supervision: Option<Box<Supervision>>,
     /// Objects of other vats -> what stands for them in this vat.
     pub(crate) locals: HashMap<IdentityKey, WeakEntry>,
     /// Forwarders / remade objects in other vats -> original object in this vat.
@@ -1035,6 +1045,8 @@ pub(crate) struct VatTable {
     /// Number of ended vats currently still in `vats` (used for O(1) skip of
     /// ended-vat reachability tracking when no vats have ended).
     ended_vat_count: usize,
+    /// What the system has to tell supervisors, if there is anything.
+    pub(crate) messages: Option<Box<VatMessages>>,
 }
 
 impl VatTable {
@@ -1065,6 +1077,8 @@ impl VatTable {
                 code: None,
                 ending: None,
                 released: false,
+                maker: None,
+                supervision: None,
                 locals: HashMap::new(),
                 origins: HashMap::new(),
                 iota_locals: HashMap::new(),
@@ -1078,6 +1092,7 @@ impl VatTable {
             module_library: ModuleLibrary::embedded(),
             remade_origin: HashMap::new(),
             ended_vat_count: 0,
+            messages: None,
         }
     }
 
@@ -1180,6 +1195,8 @@ impl VatTable {
                 code: None,
                 ending: None,
                 released: false,
+                maker: None,
+                supervision: None,
                 locals: HashMap::new(),
                 origins: HashMap::new(),
                 iota_locals: HashMap::new(),
@@ -1261,19 +1278,58 @@ impl VatTable {
             .flat_map(|code| code.values())
     }
 
+    /// Iterates over what is held for the sake of supervisors, for GC root marking: each
+    /// supervisor of a vat which hasn't ended, and what there is to tell.
+    pub(crate) fn iter_supervision_roots(&self) -> impl Iterator<Item = &RuntimeValue> {
+        let supervisions = self
+            .vats
+            .values()
+            .filter_map(|vat| vat.supervision.as_ref());
+        let messages = self.messages.iter();
+        supervisions
+            .flat_map(|supervision| [&supervision.supervisor, &supervision.vat])
+            .chain(messages.flat_map(|messages| messages.values()))
+    }
+
     /// Ends `id` (if present and not already ended) and releases its resources
     /// and crossing tables, returning child `VatId`s to end with
-    /// `EndedByController`.
+    /// `EndedByController`. Tells its supervisor, if it has one, unless its
+    /// controller ended it.
     pub(crate) fn end_vat_single(&mut self, id: VatId, ending: VatEnding) -> Vec<VatId> {
-        if let Some(vat) = self.vats.get_mut(&id) {
-            if vat.ending.is_none() {
-                vat.ending = Some(ending);
-                self.ended_vat_count += 1;
-            }
-            vat.release_on_end()
-        } else {
-            Vec::new()
+        let Some(vat) = self.vats.get_mut(&id) else {
+            return Vec::new();
+        };
+        if vat.ending.is_none() {
+            vat.ending = Some(ending);
+            self.ended_vat_count += 1;
         }
+        let children = vat.release_on_end();
+        let news = vat.supervision.take().and_then(|supervision| {
+            let ending = vat.ending.as_ref().filter(|e| !e.is_by_controller())?;
+            let reason =
+                RuntimeValue::Data(flan_data_model::Value::Pickle(ending.end_reason().clone()));
+            Some(VatMessage::of_ending(*supervision, vat.maker?, reason))
+        });
+        if let Some(messages) = &mut self.messages {
+            messages.drop_for(id);
+        }
+        if let Some(message) = news
+            && !self.is_ended(message.to)
+        {
+            self.messages.get_or_insert_default().send(message);
+        }
+        self.drop_messages_if_done();
+        children
+    }
+
+    /// Lets go of `messages` if there is nothing more to do with it.
+    pub(crate) fn drop_messages_if_done(&mut self) {
+        self.messages.take_if(|messages| messages.is_done());
+    }
+
+    /// Gets the vat, or the host, which made a vat.
+    pub(crate) fn maker_of(&self, id: VatId) -> Option<VatId> {
+        self.get(id)?.maker
     }
 
     /// Ends `id` (if present and not already ended) and releases its resources.
