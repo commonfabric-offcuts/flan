@@ -1,23 +1,19 @@
 const log = loggerOf("log")
 
-fn supervisorOf(body) => vatOf(
-  `class S { public vatEnded(-, -) { ${body} } }; => new S()`,
-  supervisor: log
-).init()
-
-say("it throws")
-told(vatOf(EXITS, supervisor: supervisorOf("throw #my.Mistake@1 {}")).init())
+fn supervisorOf(body) => vatOf(```
+  class S {
+    public unhandledError(-, -) {}
+    public vatEnded(-, -) { ${body} }
+  }
+  => new S()
+  ```, supervisor: log).init()
 
 say("it ends its own vat, which is supervised too")
 told(vatOf(EXITS, supervisor: supervisorOf("intrinsics.exit.break(1)")).init())
 
 say("it lacks the method")
-told(vatOf(EXITS, supervisor: vatOf("=> fn () => 1").init()).init())
-told(vatOf(EXITS, supervisor: stdout).init())
-
-say("it takes other arguments")
-class Odd { public vatEnded(-) { say("never") } }
-told(vatOf(EXITS, supervisor: new Odd()).init())
+class NoEnding { public unhandledError(-, -) { say("never") } }
+told(vatOf(EXITS, supervisor: new NoEnding()).init())
 
 say("its own vat has ended")
 const s = vatOf(LOGGER, grant: { :stdout })

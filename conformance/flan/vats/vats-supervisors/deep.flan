@@ -3,6 +3,7 @@ const s = vatOf("""
   fn down(n) => (n == 0) ? 0 : 1 + down(n - 1)
   class Counts {
     let count = 0
+    public unhandledError(-, -) {}
     public vatEnded(-, -) { down(60); count += 1 }
     public "get count"() => count
   }

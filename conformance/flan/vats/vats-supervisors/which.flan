@@ -5,6 +5,7 @@ const code  = flanCode.parse(EXITS)
 const notes = vatOf("""
   class Notes {
     let ended = []
+    public unhandledError(-, -) {}
     public vatEnded(vat, reason) { ended = [...ended, { :vat, :reason }] }
     public "get ended"() :: Array => ended
   }

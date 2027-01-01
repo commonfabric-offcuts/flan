@@ -3,6 +3,7 @@
 const again = vatOf("""
   class Again {
     let count = 0
+    public unhandledError(-, -) {}
     public vatEnded(-, -) {
       count += 1
       try { vats.make(code, supervisor: this).init()() } catch {}
@@ -16,3 +17,40 @@ told(vatOf(EXITS, supervisor: again).init())
 say(`told ${again.count} times`)
 told(vatOf(EXITS, supervisor: again).init())
 say(`told ${again.count} times`)
+
+// Each time that this is told of an error, it causes another, by having a vat
+// beneath it end whose supervisor throws.
+const causes = vatOf("""
+  class Errors {
+    let count  = 0
+    let isMade = false
+    let run    = null
+    public unhandledError(-, -) { count += 1; this.cause() }
+    public vatEnded(-, -) {}
+    public "get count"() => count
+    public cause() {
+      if (!isMade) {
+        const grant = { :code, :vats }
+        run    = vats.make(inner, :grant, supervisor: this).init()
+        isMade = true
+      }
+      run()
+    }
+  }
+  => new Errors()
+  """, grant: {
+    :vats,
+    code:  flanCode.parse(EXITS),
+    inner: flanCode.parse("""
+      class Throws {
+        public unhandledError(-, -) {}
+        public vatEnded(-, -) { throw #my.Mistake@1 {} }
+      }
+      => fn () {
+        try { vats.make(code, supervisor: new Throws()).init()() } catch {}
+      }
+      """)
+  }).init()
+
+causes.cause()
+say(`told of ${causes.count} errors`)

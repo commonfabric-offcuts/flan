@@ -1,9 +1,15 @@
 // A supervisor which is in a vat of its own, and which is granted only
 // `stdout`.
 const LOGGER = """
+  import { messageOf } from core:errors
+
   class Logger {
     const name
     constructor(name) {}
+
+    public unhandledError(error, -) {
+      stdout.printStr(`  ${name}: unhandled: ${messageOf(error)}\\n`)
+    }
 
     public vatEnded(-, reason) {
       stdout.printStr(`  ${name}: ${reason.tag.string}\\n`)
