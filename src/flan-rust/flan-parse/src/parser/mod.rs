@@ -3217,6 +3217,17 @@ mod tests {
         assert!(parse_eval("try { => 1 } catch (e) { => e } finally { 2 }").is_ok());
         assert!(parse_eval("throw { #a@1(1), cause: ?c, stack: [] }").is_ok());
 
+        // A `final` member class may be marked `unused`, and a `final` method may not.
+        for (member, expected) in [
+            ("unused final class D {}", true),
+            ("unused static final class D {}", true),
+            ("unused final public m() => 1", false),
+            ("unused static final public m() => 1", false),
+        ] {
+            let found = parse_eval(&format!("class C {{ {member} }}"));
+            assert_eq!(found.is_ok(), expected, "{member}");
+        }
+
         // Import forms parse cleanly.
         let imp_prog = parse_eval("import { Breaker: B, Int } from core:base; B")
             .expect("named import with alias");

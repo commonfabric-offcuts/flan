@@ -111,6 +111,28 @@ const q = new (Point)(2)
         (int_literal)))))
 
 ==================
+Member classes which are final and marked unused
+==================
+
+class Box {
+  unused final class Lid {}
+  unused static final class Hinge {}
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (member_class_declaration
+        name: (identifier)
+        body: (class_body))
+      (member_class_declaration
+        name: (identifier)
+        body: (class_body)))))
+
+==================
 Class members with result guards
 ==================
 

@@ -4487,8 +4487,7 @@ export class LanguageParser extends LanguageValueParser {
             addStaticMemberClass(this.#parseMemberClassRest(next, memberDoc),
               token.position);
           } else if (nextWord === Class.FINAL_KEYWORD) {
-            unmarked();
-            this.#parseFinalMemberRest(next, docToken, staticMeth,
+            this.#parseFinalMemberRest(next, docToken, unmarked, staticMeth,
               (cls) => addStaticMemberClass(cls, token.position), staticFin);
           } else {
             throw this._prot_mismatch(next,
@@ -4513,8 +4512,7 @@ export class LanguageParser extends LanguageValueParser {
           addMemberClass(this.#parseMemberClassRest(token, memberDoc),
             token.position);
         } else if (word === Class.FINAL_KEYWORD) {
-          unmarked();
-          this.#parseFinalMemberRest(token, docToken, methods,
+          this.#parseFinalMemberRest(token, docToken, unmarked, methods,
             (cls) => addMemberClass(cls, token.position), finals);
         } else {
           throw this._prot_mismatch(token,
@@ -5254,13 +5252,16 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Token} keyword The word `final`, just read.
    * @param {?Token} docToken The doc comment before the member, or `null`
    *   for none.
+   * @param {() => void} checkUnmarked What checks that the member is not marked
+   *   `unused`, as a method may not be.
    * @param {Array<FlanFunction>} methods The side's methods, to add to.
    * @param {(cls: Class) => void} addClass What adds a member class to the
    *   side's members.
    * @param {Array<string>} finals The names of the side's `final` methods,
    *   to add to.
    */
-  #parseFinalMemberRest(keyword, docToken, methods, addClass, finals) {
+  #parseFinalMemberRest(keyword, docToken, checkUnmarked, methods, addClass,
+      finals) {
     this._prot_endAtLineBreaks();
 
     const next     = this._prot_peek();
@@ -5272,6 +5273,8 @@ export class LanguageParser extends LanguageValueParser {
       addClass(this.#parseMemberClassRest(keyword,
         this.#docTextOf(docToken)));
     } else if (nextWord === Class.PUBLIC_KEYWORD) {
+      checkUnmarked();
+
       const method =
         this.#parseMemberRest(this._prot_next(), docToken, false);
 
