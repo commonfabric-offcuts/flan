@@ -1254,11 +1254,12 @@ which `@this/sha256` falls back on for SHA-256 where the host has no
 implementation of its own (under Node it uses `node:crypto`). It is allowed
 because cryptographic code should come from a well-tested, widely trusted
 source rather than be written here. A further cryptographic primitive takes
-the same shape, which is that of `base/content-hash` in the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project: a module that picks
-the best implementation available as it loads (the host's, such as
-`node:crypto` under Node) and otherwise falls back on the matching Noble
-package (`@noble/hashes`, `@noble/ed25519`, and so on). The project otherwise
+the same shape: a module that picks an implementation as it loads, the host's if
+it has one (such as `node:crypto` under Node), and otherwise that of the matching
+Noble package (`@noble/hashes`, `@noble/ed25519`, and so on). Picking one at load
+time is the technique of `base/content-hash` in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project, which also has a WASM
+implementation to pick, between those two. The project otherwise
 keeps to the ECMAScript built-ins, and to data of its own for what those would
 take from the host's version of Unicode (see "Runtime neutrality" in the
 [JavaScript guidelines](./coding-guidelines/javascript.md#runtime-neutrality)).
@@ -2060,9 +2061,11 @@ case, nanoseconds per hash on each side (the median over the rounds, and
 its spread), the ratio of flan's median to `labs`', and a verdict as
 for `--baseline`; then the SHA-256 backends of each side on 32 bytes, 1
 KiB, and 1 MiB, in nanoseconds per digest: `node-crypto-hasher` (a
-`node:crypto` hash context made, fed, and digested, which is `labs`'
-`denoImplementation.sha256()`) on both, so that Deno's `node:crypto` and Node's can be set
-side by side, and each side's others.
+`node:crypto` hash context made, fed, and digested) on both, so that Deno's
+`node:crypto` and Node's can be set side by side, and each side's others.
+`labs-one-shot` is what `labs` itself uses under Deno,
+`denoImplementation.sha256()`: WASM for an input of up to 192 bytes, and
+`node:crypto` for a longer one. The WASM is ready before anything is timed.
 
 To read it: `labs` keeps a cache of string encodings (8 MiB), and flan
 caches nothing, so a long string hashed again costs `labs` almost nothing;
