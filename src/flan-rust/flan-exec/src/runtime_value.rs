@@ -16,7 +16,7 @@ use flan_data_model::{
     MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
 };
 use flan_fval1::internal::{
-    format_debug_tag, format_key, format_name, with_debug_limit_sink, write_cut_container,
+    format_key, format_name, format_pickle_tag, with_debug_limit_sink, write_cut_container,
     write_value_at_indent_step_and_depth_with_limits,
 };
 use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
@@ -5178,7 +5178,7 @@ fn write_runtime_value_inner(
                             }));
                         }
                         let RuntimePickleObject { tag, payload } = inner.as_ref();
-                        let tag_text = format_debug_tag(tag, true, indented);
+                        let tag_text = format_pickle_tag(tag, indented, mode)?;
                         sink.emit(SpanKind::Type, &format!("#{tag_text}"));
                         if max_depth.is_some_and(|m| next_depth > m) {
                             sink.emit(SpanKind::Delimiter, "(");

@@ -1,0 +1,98 @@
+#
+# Where there is more than one thing in a value which a format cannot write, the
+# error is of the one which comes first in the value's text in that format.
+#
+
+$ flan catchable.flan
+Cannot write the pickle tag `x y` as FVAL1.
+Cannot write a value of class `OutputStream` as FVAL1.
+Cannot write the pickle tag `x y` as FVAL1.
+Cannot write the pickle tag `x y` as FVJ1.
+Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `OutputStream`.
+Cannot write the pickle tag `x y` as FVJ1.
+Cannot write the quant unit `b b` as FVAL1.
+Cannot write a value of class `OutputStream` as FVAL1.
+Cannot write a string with a split surrogate pair as FVJ1.
+Cannot write a string with a split surrogate pair as FVJ1.
+Cannot write a string with a split surrogate pair as JSON.
+Cannot write a value of class `Int` as JSON.
+Cannot write a value of class `OutputStream` as FVAL1.
+Cannot write a value of class `Char` as FVJ1.
+Cannot write the pickle tag `x y` as FVJ1.
+Cannot write a string with a split surrogate pair as FVJ1.
+Cannot write an array with holes as JSON.
+Cannot write a value of class `Int` as JSON.
+--
+
+#
+# A level past the limit on nesting comes before all that is in it, the tag of a
+# pickle included.
+#
+
+$ flan deep.flan fval1Tag
+--
+stderr:
+deep.flan:16:21-61: Cannot write the value: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ flan deep.flan fvj1Tag
+--
+stderr:
+deep.flan:18:20-59: Cannot write the value: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ flan deep.flan fvj1Key
+--
+stderr:
+deep.flan:20:20-70: Cannot write the value: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ flan deep.flan fvj1Slash
+--
+stderr:
+deep.flan:22:22-79: Cannot write the value: nesting too deep: more than 512 levels.
+--
+exit 1
+
+#
+# What is before such a level is first. That goes too for a record with a key
+# which begins with `/`, for which FVJ1 has forms of its own.
+#
+
+$ flan deep.flan fval1TagBefore
+--
+stderr:
+deep.flan:17:27-68: Cannot write the pickle tag `x y` as FVAL1.
+--
+exit 1
+
+$ flan deep.flan fvj1TagBefore
+--
+stderr:
+deep.flan:19:26-66: Cannot write the pickle tag `x y` as FVJ1.
+--
+exit 1
+
+$ flan deep.flan fvj1KeyBefore
+--
+stderr:
+deep.flan:21:26-70: Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ flan deep.flan fvj1SlashBefore
+--
+stderr:
+deep.flan:23:28-85: Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ flan deep.flan jsonBefore
+--
+stderr:
+deep.flan:24:23-74: Cannot write a string with a split surrogate pair as JSON.
+--
+exit 1
