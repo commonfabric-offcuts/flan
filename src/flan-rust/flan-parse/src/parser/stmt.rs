@@ -862,32 +862,6 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    /// Formats a name which a reference like `<namespace>.<key>` has made, as an error which
-    /// can only mean a name shows it: each part as it is, if a program can write it so
-    /// there, and otherwise as a string literal (`LanguageParser.#namespaceRefTextOf`).
-    fn namespace_ref_text_of(&self, name: &FlanStringAtom) -> String {
-        let outer = self.outer_namespace_refs.iter();
-        let outer = outer.map(|r| (&r.namespace, &r.key, &r.name));
-        let own = self.imports.iter().filter_map(|import| {
-            let namespace = import.namespace.as_ref()?;
-            Some(
-                import
-                    .bindings
-                    .iter()
-                    .map(move |b| (namespace, &b.key, &b.name)),
-            )
-        });
-        let (namespace, key, _) = outer
-            .chain(own.flatten())
-            .find(|(_, _, whole)| *whole == name)
-            .expect("it's the name of a reference");
-        format!(
-            "{}.{}",
-            namespace_text_of(namespace),
-            name_text_of_atom(key)
-        )
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn start_assignment(
         &mut self,
@@ -905,20 +879,21 @@ impl<'a> Parser<'a> {
         separated: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let is_ns_ref = self.namespace_refs.contains(&name) && self.declaration_of(&name).is_none();
-        let kind = if is_ns_ref {
-            Some(DeclKind::Import)
-        } else {
-            self.declaration_of(&name)
-        };
-        let depth = if is_ns_ref {
-            0
-        } else {
-            self.decl_scopes.depth_of(&name)
-        };
-        let waits = !is_ns_ref
-            && self.class_scopes.last().is_some_and(|cs| depth < cs.depth)
-            && !first_is_reserved;
+        if let Some(target) = &self.last_namespace_ref
+            && target.start == first_pos
+        {
+            // A namespace's binding, which is an import's, and may not be assigned.
+            let shown = format!(
+                "{}.{}",
+                namespace_text_of(&target.namespace),
+                name_text_of_atom(&target.key)
+            );
+            self.check_assignable(&shown, Some(DeclKind::Import), first_pos, None)?;
+        }
+        let kind = self.declaration_of(&name);
+        let depth = self.decl_scopes.depth_of(&name);
+        let waits =
+            self.class_scopes.last().is_some_and(|cs| depth < cs.depth) && !first_is_reserved;
         let peek = self.lexer.peek_token();
 
         // At a REPL entry's top level, plain `x = expr` on an undeclared name
@@ -954,11 +929,7 @@ impl<'a> Parser<'a> {
             }));
         }
 
-        let shown = if is_ns_ref {
-            self.namespace_ref_text_of(&name)
-        } else {
-            reference_text_of(&name)
-        };
+        let shown = reference_text_of(&name);
         if !waits {
             self.check_assignable(&shown, kind, first_pos, None)?;
         }

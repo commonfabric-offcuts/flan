@@ -174,8 +174,8 @@ pub fn parse_program_with_options(
     prior_bindings: &ScopeBindings,
     options: ParseOptions,
 ) -> Result<Program, ParseError> {
-    let lexer = StatementLexer::with_origin(source, path, options.origin);
-    parse_program_inner(source, lexer, path, mode, prelude, prior_bindings, options)
+    let lexer = || StatementLexer::with_origin(source, path, options.origin);
+    parse_program_inner(source, lexer, path, mode, prelude, prior_bindings, &options)
 }
 
 /// Parses a [`FlanString`], which may have unpaired surrogates, in `mode` with `prelude`,
@@ -193,21 +193,35 @@ pub fn parse_program_string_with_options(
     }
     let raw = source.to_utf8_bytes();
     let lossy = source.to_string_lossy();
-    let lexer = StatementLexer::with_wtf8_and_origin(&raw, &lossy, path, options.origin);
-    parse_program_inner(&lossy, lexer, path, mode, prelude, prior_bindings, options)
+    let lexer = || StatementLexer::with_wtf8_and_origin(&raw, &lossy, path, options.origin);
+    parse_program_inner(&lossy, lexer, path, mode, prelude, prior_bindings, &options)
 }
 
+/// Parses a program, whose text `new_lexer` makes a lexer for: once, or if the name which the
+/// parser made for a namespace reference turns out to be another variable's, again, with that and
+/// the like to avoid (see [`Parser::taken_names`]). An error of such a parse may only come of the
+/// name, so it counts only if the last one has it.
 fn parse_program_inner<'a>(
     source: &'a str,
-    lexer: StatementLexer<'a>,
+    new_lexer: impl Fn() -> StatementLexer<'a>,
     path: Option<&'a FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
-    options: ParseOptions,
+    options: &ParseOptions,
 ) -> Result<Program, ParseError> {
-    let mut parser = Parser::with_lexer(source, lexer, mode, prelude, prior_bindings, options);
-    let mut body = parser.parse_root()?;
+    let mut taken = HashSet::new();
+    let (parser, mut body) = loop {
+        let options = options.clone();
+        let mut parser =
+            Parser::with_lexer(source, new_lexer(), mode, prelude, prior_bindings, options);
+        parser.taken_names.extend(taken);
+        let parsed = parser.parse_root();
+        match parser.taken_names() {
+            Some(names) => taken = names,
+            None => break (parser, parsed?),
+        }
+    };
     if parser.has_class_with_statics {
         class::rewrite_all_state_refs(&mut body.statements, &mut body.result);
     }
@@ -335,6 +349,14 @@ fn parse_imports_inner<'a>(
         }
     }
     Ok(parser.imports)
+}
+
+/// A reference to a binding of a namespace's.
+struct NamespaceRef {
+    /// Where its text starts.
+    start: usize,
+    namespace: FlanStringAtom,
+    key: FlanStringAtom,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1196,7 +1218,14 @@ struct Parser<'a> {
     exports: Vec<FlanStringAtom>,
     outer_namespace_refs: Vec<NamespaceRefUse>,
     ns_import_index: HashMap<FlanStringAtom, usize>,
-    namespace_refs: HashSet<FlanStringAtom>,
+    namespace_ref_names: HashSet<FlanStringAtom>,
+    /// The last reference to a namespace's binding, if there is one
+    /// (`LanguageParser.#lastNamespaceRef`).
+    last_namespace_ref: Option<NamespaceRef>,
+    /// The names which the binding of a namespace reference may not have, besides those of
+    /// others: those which are declared around the program, and those which
+    /// [`Self::taken_names`] gave for an earlier parse of the text.
+    taken_names: HashSet<FlanStringAtom>,
     /// Byte position where the last `<ns>.<name>` reference to each namespace
     /// started (`LanguageParser.#namespaceUses`).
     namespace_uses: HashMap<FlanStringAtom, usize>,
@@ -1293,6 +1322,8 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+        let around = prelude_declared.iter().map(|(name, _)| name);
+        let taken_names = around.chain(&options.bound_inside).cloned().collect();
         Self {
             lexer,
             cp_offsets,
@@ -1305,7 +1336,9 @@ impl<'a> Parser<'a> {
             exports: Vec::new(),
             outer_namespace_refs: Vec::new(),
             ns_import_index: HashMap::new(),
-            namespace_refs: HashSet::new(),
+            namespace_ref_names: HashSet::new(),
+            last_namespace_ref: None,
+            taken_names,
             namespace_uses: HashMap::new(),
             is_prelude: false,
             run_starts: Vec::new(),
@@ -1577,47 +1610,105 @@ impl<'a> Parser<'a> {
         )
     }
 
+    /// Makes the reference which `<namespace>.<key>` is: a reference to a binding of the
+    /// namespace's import. Each key is bound once, however many references there are to it. The
+    /// binding's name is `<namespace>.<key>`, or if that is taken, that and a number
+    /// (`<namespace>.<key> 2`), the first which is not (`LanguageParser.#namespaceRefOf`).
     fn namespace_ref_of(
         &mut self,
         namespace: FlanStringAtom,
         key: FlanStringAtom,
         start: usize,
     ) -> PrimaryResult {
-        let mut combined_buf = FlanStringAtomBuf::new();
-        combined_buf.push_string(&namespace);
-        combined_buf.push_str(".");
-        combined_buf.push_string(&key);
-        let combined = combined_buf.into_atom();
         let span = self.span_from(start);
-
         self.namespace_uses.insert(namespace.clone(), start);
-        self.namespace_refs.insert(combined.clone());
-        if let Some(&idx) = self.ns_import_index.get(&namespace) {
-            let bindings = &mut self.imports[idx].bindings;
-            if !bindings.iter().any(|b| b.key == key) {
-                bindings.push(ImportBinding {
-                    key,
-                    name: combined.clone(),
-                    span: span.clone(),
-                });
-            }
-        } else if !self
-            .outer_namespace_refs
-            .iter()
-            .any(|r| r.namespace == namespace && r.key == key)
-        {
-            self.outer_namespace_refs.push(NamespaceRefUse {
-                namespace,
-                key,
-                name: combined.clone(),
-                span: span.clone(),
-            });
-        }
 
-        PrimaryResult::plain(Expr::Var {
-            name: combined,
-            span,
-        })
+        let own = self.ns_import_index.get(&namespace).copied();
+        let found = match own {
+            Some(idx) => {
+                let mut bindings = self.imports[idx].bindings.iter();
+                bindings.find(|b| b.key == key).map(|b| b.name.clone())
+            }
+            None => {
+                let mut refs = self.outer_namespace_refs.iter();
+                refs.find(|r| r.namespace == namespace && r.key == key)
+                    .map(|r| r.name.clone())
+            }
+        };
+        let name = found.unwrap_or_else(|| {
+            let name = self.fresh_namespace_ref_name(&namespace, &key);
+            self.namespace_ref_names.insert(name.clone());
+            match own {
+                Some(idx) => self.imports[idx].bindings.push(ImportBinding {
+                    key: key.clone(),
+                    name: name.clone(),
+                    span: span.clone(),
+                }),
+                None => self.outer_namespace_refs.push(NamespaceRefUse {
+                    namespace: namespace.clone(),
+                    key: key.clone(),
+                    name: name.clone(),
+                    span: span.clone(),
+                }),
+            }
+            name
+        });
+        self.last_namespace_ref = Some(NamespaceRef {
+            start,
+            namespace,
+            key,
+        });
+
+        PrimaryResult::plain(Expr::Var { name, span })
+    }
+
+    fn fresh_namespace_ref_name(
+        &self,
+        namespace: &FlanStringAtom,
+        key: &FlanStringAtom,
+    ) -> FlanStringAtom {
+        let named = |number: Option<usize>| {
+            let mut buf = FlanStringAtomBuf::new();
+            buf.push_string(namespace);
+            buf.push_str(".");
+            buf.push_string(key);
+            if let Some(number) = number {
+                buf.push_str(&format!(" {number}"));
+            }
+            buf.into_atom()
+        };
+        let is_free = |name: &FlanStringAtom| {
+            !self.taken_names.contains(name) && !self.namespace_ref_names.contains(name)
+        };
+        let numbers = std::iter::once(None).chain((2..).map(Some));
+        numbers.map(named).find(is_free).expect("there is no end")
+    }
+
+    /// Gets the names which the binding of a namespace reference may not have, if one has such a
+    /// name: then the text, which is parsed by now, or has an error, is to be parsed again, with
+    /// these to avoid. Besides those which were known before the parse, they are the names which
+    /// the text writes as `#ident(...)`, wherever it does, and those which are made of such a
+    /// name: that of a named block's breaker, and of a renamed constructor argument. No other
+    /// name could be the same, as an identifier has no `.` in it
+    /// (`LanguageParser.takenNamesElseNull`).
+    fn taken_names(&self) -> Option<HashSet<FlanStringAtom>> {
+        if self.namespace_ref_names.is_empty() {
+            return None;
+        }
+        let made_of = |name: &FlanStringAtom, prefix: &str| {
+            let mut buf = FlanStringAtomBuf::new();
+            buf.push_str(prefix);
+            buf.push_string(name);
+            buf.into_atom()
+        };
+        let prefixes = ["", "break ", "arg "];
+        let written: HashSet<_> = self
+            .ident_names
+            .iter()
+            .flat_map(|name| prefixes.map(|prefix| made_of(name, prefix)))
+            .collect();
+        (!written.is_disjoint(&self.namespace_ref_names))
+            .then(|| written.union(&self.taken_names).cloned().collect())
     }
 
     fn check_not_namespace(
@@ -3333,6 +3424,22 @@ mod tests {
             let err = parse_eval(&text).expect_err("cannot assign namespace ref");
             let expected = format!("Cannot assign to import `{shown}`.");
             assert!(err.to_string().contains(&expected), "got: {err}");
+        }
+
+        // A name which something else has is made fresh, wherever in the text that is.
+        for (text, names) in [
+            (r#"a.b; const #ident("a.b") = 1; [#ident("a.b")]"#, "a.b 2"),
+            (
+                r#"const #ident("a.b") = 1; const #ident("a.b 2") = 1;
+                [a.b, a.b, a.c, #ident("a.b"), #ident("a.b 2")]"#,
+                "a.b 3, a.c",
+            ),
+            (r#"[a."b c", a.b]"#, "a.b c, a.b"),
+        ] {
+            let program = parse_eval(&format!("import a from core:base; {text}")).expect(text);
+            let bindings = program.imports[0].bindings.iter();
+            let found: Vec<_> = bindings.map(|b| b.name.to_utf8().unwrap()).collect();
+            assert_eq!(found.join(", "), names, "{text}");
         }
 
         let ns_as_val = parse_eval("import fmts from core:dataFormats; fmts")

@@ -73,7 +73,8 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   @"<i>namespace</i>.<i>name</i>" }</code> for each name the program refers to
   as <code><i>namespace</i>.<i>name</i></code>, each such reference parsing to
   the `VarRef` of <code><i>namespace</i>.<i>name</i></code> (spanning the
-  reference). A program's prelude imports, the [universal
+  reference). Where something else has that name, the binding has [another
+  one](./ImportAst.md). A program's prelude imports, the [universal
   prelude's](../imports.md#the-universal-prelude) and then a
   command-line program's [command-line
   prelude's](../imports.md#the-command-line-prelude), or the one which
