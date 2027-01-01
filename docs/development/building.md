@@ -1017,14 +1017,15 @@ JavaScript: ESLint over the JavaScript trees under `src/` (`flan-js`,
 configuration in `src/eslint.config.mjs`, run from its install in `out/lint/`
 (made by `scripts/dev-install-deps`, from `scripts/lib/lint/package.json` and
 its lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the
-run. A warning fails the lint as an error does, whatever the rule's level. It
-also checks that each `TODO` in the shell scripts under `scripts/` names its
-person, as ESLint does in the JavaScript (see "`TODO` comments" in the coding
-guidelines), and that the package diagram's source,
-`docs/development/packages.dot`, is what the package manifests make (see
-"Rendering the package diagram" below). And it checks that Unicode's data files
-are the listed ones, all of one version (see "Checks" in the
-[README](../../src/vendor/unicode/README.md#checks) of `src/vendor/unicode`).
+run, and it is an error if one names nothing to lint. A warning fails the lint
+as an error does, whatever the rule's level. It also checks that each `TODO` in
+the shell scripts under `scripts/` names its person, as ESLint does in the
+JavaScript (see "`TODO` comments" in the coding guidelines), and that the
+package diagram's source, `docs/development/packages.dot`, is what the package
+manifests make (see "Rendering the package diagram" below). And it checks that
+Unicode's data files are the listed ones, all of one version (see "Checks" in
+the [README](../../src/vendor/unicode/README.md#checks) of
+`src/vendor/unicode`).
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
@@ -1435,6 +1436,10 @@ directive when its line has no error, and that report is kept, so a directive
 cannot outlive its error. The script also scans the source for `@ts-` directives
 and keeps a problem for each one that is not a `@ts-expect-error` with a reason
 in a test file.
+
+If the compiler itself fails, so does the check, since the code may not have been
+checked: the compiler is missing, or crashes, or reports an error with no place
+in a file, as it does for a problem with its configuration.
 
 The suppressed counts are ratcheted: `scripts/lib/typecheck-baseline.json`
 records them, and a category that grows fails the check, so a new instance

@@ -43,16 +43,17 @@ const LABS_PATHS = new Set([
  * @param {string} projectDir The project directory.
  * @returns {?Array<string>} Their paths, relative to the project directory, or
  *   `null` if it is not a Git checkout.
+ * @throws {Error} Thrown if it is one, and Git cannot list its files.
  */
 function trackedFiles(projectDir) {
-  try {
-    return execFileSync('git', ['-C', projectDir, 'ls-files', '-z'],
-      { encoding: 'utf-8', maxBuffer: 2 ** 26, stdio: ['ignore', 'pipe', 'ignore'] })
-      .split('\0')
-      .filter((path) => path !== '');
-  } catch {
+  if (!existsSync(join(projectDir, '.git'))) {
     return null;
   }
+
+  return execFileSync('git', ['-C', projectDir, 'ls-files', '-z'],
+    { encoding: 'utf-8', maxBuffer: 2 ** 26, stdio: ['ignore', 'pipe', 'inherit'] })
+    .split('\0')
+    .filter((path) => path !== '');
 }
 
 /**
