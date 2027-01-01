@@ -206,14 +206,14 @@ fn check_core_syntax_each(
     // Where each `break` is which is reported.
     let mut breaks = HashSet::new();
     let mut ended: Option<ParseError> = None;
-    let mut locator = LineLocator::new(source);
+    let locator = LineLocator::new(source);
     let mut note = |problem: CoreCheckProblem| {
-        let offset = problem_offset(&mut locator, &problem);
+        let offset = problem_offset(&locator, &problem);
         if !places.insert(offset) {
             return Ok(());
         }
         on_problem(syntax_error_at(
-            &mut locator,
+            &locator,
             path,
             offset,
             problem.message.clone(),
@@ -318,7 +318,7 @@ pub fn check_core_syntax_with_origin(
 
 /// Gets where in the text a problem is, as a code-point offset.
 #[cold]
-fn problem_offset(locator: &mut LineLocator<'_>, problem: &CoreCheckProblem) -> usize {
+fn problem_offset(locator: &LineLocator<'_>, problem: &CoreCheckProblem) -> usize {
     let offset = problem.span.as_ref().and_then(|s| s.start).unwrap_or(0);
     if problem.is_of_name {
         declared_name_offset(locator, offset, problem.name_index)
@@ -330,7 +330,7 @@ fn problem_offset(locator: &mut LineLocator<'_>, problem: &CoreCheckProblem) -> 
 /// Makes the syntax error with a message, at a code-point offset.
 #[cold]
 fn syntax_error_at(
-    locator: &mut LineLocator<'_>,
+    locator: &LineLocator<'_>,
     path: Option<&FlanStringAtom>,
     offset: usize,
     message: String,
@@ -350,11 +350,7 @@ fn syntax_error_at(
 /// `#nextImportedNamePosition()`. For an import, `name_index` is the index of
 /// the binding whose name it is.
 #[cold]
-fn declared_name_offset(
-    locator: &mut LineLocator<'_>,
-    start_cp: usize,
-    name_index: usize,
-) -> usize {
+fn declared_name_offset(locator: &LineLocator<'_>, start_cp: usize, name_index: usize) -> usize {
     let slice = locator.text_from(start_cp);
     let mut lexer = StatementLexer::new(slice, None);
     let mut names_left = name_index;
@@ -1384,9 +1380,9 @@ fn check_core_unreachable(
     source: &str,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
-    let mut locator = LineLocator::new(source);
+    let locator = LineLocator::new(source);
     for Unreachable { span, before } in Completion::of(program).all_unreachable() {
-        let reason = match before.and_then(|before| line_ended_escape_of(before, &mut locator)) {
+        let reason = match before.and_then(|before| line_ended_escape_of(before, &locator)) {
             None => "the statement before it cannot complete normally".to_string(),
             Some(form) => format!(
                 "a value for the `{form}` before it must begin on the same line as that `{form}`"
@@ -1400,7 +1396,7 @@ fn check_core_unreachable(
 
 /// Gets the text of a `return` or a `break` which has no value because a line break ended it, if a
 /// statement is one. (A name in it may be written in another way than in the source.)
-fn line_ended_escape_of(statement: &CoreExpr, locator: &mut LineLocator<'_>) -> Option<String> {
+fn line_ended_escape_of(statement: &CoreExpr, locator: &LineLocator<'_>) -> Option<String> {
     let CoreExpr::Call(call) = statement else {
         return None;
     };
@@ -3179,7 +3175,7 @@ mod tests {
     use std::collections::HashMap;
 
     use flan_ast::Program;
-    use flan_util::FlanStringAtom;
+    use flan_util::{FlanStringAtom, LineLocator};
 
     use super::{BindingInfo, BindingKind, CoreCheckOptions, ScopeBindings, check_core_program};
     use crate::lower::{lower_program, lower_repl_program};
@@ -3582,7 +3578,7 @@ mod tests {
             "unused const G = Int\n=> { let G = String; const x :: G = \"a\"; => [G, x] }",
         ] {
             let err = check_eval(src).expect_err(&format!("expected MutableGuard for {src}"));
-            let formatted = err.format_with_source(Some(src), Some(&"t".into()));
+            let formatted = err.format_with_source(Some(&LineLocator::new(src)), Some(&"t".into()));
             assert!(
                 formatted.contains("Cannot use `G` as a guard: it is a `let` variable."),
                 "for {src:?}, got {formatted:?}"
@@ -3621,7 +3617,7 @@ mod tests {
         )
         .unwrap_err();
         assert!(
-            err.format_with_source(Some(src), Some(&"repl".into()))
+            err.format_with_source(Some(&LineLocator::new(src)), Some(&"repl".into()))
                 .contains("Cannot use `G` as a guard: it is a `let` variable.")
         );
 
@@ -4025,7 +4021,7 @@ mod tests {
         ] {
             let err = check_eval(src)
                 .unwrap_err()
-                .format_with_source(Some(src), Some(&"t".into()));
+                .format_with_source(Some(&LineLocator::new(src)), Some(&"t".into()));
             assert!(
                 err.contains(&format!("Unbound variable: `{expected_name}`.")),
                 "for `{src}` expected unbound `{expected_name}`, got `{err}`"
@@ -4332,7 +4328,7 @@ export class Box {
         syntax
             .into_iter()
             .chain(names.into_iter().map(ParseError::from))
-            .map(|problem| problem.format_with_source(Some(src), None))
+            .map(|problem| problem.format_with_source(Some(&LineLocator::new(src)), None))
             .collect()
     }
 

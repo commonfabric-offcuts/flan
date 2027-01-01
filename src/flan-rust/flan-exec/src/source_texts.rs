@@ -7,7 +7,7 @@ use std::sync::Arc;
 use flan_ast::core_ast::CoreProgram;
 use flan_data_model::RuntimeError;
 use flan_parse::ParseError;
-use flan_util::FlanStringAtom;
+use flan_util::{FlanStringAtom, LineLocator};
 
 use crate::session::EvalError;
 use crate::source::{SourceEntry, SourceStore};
@@ -28,40 +28,36 @@ pub struct SourceTexts {
 impl SourceTexts {
     /// Formats a [`RuntimeError`] using recorded source text when its span
     /// points to an earlier REPL entry (e.g. `entry1:1:13-17` while evaluating
-    /// `entry2`), or else `current_text`, which is that of the source whose path
+    /// `entry2`), or else `current`, which is that of the source whose path
     /// is `source_path`. One whose span has no path is in neither.
     pub fn format_runtime_error(
         &self,
         err: &RuntimeError,
-        current_text: Option<&str>,
+        current: Option<&LineLocator<'_>>,
         source_path: Option<&str>,
     ) -> String {
         let source_path = source_path.map(FlanStringAtom::from);
-        self.format_runtime_error_at(err, current_text, source_path.as_ref())
+        self.format_runtime_error_at(err, current, source_path.as_ref())
     }
 
     /// Does what [`Self::format_runtime_error`] does, given the path as it's in a span.
     fn format_runtime_error_at(
         &self,
         err: &RuntimeError,
-        current_text: Option<&str>,
+        current: Option<&LineLocator<'_>>,
         source_path: Option<&FlanStringAtom>,
     ) -> String {
         let source_path = self.run_path.as_ref().or(source_path);
         if let Some(span_path) = err.span().and_then(|s| s.path.as_ref()) {
-            if Some(span_path) == source_path && current_text.is_some() {
-                return flan_fval1::format_runtime_error(err, current_text, source_path);
+            if Some(span_path) == source_path && current.is_some() {
+                return flan_fval1::format_runtime_error(err, current, source_path);
             }
             if let Some(entry) = self.entries.get(span_path) {
-                return flan_fval1::format_runtime_error(
-                    err,
-                    entry.text.as_deref(),
-                    Some(span_path),
-                );
+                return flan_fval1::format_runtime_error(err, entry.text.as_ref(), Some(span_path));
             }
             return flan_fval1::format_runtime_error(err, None, Some(span_path));
         }
-        flan_fval1::format_runtime_error(err, current_text, source_path)
+        flan_fval1::format_runtime_error(err, current, source_path)
     }
 
     /// Formats an [`EvalError`], resolving runtime error spans inside functions
@@ -69,36 +65,36 @@ impl SourceTexts {
     pub fn format_error(
         &self,
         err: &EvalError,
-        current_text: Option<&str>,
+        current: Option<&LineLocator<'_>>,
         source_path: Option<&str>,
     ) -> String {
         let source_path = source_path.map(FlanStringAtom::from);
         let source_path = self.run_path.as_ref().or(source_path.as_ref());
         match err {
             EvalError::Runtime(re) | EvalError::Parse(ParseError::Runtime(re)) => {
-                self.format_runtime_error_at(re, current_text, source_path)
+                self.format_runtime_error_at(re, current, source_path)
             }
             EvalError::Thrown(e) => {
                 if let Some(span_path) = e.report_frame_span().and_then(|s| s.path) {
-                    if Some(&span_path) == source_path && current_text.is_some() {
-                        return e.format_uncaught(current_text, source_path);
+                    if Some(&span_path) == source_path && current.is_some() {
+                        return e.format_uncaught(current, source_path);
                     }
                     if let Some(entry) = self.entries.get(&span_path) {
-                        return e.format_uncaught(entry.text.as_deref(), Some(&span_path));
+                        return e.format_uncaught(entry.text.as_ref(), Some(&span_path));
                     }
                     return e.format_uncaught(None, Some(&span_path));
                 }
-                e.format_uncaught(current_text, source_path)
+                e.format_uncaught(current, source_path)
             }
             EvalError::Load(load) if load.span.is_some() => {
                 // It may be located in a module.
                 let path = load.span.as_ref().and_then(|span| span.path.as_ref());
                 match path.and_then(|path| self.entries.get(path)) {
-                    Some(entry) => err.format_with_source(entry.text.as_deref(), None),
-                    None => err.format_with_source(current_text, source_path),
+                    Some(entry) => err.format_with_source(entry.text.as_ref(), None),
+                    None => err.format_with_source(current, source_path),
                 }
             }
-            other => other.format_with_source(current_text, source_path),
+            other => other.format_with_source(current, source_path),
         }
     }
 
@@ -111,9 +107,11 @@ impl SourceTexts {
         source: &SourceEntry,
     ) -> Arc<SourceEntry> {
         program.span.get_or_insert_default().path = Some(path.clone());
-        let entry = self
-            .entries
-            .record(Some(path), source.text.as_deref(), true);
+        let entry = self.entries.record(
+            Some(path),
+            source.text.as_ref().map(LineLocator::text),
+            true,
+        );
         self.modules.insert(path.clone(), Arc::clone(&entry));
         entry
     }

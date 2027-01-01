@@ -1788,7 +1788,7 @@ mod tests {
 
     use flan_ast::{ModuleForm, Project};
     use flan_parse::{lower_repl_program, parse_program, prelude_scope_bindings};
-    use flan_util::FlanStringAtom;
+    use flan_util::{FlanStringAtom, LineLocator};
 
     use super::{
         FindError, ModuleFound, ModuleLoader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
@@ -2118,7 +2118,7 @@ mod tests {
         session.set_project_host(Rc::new(texts));
         let reports: Rc<RefCell<Vec<String>>> = Rc::default();
         let noted = Rc::clone(&reports);
-        let source = program.to_string();
+        let source = LineLocator::of_owned(program.to_string());
         let count = session.check(
             program,
             Some("p"),

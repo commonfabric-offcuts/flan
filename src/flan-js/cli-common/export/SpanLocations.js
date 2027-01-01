@@ -1,5 +1,7 @@
 import { FlanRuntimeError, SpanText } from '@this/error';
 
+/** @typedef {import('@this/error').LineLocator} LineLocator */
+
 /**
  * The locations a command-line tool gives for a span of a program's text, as
  * the manual's errors page states them: lines and columns from `1`, counted in
@@ -25,19 +27,18 @@ export class SpanLocations {
    * `<path>@<start>` with no length or length `0`, `<path>` alone with no
    * start, and with no path, what begins with the `@`.
    *
-   * @param {?string} text The program's text, or `null` if the host does
-   *   not have it.
+   * @param {?LineLocator} locator The locator of places in the program's text,
+   *   or `null` if the host does not have the text.
    * @param {?string} path The program's path, as its spans name it, or `null`
-   *   if `text` is.
+   *   if `locator` is.
    * @param {{ path?: string, start?: number, length?: number }} span The
    *   span.
    * @returns {?string} The location, or `null` if the span has neither a start
    *   nor a path.
    */
-  static locationOf(text, path, span) {
-    return SpanText.locationOf(text, path, span);
+  static locationOf(locator, path, span) {
+    return SpanText.locationOf(locator, path, span);
   }
-
 
   /**
    * Gets the message line for an error a program raised as it ran: a runtime
@@ -47,15 +48,15 @@ export class SpanLocations {
    * its message.
    *
    * @param {Error} error The error.
-   * @param {?string} text The program's text, or `null` if the host does
-   *   not have it (see {@link #locationOf}).
+   * @param {?LineLocator} locator The locator of places in the program's text,
+   *   or `null` if the host does not have the text (see {@link #locationOf}).
    * @param {?string} path The program's path, as its spans name it, or `null`
-   *   if `text` is.
+   *   if `locator` is.
    * @returns {string} The message line.
    */
-  static messageOf(error, text, path) {
+  static messageOf(error, locator, path) {
     if ((error instanceof FlanRuntimeError) && (error.span !== null)) {
-      const location = SpanLocations.locationOf(text, path, error.span);
+      const location = SpanLocations.locationOf(locator, path, error.span);
 
       if ((location !== null) && (location !== '')) {
         return `${location}: ${error.catalogMessage}`;
@@ -64,20 +65,6 @@ export class SpanLocations {
 
     return error.message;
   }
-
-  /**
-   * Gets the line and column of a character of a text, given by its index
-   * in code points, counted as a syntax error's location is: lines and
-   * columns from `1`, a line break being `\n`, `\r`, or `\r\n`.
-   *
-   * @param {string} text The text.
-   * @param {number} index The character's index, in code points.
-   * @returns {{ line: number, column: number }} The line and column.
-   */
-  static positionOf(text, index) {
-    return SpanText.positionOf(text, index);
-  }
-
 
   static {
     Object.freeze(this);

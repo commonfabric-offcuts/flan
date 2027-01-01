@@ -17,8 +17,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use flan_util::{
-    FlanString, FlanStringAtom, FlanStringAtomBuf, Span, content_of_string, format_span_location,
-    name_text_of_atom, visible_of_string,
+    FlanString, FlanStringAtom, FlanStringAtomBuf, LineLocator, Span, content_of_string,
+    format_span_location, name_text_of_atom, visible_of_string,
 };
 use num_bigint::BigInt;
 
@@ -3434,13 +3434,13 @@ impl RuntimeError {
         render_problem_message(&self.inner.problem)
     }
 
-    /// Formats the error's outer span location against `text`, that of the source
-    /// whose path is `source_path` (or `<path>@<start>+<length>` when `text` is
+    /// Formats the error's outer span location by `locator`, that of the source
+    /// whose path is `source_path` (or `<path>@<start>+<length>` when `locator` is
     /// `None` or the span isn't in it), returning `None` for self-located problems
     /// or errors without a span.
     pub fn format_location(
         &self,
-        text: Option<&str>,
+        locator: Option<&LineLocator<'_>>,
         source_path: Option<&FlanStringAtom>,
     ) -> Option<String> {
         if self.is_self_located() {
@@ -3450,7 +3450,7 @@ impl RuntimeError {
         if span.path.is_none() && span.start.is_none() && span.length.is_none() {
             return None;
         }
-        format_span_location(text, source_path, span).filter(|loc| !loc.is_empty())
+        format_span_location(locator, source_path, span).filter(|loc| !loc.is_empty())
     }
 }
 
@@ -3458,7 +3458,7 @@ impl RuntimeError {
 mod tests {
     use std::collections::BTreeMap;
 
-    use flan_util::{FlanStringAtom, Span};
+    use flan_util::{FlanStringAtom, LineLocator, Span};
     use num_bigint::BigInt;
 
     use super::{
@@ -3496,7 +3496,7 @@ mod tests {
             length: Some(6),
         });
         assert_eq!(
-            with_span.format_location(Some("1 == 1.0"), Some(&"program".into())),
+            with_span.format_location(Some(&LineLocator::new("1 == 1.0")), Some(&"program".into())),
             Some("program:1:1-6".to_string())
         );
 
@@ -3580,7 +3580,7 @@ mod tests {
         assert!(not_wf.is_self_located());
         // Self-located problems do not get an outer span prefix.
         assert_eq!(
-            not_wf.format_location(Some("x"), Some(&"program".into())),
+            not_wf.format_location(Some(&LineLocator::new("x")), Some(&"program".into())),
             None
         );
 
