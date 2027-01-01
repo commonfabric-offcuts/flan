@@ -3889,11 +3889,11 @@ mod tests {
 
     #[test]
     fn checks_extends_and_super_syntax_and_rules() {
-        // Valid `extends` operands and `super` calls/getters.
+        // Valid `extends` classes and `super` calls/getters.
         for ok in [
             "class A {}; unused class B extends A {}",
             "class A {}; unused class B extends (true ? A : Object) {}",
-            "fn pick(x) => x; class A {}; unused class B extends pick(A) {}",
+            "fn pick(x) => x; class A {}; unused class B extends (pick(A)) {}",
             "class A { public m() => 1 }; unused class B extends A { constructor() { super() }; public m() => super.m() }",
             "class A { public \"get k\"() => 1 }; unused class B extends A { public \"get k\"() => super.k }",
             "class A {}; unused class B extends A { constructor(c) { if (c) { super() } else { super() } } }",
@@ -3905,11 +3905,23 @@ mod tests {
 
         // Rejected `extends` and `super` forms.
         for (src, expected) in [
-            ("unused class B extends A + B {}", "expected `{`"),
+            (
+                "unused class B extends A + B {}",
+                "An `extends`'s class must be a name or be in parentheses",
+            ),
+            (
+                "unused class B extends (A).b {}",
+                "An `extends`'s class must be a name or be in parentheses",
+            ),
+            (
+                "unused class B extends -A {}",
+                "An `extends` must be followed by a class",
+            ),
             (
                 "unused class B extends if (true) { Object } else { Object } {}",
-                "Cannot use an `if` as an operand without parentheses.",
+                "An `extends` must be followed by a class",
             ),
+            ("unused class B extends A B {}", "expected `{`"),
             ("super.x", "Cannot use `super` outside a class's body."),
             (
                 "class A {}; class B extends A { public m() => super }",

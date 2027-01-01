@@ -883,6 +883,9 @@ enum ParseFrame {
         state: FnBodyState,
     },
     ClassExtends {
+        in_list: bool,
+        kw_pos: usize,
+        open_pos: usize,
         first_pos: usize,
         first_word: &'static str,
         is_final: bool,
@@ -2087,6 +2090,9 @@ impl<'a> Parser<'a> {
             ),
 
             ParseFrame::ClassExtends {
+                in_list,
+                kw_pos,
+                open_pos,
                 first_pos,
                 first_word,
                 is_final,
@@ -2095,6 +2101,9 @@ impl<'a> Parser<'a> {
                 doc,
                 saved_line_mode,
             } => self.resume_class_extends(
+                in_list,
+                kw_pos,
+                open_pos,
                 first_pos,
                 first_word,
                 is_final,

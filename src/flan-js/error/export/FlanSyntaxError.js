@@ -1229,6 +1229,35 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An `extends` with no class after it: neither a name (perhaps a namespace's,
+   * `ns.name`) nor a parenthesized expression.
+   *
+   * @param {object} location Where the `extends` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static extendsNoClass(location) {
+    return new FlanSyntaxError(
+      'An `extends` must be followed by a class, as a name or in '
+      + 'parentheses: `extends <class>`.',
+      location);
+  }
+
+  /**
+   * An `extends` whose class goes on past a name or a closing parenthesis (with
+   * a getter call, a call, the bracket form, or an operator) before the `{`:
+   * such a class is written in parentheses.
+   *
+   * @param {object} location Where the `extends` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static extendsClassForm(location) {
+    return new FlanSyntaxError(
+      'An `extends`\'s class must be a name or be in parentheses: write '
+      + '`extends (<class>)`.',
+      location);
+  }
+
+  /**
    * A `new` with no class after it: neither a name (perhaps a namespace's,
    * `ns.name`) nor a parenthesized expression.
    *

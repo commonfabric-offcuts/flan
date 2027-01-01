@@ -904,11 +904,14 @@ A class statement with `extends` defines a **subclass** of the class its
 class <i>name</i> extends <i>superclass</i> { ... }
 </pre>
 
-The _superclass_ is an operand: a name, a getter or method call, a call, or an
-expression in parentheses. It is evaluated when the class statement is, as any
-expression is, in the scope around the class statement. The function and class
-statements of a run are evaluated in order, so a superclass from the same run
-comes before the subclass in the text. A name of the run whose statement is not
+The _superclass_ is a name, a variable's or a namespace's binding (`extends
+Base`, `extends ns.Base`), or an expression in parentheses (`extends (pick(1))`).
+Any other expression, such as a call or a getter call, is written in
+parentheses, as the class of a [`new`](./expressions.md#construction-new) is.
+The _superclass_ is evaluated when the class statement is, as any expression is,
+in the scope around the class statement. The function and class statements of a
+run are evaluated in order, so a superclass from the same run comes before the
+subclass in the text. A name of the run whose statement is not
 yet evaluated, the class's own included, is an error to use, ``Cannot use
 `<reference>` before its definition is
 evaluated.``, whose problem is `core.problem.DefinitionNotEvaluated@1 {
@@ -999,8 +1002,9 @@ variable](#mutable-instance-variables) may be given such a value afterward, by a
 method of the object which a static method calls once `new` returns.
 
 This follows JavaScript's `class ... extends` and `super`, as best we know,
-with one difference. In JavaScript, the object comes from the topmost
-class's constructor, so a subclass's constructor does nothing with `this`
+with two differences. In JavaScript, a call or a property access may follow
+`extends` without parentheses. And in JavaScript, the object comes from the
+topmost class's constructor, so a subclass's constructor does nothing with `this`
 before `super()`, and its field initializers run after `super()` returns.
 In Flan, `new` makes the whole object first, so a subclass's initializers,
 and its constructor's statements before `super(...)`, may assign its
@@ -1248,6 +1252,14 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data.
   `super`, which assigns nothing. Located at `super`.
 * ``Cannot use `extends` except after `class` or a class's name.`` -- the
   word where an expression is read. Located at the word.
+* ``An `extends` must be followed by a class, as a name or in parentheses:
+  `extends <class>`.`` -- an `extends` followed by neither a name (a variable's,
+  or a namespace's binding, `ns.name`) nor an expression in parentheses
+  (`extends -x`, `extends this.m()`). Located at the `extends`.
+* ``An `extends`'s class must be a name or be in parentheses: write `extends
+  (<class>)`.`` -- an `extends` whose class goes on with a call, a getter call, a
+  bracket form, or an operator before the `{` (`extends pick(1)`, `extends a.b`).
+  Located at the `extends`.
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
   <word>`.`` -- `public static`, `const static`, `fn static`, `final
   static`, or `class static`. Located at `static`.

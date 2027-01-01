@@ -230,7 +230,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       // Naming an unsettled sibling throws `DefinitionNotEvaluated`.
       const earlyPendingSrc =
         'fn make(unused x :: B) => Object\n'
-        + 'unused class A extends make(1) {}\n'
+        + 'unused class A extends (make(1)) {}\n'
         + 'class B {}\n=> 1';
       const earlyPendingErr = errorOf(earlyPendingSrc);
 
@@ -242,7 +242,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       // Zero-arg function with a result guard naming a pending class.
       const earlyResSrc =
         'fn make() :: B => Object\n'
-        + 'unused class A extends make() {}\n'
+        + 'unused class A extends (make()) {}\n'
         + 'class B {}\n=> 1';
       const earlyResErr = errorOf(earlyResSrc);
 
@@ -255,7 +255,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       expect(runProgram(`
         class Early {}
         fn make(unused x :: Early) => Object
-        class A extends make(new Early()) {}
+        class A extends (make(new Early())) {}
         => new A().class.name
       `).string).toBe('A');
 
@@ -280,7 +280,7 @@ describe('construction-time evaluation of argument and result guards', () => {
           class A {
             constructor(unused x :: K) {}
           }
-          unused class B extends pick(new A(k)) {}
+          unused class B extends (pick(new A(k))) {}
         }
         => 1
       `).value).toBe(1n);
@@ -295,7 +295,7 @@ describe('construction-time evaluation of argument and result guards', () => {
             fn h(x :: K) :: K => x
             public m(x) :: K => h(x)
           }
-          unused class B extends pick((new A()).m(k)) {}
+          unused class B extends (pick((new A()).m(k))) {}
         }
         => 1
       `).value).toBe(1n);
@@ -309,7 +309,7 @@ describe('construction-time evaluation of argument and result guards', () => {
             class A {
               public m(x) :: K => x
             }
-            unused class B extends pick((new A()).m(1)) {}
+            unused class B extends (pick((new A()).m(1))) {}
           }
           => @ok
         } catch (e) { => e.problem.tag }
@@ -329,7 +329,7 @@ describe('construction-time evaluation of argument and result guards', () => {
           class A {
             public m(x :: K) :: K => x
           }
-          unused class B extends keep(new A()) {}
+          unused class B extends (keep(new A())) {}
           unused class C extends (use(new A()) == k ? Object : Object) {}
         }
         => made.m(k) == k
@@ -358,7 +358,7 @@ describe('construction-time evaluation of argument and result guards', () => {
         const r = try {
           {
             fn f(x :: T) => x
-            unused class A extends leak(f) {}
+            unused class A extends (leak(f)) {}
           }
           => @ok
         } catch (e) { => e.problem.tag }
@@ -380,14 +380,14 @@ describe('construction-time evaluation of argument and result guards', () => {
         const r1 = try {
           {
             fn f(x :: K) :: K => x
-            unused class A extends leak1(f) {}
+            unused class A extends (leak1(f)) {}
           }
           => @ok
         } catch (e) { => e.problem.tag }
         const r2 = try {
           {
             fn f(x :: T) => x
-            unused class A extends leak2(f) {}
+            unused class A extends (leak2(f)) {}
           }
           => @ok
         } catch (e) { => e.problem.tag }
@@ -415,7 +415,7 @@ describe('construction-time evaluation of argument and result guards', () => {
           {
             unused fn bad(x :: T) => x
             fn ok(x :: K) :: K => x
-            unused class A extends leak(ok) {}
+            unused class A extends (leak(ok)) {}
           }
           => @ok
         } catch (e) { => e.problem.tag }
@@ -443,7 +443,7 @@ describe('construction-time evaluation of argument and result guards', () => {
         const r1 = try {
           {
             class B { public m(x :: K) :: K => x }
-            unused class A extends leak(new B()) {}
+            unused class A extends (leak(new B())) {}
             unused class C { public n(x :: T) => x }
           }
           => @ok
@@ -452,7 +452,7 @@ describe('construction-time evaluation of argument and result guards', () => {
           {
             unused fn bad(x :: T) => x
             class B { public m(x :: K) :: K => x }
-            unused class A extends leakLater(new B()) {}
+            unused class A extends (leakLater(new B())) {}
           }
           => @ok
         } catch (e) { => e.problem.tag }
@@ -462,7 +462,7 @@ describe('construction-time evaluation of argument and result guards', () => {
               public ok(x :: K) => x
               public bad(x :: T) => x
             }
-            unused class A extends leakPartial(new B()) {}
+            unused class A extends (leakPartial(new B())) {}
           }
           => @ok
         } catch (e) { => e.problem.tag }

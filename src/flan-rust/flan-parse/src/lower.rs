@@ -4087,45 +4087,27 @@ mod tests {
 
     #[test]
     fn parser_edge_cases_from_differential_testing() {
-        // The line break after a superclass ends it, though a closing delimiter
-        // comes before the line break.
+        // The line break after a superclass ends the class.
         let err = parse_and_lower(
-            "class B extends {}\nclass C {}",
+            "class B extends Any\nclass C {}",
             ParseMode::Program,
             false,
             &[],
             None,
         )
         .expect_err("missing class body brace");
-        assert_eq!(err.to_string(), "test.flan:1:19: Expected `{`.");
+        assert_eq!(err.to_string(), "test.flan:1:20: Expected `{`.");
 
-        // `class(1)` in `extends` position is parsed as a class-side reference
-        // outside a class body, while a bare `class` literal is rejected as an
-        // unparenthesized operand.
-        let err = parse_and_lower(
-            "class P extends class(1) {}",
-            ParseMode::Program,
-            false,
-            &[],
-            None,
-        )
-        .expect_err("class-side ref in extends");
-        assert_eq!(
-            err.to_string(),
-            "test.flan:1:17: Cannot use `class.<name>` outside a class's body."
-        );
-        let err = parse_and_lower(
-            "class P extends class {} {}",
-            ParseMode::Program,
-            false,
-            &[],
-            None,
-        )
-        .expect_err("bare class in extends");
-        assert_eq!(
-            err.to_string(),
-            "test.flan:1:17: Cannot use a `class` as an operand without parentheses."
-        );
+        // The class of an `extends` can't begin with the word `class`, as a
+        // class-side reference or as a class expression.
+        for src in ["class P extends class(1) {}", "class P extends class {} {}"] {
+            let err = parse_and_lower(src, ParseMode::Program, false, &[], None)
+                .expect_err("`class` in `extends`");
+            assert_eq!(
+                err.to_string(),
+                "test.flan:1:9: An `extends` must be followed by a class, as a name or in parentheses: `extends <class>`."
+            );
+        }
 
         // A negative literal on the line after an import stays a signed literal,
         // not unary `-` applied to a positive literal.

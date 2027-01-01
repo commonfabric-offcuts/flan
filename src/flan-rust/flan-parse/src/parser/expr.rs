@@ -21,6 +21,25 @@ use super::{
     ValuePosition,
 };
 
+/// What begins the class which a `new` or an `extends` is of (see
+/// [`Parser::start_class_operand`]).
+pub(super) enum ClassOperandStart {
+    /// A name, which is all of it.
+    Name(Expr),
+    /// The `(` of an expression in parentheses, [`CLASS_IN_PARENS`].
+    Paren { open_pos: usize },
+    /// Neither, so it's an error.
+    Neither,
+}
+
+/// The expression of a class in parentheses.
+pub(super) const CLASS_IN_PARENS: Task = Task::Expr {
+    in_list: false,
+    closer: Some(")"),
+    comma_ends: false,
+    given: None,
+};
+
 impl<'a> Parser<'a> {
     pub(super) fn resume_prefix(
         &mut self,
@@ -1823,44 +1842,65 @@ impl<'a> Parser<'a> {
         kw_end: usize,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let token = self.lexer.next_token()?;
-        let target = if matches!(token.kind, FlanTokenKind::Word { .. }) {
-            let word = token.text(self.src());
-            if flan_util::is_identifier(word)
-                && !super::is_reserved_word(word)
-                && self.consume_format_prefix(&token)?.is_none()
-            {
-                let name = self.name_from(&token, false)?;
-                self.reference_of(name, token.pos, false)?.expr
-            } else {
-                return Err(self.syn_msg(
+        match self.start_class_operand()? {
+            ClassOperandStart::Name(target) => self.start_new_args(kw_pos, kw_end, target, stack),
+            ClassOperandStart::Paren { open_pos } => {
+                stack.push(ParseFrame::NewTarget {
                     kw_pos,
-                    "A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.",
-                ));
+                    kw_end,
+                    open_pos,
+                });
+                Ok(Step::Call(CLASS_IN_PARENS))
             }
-        } else if token.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
-            let name = self.parse_ident_form_rest()?;
-            self.reference_of(name, token.pos, false)?.expr
-        } else if token.is_punct("(") {
-            stack.push(ParseFrame::NewTarget {
-                kw_pos,
-                kw_end,
-                open_pos: token.pos,
-            });
-            return Ok(Step::Call(Task::Expr {
-                in_list: false,
-                closer: Some(")"),
-                comma_ends: false,
-                given: None,
-            }));
-        } else {
-            return Err(self.syn_msg(
+            ClassOperandStart::Neither => Err(self.syn_msg(
                 kw_pos,
                 "A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.",
-            ));
+            )),
+        }
+    }
+
+    /// Reads the class which a `new` or an `extends` is of, if it is a name (a
+    /// variable's, or a namespace's binding, `ns.name`), or the `(` of one in
+    /// parentheses, whose expression is [`CLASS_IN_PARENS`] and which
+    /// [`Parser::finish_class_in_parens`] ends.
+    pub(super) fn start_class_operand(&mut self) -> Result<ClassOperandStart, ParseError> {
+        let token = self.lexer.next_token()?;
+        let name = if matches!(token.kind, FlanTokenKind::Word { .. }) {
+            let word = token.text(self.src());
+            if !flan_util::is_identifier(word)
+                || super::is_reserved_word(word)
+                || self.consume_format_prefix(&token)?.is_some()
+            {
+                return Ok(ClassOperandStart::Neither);
+            }
+            self.name_from(&token, false)?
+        } else if token.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
+            self.parse_ident_form_rest()?
+        } else if token.is_punct("(") {
+            return Ok(ClassOperandStart::Paren {
+                open_pos: token.pos,
+            });
+        } else {
+            return Ok(ClassOperandStart::Neither);
         };
 
-        self.start_new_args(kw_pos, kw_end, target, stack)
+        Ok(ClassOperandStart::Name(
+            self.reference_of(name, token.pos, false)?.expr,
+        ))
+    }
+
+    /// Reads the `)` after a class in parentheses, and gets the class.
+    pub(super) fn finish_class_in_parens(
+        &mut self,
+        open_pos: usize,
+        ret: Ret,
+    ) -> Result<Expr, ParseError> {
+        let Ret::Expr(inner) = ret else {
+            unreachable!();
+        };
+        self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open_pos);
+        Ok(inner.expr)
     }
 
     pub(super) fn resume_new_target(
@@ -1871,12 +1911,8 @@ impl<'a> Parser<'a> {
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let Ret::Expr(inner) = ret else {
-            unreachable!();
-        };
-        self.expect_punct(")", None)?;
-        self.lexer.resume_at_line_breaks(open_pos);
-        self.start_new_args(kw_pos, kw_end, inner.expr, stack)
+        let target = self.finish_class_in_parens(open_pos, ret)?;
+        self.start_new_args(kw_pos, kw_end, target, stack)
     }
 
     fn start_new_args(
@@ -2315,14 +2351,6 @@ impl<'a> Parser<'a> {
             };
         }
         let text = self.lexer.token_bytes(token);
-        if closer == Some("{") {
-            // A class's superclass, which a line break ends, but no `;` does.
-            return self.syn(SyntaxError::unexpected_token(
-                text,
-                &expression_ends("{", comma_ends),
-                self.loc(token.pos),
-            ));
-        }
         if token.is_punct(":") && closer == Some("]") && comma_ends {
             return self.syn_msg(
                 token.pos,
@@ -2430,7 +2458,6 @@ fn is_operand_part(stack: &[ParseFrame]) -> bool {
                 | ParseFrame::ExprLeveled { .. }
                 | ParseFrame::MarkedResult { .. }
                 | ParseFrame::MarkedOperand { .. }
-                | ParseFrame::ClassExtends { .. }
         )
     )
 }

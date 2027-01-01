@@ -16,6 +16,7 @@ use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
 use crate::class_checks::CLASS_METHOD_NAMES;
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
+use super::expr::{CLASS_IN_PARENS, ClassOperandStart, is_binary_operator};
 use super::func::return_block_of;
 
 use super::{
@@ -136,8 +137,33 @@ impl<'a> Parser<'a> {
             self.lexer.end_at_line_breaks();
         }
         if self.lexer.peek_token().is_word(self.src(), "extends") {
-            self.lexer.next_token()?;
-            stack.push(ParseFrame::ClassExtends {
+            let kw_pos = self.lexer.next_token()?.pos;
+            let superclass = match self.start_class_operand()? {
+                ClassOperandStart::Name(superclass) => superclass,
+                ClassOperandStart::Paren { open_pos } => {
+                    stack.push(ParseFrame::ClassExtends {
+                        in_list,
+                        kw_pos,
+                        open_pos,
+                        first_pos,
+                        first_word,
+                        is_final,
+                        name,
+                        name_span,
+                        doc,
+                        saved_line_mode,
+                    });
+                    return Ok(Step::Call(CLASS_IN_PARENS));
+                }
+                ClassOperandStart::Neither => {
+                    return Err(self.syn_msg(
+                        kw_pos,
+                        "An `extends` must be followed by a class, as a name or in parentheses: `extends <class>`.",
+                    ));
+                }
+            };
+            self.check_superclass_end(in_list, kw_pos)?;
+            return self.open_class_body(
                 first_pos,
                 first_word,
                 is_final,
@@ -145,13 +171,9 @@ impl<'a> Parser<'a> {
                 name_span,
                 doc,
                 saved_line_mode,
-            });
-            return Ok(Step::Call(Task::Operand {
-                in_list,
-                closer: Some("{"),
-                comma_ends: false,
-                given: None,
-            }));
+                Box::new(superclass),
+                stack,
+            );
         }
 
         // With no `extends`, the superclass is an unspanned reference to `Object`.
@@ -175,9 +197,33 @@ impl<'a> Parser<'a> {
         )
     }
 
+    /// Checks that what is next, after a class's superclass, does not go on
+    /// with it.
+    fn check_superclass_end(&mut self, in_list: bool, kw_pos: usize) -> Result<(), ParseError> {
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
+        let next = self.lexer.peek_token();
+        if next.is_punct(".")
+            || next.is_punct("[")
+            || next.is_punct("(")
+            || next.is_punct("?")
+            || is_binary_operator(&next, self.src())
+        {
+            return Err(self.syn_msg(
+                kw_pos,
+                "An `extends`'s class must be a name or be in parentheses: write `extends (<class>)`.",
+            ));
+        }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn resume_class_extends(
         &mut self,
+        in_list: bool,
+        kw_pos: usize,
+        open_pos: usize,
         first_pos: usize,
         first_word: &'static str,
         is_final: bool,
@@ -188,14 +234,8 @@ impl<'a> Parser<'a> {
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let Ret::Operand(operand) = ret else {
-            unreachable!();
-        };
-        if operand.operator.is_some() {
-            let next = self.lexer.next_token()?;
-            return Err(self.mismatch(&next, "`{`"));
-        }
-        self.check_not_bare(operand.bare_form)?;
+        let superclass = self.finish_class_in_parens(open_pos, ret)?;
+        self.check_superclass_end(in_list, kw_pos)?;
         self.open_class_body(
             first_pos,
             first_word,
@@ -204,7 +244,7 @@ impl<'a> Parser<'a> {
             name_span,
             doc,
             saved_line_mode,
-            Box::new(operand.expr),
+            Box::new(superclass),
             stack,
         )
     }
