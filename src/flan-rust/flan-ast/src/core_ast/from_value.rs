@@ -4948,12 +4948,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
             stack.push(Work::PopShadow);
         }
         if let Some(ref res) = b.result {
-            push_child_steps(
-                track,
-                stack,
-                &[PathStep::Static("result")],
-                Work::Expr(res),
-            );
+            push_child_steps(track, stack, &[PathStep::Static("result")], Work::Expr(res));
         }
         for (i, st) in b.statements.iter().enumerate().rev() {
             push_child_steps(

@@ -1575,6 +1575,7 @@ impl<'a> Parser<'a> {
         comma_ends: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
+        self.record_var_ref(&target_name, kw_pos);
         if in_list {
             self.lexer.end_at_line_breaks();
         }

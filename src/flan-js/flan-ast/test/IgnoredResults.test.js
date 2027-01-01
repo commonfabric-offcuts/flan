@@ -283,6 +283,20 @@ describe('firstOf()', () => {
       expect(find(node)).toBeNull();
     });
 
+    test('before the declaration of a variable of the name', () => {
+      const early = brk('break k', [ref('v')]);
+      const late  = brk('break k', [ref('v')]);
+      const node  = block([
+        block([], null, 'break k', [
+          VarDef.of('a', early), VarDef.of('break k', ref('a')),
+          VarDef.of('b', late)
+        ])
+      ]);
+
+      expect(IgnoredResults.allOf(node)).toMatchObject(
+        [{ kind: 'break', path: ['statements', 0, 'vars', 0, 'expr'] }]);
+    });
+
     test('but not past a nearer import of the name', () => {
       const node = Program.of(
         [Import.of('core:base', [{ key: 'x', name: 'break k' }])],

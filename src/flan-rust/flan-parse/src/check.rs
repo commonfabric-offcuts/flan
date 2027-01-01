@@ -1205,8 +1205,8 @@ fn check_core_ignored_results_impl(
             IgnoredWork::FnDef(fn_def, outer, role) => {
                 let here = opt_span_or(fn_def.span.as_ref(), outer);
                 stack.push(IgnoredWork::PopScope);
-                let is_body = role != FnRole::Ctor
-                    && matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
+                let is_body =
+                    role != FnRole::Ctor && matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
                 stack.push(IgnoredWork::Expr(&fn_def.expr, None, is_body, here));
                 for a in &fn_def.args {
                     if let Some(ref n) = a.name {
@@ -4458,6 +4458,69 @@ export class Box {
             ),
         ] {
             assert_eq!(all_problems(src), expected, "{src}");
+        }
+    }
+
+    #[test]
+    fn goes_by_the_scope_of_a_breaker_name() {
+        let brk = r#"#ident("break break")"#;
+        let brk_k = r#"#ident("break k")"#;
+        let in_function = "Cannot use `break` here: no loop encloses it in this function.";
+        let of_k = "Cannot `break k` with a value out of `block k`, whose value is not used.";
+        for (src, expected) in [
+            // What a declaration binds isn't a loop's, in whatever function.
+            (format!("const {brk} = 1; => fn () => {brk}"), None),
+            (
+                format!("while (true) {{ const {brk} = 1; (fn () => {brk})() }}"),
+                None,
+            ),
+            (
+                format!("while (true) {{ (fn () => {brk})() }}"),
+                Some(format!("1:26: {in_function}")),
+            ),
+            // A guard is in the scope around its function.
+            (
+                format!("while (true) {{ (fn (x :: {brk}) :: {brk} => x)(1) }}"),
+                None,
+            ),
+            // The hint is for the name of a `block`.
+            (
+                format!("const {brk_k} = 1; break (k)"),
+                Some("1:30: Cannot use `break` outside a loop.".to_string()),
+            ),
+            // A variable is in scope only after its own declaration.
+            (
+                format!(
+                    "fn () {{ block k {{ const a = break k 1; const {brk_k} = a; {brk_k} }} }}"
+                ),
+                Some(format!("1:29: {of_k}")),
+            ),
+            (
+                format!("fn () {{ block k {{ const {brk_k} = 1; const a = break k 1; a }} }}"),
+                None,
+            ),
+            // A method's name isn't in scope in the method.
+            (
+                r#"fn () { block k { (class { public "break k"() { break k 1 } }).name } }"#
+                    .to_string(),
+                Some(format!("1:49: {of_k}")),
+            ),
+            // The argument of a constructor.
+            (
+                format!("class A {{ let x = (break); constructor({brk}) {{ {brk} }} }}"),
+                Some(
+                    "1:20: Cannot use `#ident(\"break break\")` in an instance variable's \
+                     initializer: the constructor declares an argument of that name."
+                        .to_string(),
+                ),
+            ),
+        ] {
+            let found = check_eval(&src).err().map(|err| err.to_string());
+            assert_eq!(
+                found,
+                expected.map(|problem| format!("t:{problem}")),
+                "{src}"
+            );
         }
     }
 

@@ -37,8 +37,8 @@ import { Loop } from '#x/Loop';
  * names `break break` and `break continue`, and `break` and `continue` refer to
  * them by those names; a reference which no loop's breaker around it in its own
  * function binds is the error. A program may declare something else by such a
- * name (by `#ident(...)`), and a reference to that is not one to a loop. This is
- * the one place the rule is checked, for a tree parsed from text (the parser
+ * name (by `#ident(...)`), and a reference to that is not one to a loop. This
+ * is the one place the rule is checked, for a tree parsed from text (the parser
  * builds the tree as written) and for one read from data alike.
  */
 export class LoopBreaks {

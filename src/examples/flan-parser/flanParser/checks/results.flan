@@ -209,10 +209,12 @@ export fn checkResults(program :: Pickle) :: void {
       ? statements.length - 1
       : -1)
 
-    // Notes in a scope that the block's value is not used, if it is not.
-    fn noted(scope :: Record) :: Record => ((discard? && name?)
-      ? { ...scope, (name): @unused }
-      : scope)
+    // Notes in a scope that the block's value is not used, if it is not. What
+    // the block declares may hide its breaker.
+    fn noted(scope :: Record) :: Record => (
+      (discard? && name? && ((scope[name] ?? true) :==: @breaker))
+        ? { ...scope, (name): @unused }
+        : scope)
 
     const scope = noted(declared[@scope])
 

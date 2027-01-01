@@ -58,8 +58,9 @@ other means. Before it is evaluated, the value is checked against the
   (see [`while`](../blocks.md#while)): ``At `<path>`: Cannot use `break`
   outside a loop.``, or ``At `<path>`: Cannot use `break` here: no loop
   encloses it in this function.`` where a loop outside the `Function` binds
-  it, at the reference. This is checked once the tree has passed the rules
-  above.
+  it, at the reference. A reference is not to a loop's breaker where a
+  declaration, an argument, or an import of the name is nearer. This is checked
+  once the tree has passed the rules above.
 * Every stated result is used, as for a program's text (see
   [blocks](../blocks.md#blocks)): it is an error if a `Block`'s `result`, or a
   `Call` of `break` on the `VarRef` of a breaker with an argument (or whose
