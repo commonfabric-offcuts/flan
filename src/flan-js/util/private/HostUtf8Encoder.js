@@ -11,7 +11,7 @@ import { PortableUtf8Encoder } from '#p/PortableUtf8Encoder';
  * does not, and encode text which has one with `PortableUtf8Encoder`.
  *
  * Based on `labs` `base/text/src/wtf8.ts` (the Common Fabric `labs`
- * project), `encodeWtf8()`: the check, and one call to `TextEncoder` for
+ * project, 0BSD), `encodeWtf8()`: the check, and one call to `TextEncoder` for
  * text which passes it. For text which does not, `labs` has the host encode
  * each well-formed run between unpaired surrogates. Measured here, that
  * saves at most a fifth of the portable loop's time where unpaired

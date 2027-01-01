@@ -277,7 +277,11 @@ $ flan
 ## References
 
 * xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html):
-  the 256 indexed colors of the depth `@xterm256`.
+  the 256 indexed colors of the depth `@xterm256`. Their values are those of two
+  files of xterm's source: `XTerm-col.ad` for `0` through `15`, and
+  `256colres.pl` for the rest.
+* [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4/#hex-notation),
+  section 5.2: the `#rgb` and `#rrggbb` forms of an RGB value.
 * [ITU-R BT.601](https://www.itu.int/rec/R-REC-BT.601) (BT.601-7), section
   2.5.1: the luma coefficients `modeOf` judges by.
 ---

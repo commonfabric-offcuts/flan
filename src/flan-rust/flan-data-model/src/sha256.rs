@@ -239,7 +239,10 @@ mod tests {
     }
 
     #[test]
-    fn matches_nist_fips_180_4_vectors() {
+    fn matches_published_vectors() {
+        // The vectors of DI Management's "Test vectors for SHA-1, SHA-2 and SHA-3", all
+        // but its longest. `"abc"` and the 448-bit message are also the two of NIST's
+        // SHA-256 example (see this crate's `README.md`).
         assert_eq!(
             to_hex(&Sha256::digest(b"")),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -261,7 +264,7 @@ mod tests {
             "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"
         );
 
-        // One million 'a' bytes (NIST CAVP long message test).
+        // One million 'a' bytes.
         let mut hasher = Sha256::new();
         let block = [b'a'; 1000];
         for _ in 0..1000 {

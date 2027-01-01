@@ -38,8 +38,9 @@ here, checks them.
 One more is not under that directory:
 
 * [`license.txt`](./license.txt), from <https://www.unicode.org/license.txt>:
-  the license of the files, Unicode License V3. It requires its notice to go
-  with copies of them, or to be in the documentation of what has them.
+  the license of the files, Unicode License V3, as it was when they were fetched
+  (the years in its notice change). It requires its notice to go with copies of
+  them, or to be in the documentation of what has them.
 
 What is generated from the files is build output, and is never here.
 

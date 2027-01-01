@@ -72,7 +72,9 @@ beforeAll(async () => {
 });
 
 describe('against a dense reference', () => {
-  // A deterministic generator (`mulberry32`, as `src/tester/bench/` uses).
+  // A deterministic generator: Tommy Ettinger's `mulberry32` (CC0), with
+  // bryc's JavaScript arithmetic (public domain, or MIT), as in the benchmark
+  // documents (see `src/tester/README.md`).
   const randomFrom = (seed) => {
     let state = seed >>> 0;
     return () => {
