@@ -211,15 +211,18 @@ export class ReplSession {
         try {
           value = translated.exec.evaluateElseNull(frame);
         } catch (e) {
-          if (!(this.#shouldRollback(e) || (this.#vat.exitStatusOf(e) !== null))) {
+          const goesOn = !this.#shouldRollback(e)
+            && (this.#vat.exitStatusOf(e) === null);
+
+          if (goesOn) {
             this.#vat.deliverMessages();
           }
 
           throw e;
         }
 
-        // What there is to tell the session's own supervisors has waited for the
-        // entry to be done.
+        // What there is to tell the session's own supervisors has waited for
+        // the entry to be done.
         this.#vat.deliverMessages();
         return value;
       });
