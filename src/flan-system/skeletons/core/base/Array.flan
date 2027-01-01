@@ -1,13 +1,14 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-import { Class } from core:base
+import { Class, Forwarder } from core:base
 import { arrayOf, from, union } from core:guards
 
-const Anys      = arrayOf(Any)
-const Arrays    = arrayOf(Array)
-const Converted = union(String, Blob, Record)
-const Ints      = arrayOf(Int)
+const Anys             = arrayOf(Any)
+const Arrays           = arrayOf(Array)
+const ClassOrForwarder = union(Class, Forwarder)
+const Converted        = union(String, Blob, Record)
+const Ints             = arrayOf(Int)
 
 ---
 Anything which can be called: a value with the method `op ()`. No class or union
@@ -708,13 +709,14 @@ export final class Array extends Value {
   ```
 
   * args:
-    * target: The class to convert to.
+    * target: The class to convert to, or a [forwarder](./Forwarder.flan) for a
+      class of another vat.
   * returns: Where `target` is `String`, the elements, joined. Where it is
     `Blob`, the elements as bytes. Where it is `Record`, a record of the
     properties which the elements describe. Otherwise `void`, since there is no
     conversion.
   ---
-  public "op as"(unused target :: Class) :: ?Converted {
+  public "op as"(unused target :: ClassOrForwarder) :: ?Converted {
     throw #core.DocSkeleton@1 {}
   }
 

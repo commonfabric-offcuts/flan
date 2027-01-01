@@ -1,7 +1,6 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-import { Class } from core:base
 
 ---
 An object which stands in one [vat](../../../../../docs/flan/vats.md) for an
@@ -60,10 +59,10 @@ export final class Forwarder extends Object {
   ```
 
   * args:
-    * target: The class to convert to.
+    * target: The class to convert to, which the object's own method checks.
   * returns: The converted value, or `void` if there is no conversion.
   ---
-  public "op as"(unused target :: Class) {
+  public "op as"(unused target) {
     throw #core.DocSkeleton@1 {}
   }
 

@@ -523,7 +523,7 @@ export class FabricBlob extends BaseFabricValue {
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
    */
   ['_model_op as'](cls) {
-    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'array') {
+    if (BaseFabricValue.typeNameOfTargetElseNull(cls) !== 'array') {
       return null;
     }
 

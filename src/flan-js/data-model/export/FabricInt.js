@@ -296,7 +296,7 @@ export class FabricInt extends BaseFabricValue {
   ['_model_op as'](cls) {
     const value = this.#value;
 
-    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+    switch (BaseFabricValue.typeNameOfTargetElseNull(cls)) {
       case FabricChar.TYPE_NAME: {
         return FabricChar.forAs(this, value);
       }

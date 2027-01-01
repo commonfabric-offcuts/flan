@@ -1,11 +1,12 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-import { Class } from core:base
-import { arrayOf, from } from core:guards
+import { Class, Forwarder } from core:base
+import { arrayOf, from, union } from core:guards
 
-const Blobs = arrayOf(Blob)
-const Ints  = arrayOf(Int)
+const Blobs            = arrayOf(Blob)
+const ClassOrForwarder = union(Class, Forwarder)
+const Ints             = arrayOf(Int)
 
 ---
 Anything which can be called: a value with the method `op ()`. No class or union
@@ -516,11 +517,12 @@ export final class Blob extends Value {
   ```
 
   * args:
-    * target: The class to convert to.
+    * target: The class to convert to, or a [forwarder](./Forwarder.flan) for a
+      class of another vat.
   * returns: Where `target` is `Array`, the bytes, in order, each an `int`.
     Otherwise `void`, since there is no conversion.
   ---
-  public "op as"(unused target :: Class) :: ?Array {
+  public "op as"(unused target :: ClassOrForwarder) :: ?Array {
     throw #core.DocSkeleton@1 {}
   }
 

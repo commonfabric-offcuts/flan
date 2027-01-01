@@ -207,7 +207,7 @@ export class FabricFloat extends BaseFabricValue {
    *   value is not finite or not integral.
    */
   ['_model_op as'](cls) {
-    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'int') {
+    if (BaseFabricValue.typeNameOfTargetElseNull(cls) !== 'int') {
       return null;
     }
 
