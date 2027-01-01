@@ -740,28 +740,17 @@ pub(crate) fn end_vat_tree(
     failures
 }
 
-/// Ends all unreaped children of `parent` (without ending `parent` itself),
-/// used when a batch host run finishes or an interactive session exits. Gives the failures to
-/// close files, in order.
-pub(crate) fn end_all_children_of(
-    vats: &mut VatTable,
-    heap: &mut SessionHeap,
-    parent: VatId,
-) -> Vec<RuntimeError> {
-    let children = vats
-        .get(parent)
-        .map(|v| v.children_ids())
-        .unwrap_or_default();
-    let mut failures = Vec::new();
-    for child in children {
-        failures.append(&mut end_vat_tree(
-            vats,
-            heap,
-            child,
-            VatEnding::new(Problem::EndedByController {}, Vec::new()),
-        ));
+/// Does for the root vat what the ending of any other does, without ending it, when a batch
+/// host run finishes or an interactive session exits: closes the files which it opened, in
+/// order, and then ends each of its children which isn't reaped. Passes on the failures.
+pub(crate) fn release_root(vats: &mut VatTable, heap: &mut SessionHeap) {
+    let failures = vats.root().close_opened_files();
+    vats.pass_on(failures);
+    for child in vats.root().children_ids() {
+        let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
+        let failures = end_vat_tree(vats, heap, child, ending);
+        vats.pass_on(failures);
     }
-    failures
 }
 
 /// Constructs the `VatBlocked` [`ErrorObject`] raised in `caller_vat` by a call

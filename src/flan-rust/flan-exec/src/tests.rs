@@ -6293,7 +6293,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
     )
     .unwrap();
 
-    sess.close_opened_files();
+    assert!(sess.finish().is_empty());
     assert!(
         state
             .lock()

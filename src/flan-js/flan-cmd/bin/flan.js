@@ -31,6 +31,7 @@ async function main() {
     write:           io.write,
     writeBytes:      io.writeBytes,
     exit:            (exitStatus) => io.exit(exitStatus),
+    closeOutput:     (fd) => io.closeOutput(fd),
     openSource:      io.openSource,
     kindOf:          (path) => io.kindOf(path),
     subDirectory:    (path, follow) => io.subDirectory(path, follow),
@@ -50,7 +51,7 @@ async function main() {
         takeTerminalInput: () => io.takeTerminalInput()
       });
 
-      io.exit(status);
+      io.exit(session.end(status));
     }
   }
 

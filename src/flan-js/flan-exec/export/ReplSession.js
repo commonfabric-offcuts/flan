@@ -14,6 +14,7 @@ import { VatSides } from '#p/VatSides';
 import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#p/Environment').Environment} Environment */
@@ -214,14 +215,17 @@ export class ReplSession {
         this.#undoLog.rollback();
         PendingCells.settleSince(pendingMark);
 
+        const { closeFailures } =
+          VatSides.of(/** @type {IotaFactory} */ (this.#env.iotaFactory));
+
         if (fileSystem instanceof FabricFileSystem) {
-          fileSystem.closeSince(openFilesBefore);
+          closeFailures.push(...fileSystem.closeSince(openFilesBefore));
         }
 
         if ((vats instanceof FabricVats) && (vatsBefore !== null)) {
           for (const handle of vats.madeHandles) {
             if (!vatsBefore.has(handle)) {
-              handle.end();
+              closeFailures.push(...handle.end());
               vats.drop(handle);
             }
           }

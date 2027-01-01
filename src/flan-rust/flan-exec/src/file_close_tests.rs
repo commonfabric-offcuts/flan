@@ -130,9 +130,25 @@ fn session_with(files: &Files) -> Session {
     })
 }
 
+/// Gets the messages of the failures which no call raised.
+fn messages_left(session: &mut Session) -> Vec<String> {
+    let failures = session.take_close_failures();
+    let messages = failures.iter().map(|failure| failure.message());
+    messages
+        .map(|m| m.expect("it has one").to_string_lossy().into_owned())
+        .collect()
+}
+
 /// Runs a program with the given files, by path. Gives the string which the program
-/// produces, and the paths of the files which were closed by then, in order.
+/// produces, and the paths of the files which were closed, in order, at the end of the run
+/// too.
 fn run(text: &str, texts: &[(&str, &str)]) -> (String, Vec<String>) {
+    let (result, closes, _) = run_and_report(text, texts);
+    (result, closes)
+}
+
+/// Does what [`run`] does, and gives the messages of the failures which no call raised too.
+fn run_and_report(text: &str, texts: &[(&str, &str)]) -> (String, Vec<String>, Vec<String>) {
     // What a program has and doesn't use is an error.
     let given = [
         (
@@ -166,7 +182,8 @@ fn run(text: &str, texts: &[(&str, &str)]) -> (String, Vec<String>) {
     let crate::RuntimeValue::Data(flan_data_model::Value::String(result)) = value else {
         panic!("it isn't a string");
     };
-    (result.to_string_lossy().into_owned(), closes)
+    let left = messages_left(&mut session);
+    (result.to_string_lossy().into_owned(), closes, left)
 }
 
 /// Gets the text of the problem of a file which can't be closed.
@@ -220,7 +237,7 @@ fn it_is_an_error_of_the_close_which_another_vat_calls_and_ends_neither() {
 
 #[test]
 fn it_is_an_error_of_end_once_every_file_is_closed_and_every_vat_ended() {
-    let (result, closes) = run(
+    let (result, closes, left) = run_and_report(
         r#"const code = flanCode.parse("""
              unused const own = fileSystem.openWrite("1")
              => fn (files, name) {
@@ -246,6 +263,65 @@ fn it_is_an_error_of_end_once_every_file_is_closed_and_every_vat_ended() {
     // Each vat's files are closed in the order they were opened, whichever file system did
     // it, before any vat which it made ends.
     assert_eq!(closes, ["1", "bad a", "a own", "1", "bad b", "b own", "1"]);
+    // The one which the call didn't raise is the host's to report.
+    assert_eq!(left, ["Cannot close `bad b`: EIO."]);
+}
+
+#[test]
+fn it_is_the_hosts_to_report_where_a_vat_ended_by_itself_at_any_depth() {
+    let (result, _, left) = run_and_report(
+        r#"const inner = flanCode.parse("""
+             fileSystem.openWrite("bad inner")
+             => fn () { intrinsics.exit.break(3) }
+             """)
+           const outer = flanCode.parse("""
+             const v = vats.make(inner, grant: { :fileSystem })
+             const f = v.init()
+             => fn (ends) {
+               fileSystem.openWrite("bad outer")
+               try { f() } catch (unused e) { fileSystem.openWrite("bad after") }
+               if (ends) { (fn g(n) => g(n + 1))(0) }
+             }
+             """)
+           const v = vats.make(outer, grant: { :fileSystem, :inner, :vats })
+           const f = v.init()
+           f(false)
+           => `${[v.ended, problemOf(fn () { f(true) }).tag]}`"#,
+        &[],
+    );
+    assert_eq!(result, "[false,@core.problem.VatEnded@1]");
+    // Each call of `f()` opens the last two.
+    let wanted = [
+        "bad inner",
+        "bad outer",
+        "bad after",
+        "bad outer",
+        "bad after",
+    ];
+    assert_eq!(
+        left,
+        wanted.map(|path| format!("Cannot close `{path}`: EIO."))
+    );
+}
+
+#[test]
+fn it_is_the_hosts_to_report_at_the_end_of_a_run_a_programs_own_first() {
+    let (_, closes, left) = run_and_report(
+        r#"const v = vats.make(flanCode.parse("""
+             fileSystem.openWrite("bad child")
+             """), grant: { :fileSystem })
+           v.init()
+           fileSystem.openWrite("bad 1")
+           fileSystem.openWrite("2")
+           => "done""#,
+        &[],
+    );
+    assert_eq!(closes, ["bad 1", "2", "bad child"]);
+    let wanted = ["bad 1", "bad child"];
+    assert_eq!(
+        left,
+        wanted.map(|path| format!("Cannot close `{path}`: EIO."))
+    );
 }
 
 #[test]
@@ -285,4 +361,7 @@ fn it_does_not_hide_the_error_for_which_an_entry_of_a_session_is_undone() {
         eval(r#"fileSystem.openWrite("bad"); fileSystem.openWrite("x"); (fn f(n) => f(n + 1))(0)"#);
     assert!(error.expect_err("it runs out of stack").ends_run());
     assert_eq!(*files.closes.lock().unwrap(), ["bad", "x"]);
+    assert_eq!(messages_left(&mut session), ["Cannot close `bad`: EIO."]);
+    assert!(session.finish().is_empty());
+    assert_eq!(*files.closes.lock().unwrap(), ["bad", "x", "kept"]);
 }

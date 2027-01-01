@@ -194,7 +194,9 @@ at a path (<code>fileSystem.stat(<i>path</i>)</code>), and it can make a file
 system which is [limited to a
 directory](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems),
 or which is read-only. A path is relative to the current directory. `flan`
-closes the files still open when the program ends, however it ends.
+closes the files still open when the program ends, however it ends. If it can't
+close one, it [reports
+that](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail).
 
 The program makes vats through `vats`, the [capability to make
 vats](../flan/vats.md), which `flan` binds always: each runs another
@@ -772,7 +774,10 @@ away, which ends the run at once, whatever status it was to end with (see
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
 and whatever the program or session gives
 <code>intrinsics.exit.break(<i>status</i>)</code>, which ends it early (0 to
-255, so a program may use `1` and `2` too, as it likes).
+255, so a program may use `1` and `2` too, as it likes). Other than where a
+reader has gone away, the status is `1` if a file, or stdout or stderr, can't be
+closed, and no call of the program's found that (see [closes which
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)).
 
 A signal which `flan` was started with ignored stays ignored, as is the
 convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a

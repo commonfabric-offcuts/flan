@@ -47,8 +47,7 @@ use crate::streams::{EmptyByteSource, NoFileOpener};
 use crate::system_iotas;
 use crate::system_modules;
 use crate::vat_crossing::{
-    VatMakeStep, advance_vat_make, begin_vat_make, end_all_children_of, end_vat_tree,
-    finish_vat_make,
+    VatMakeStep, advance_vat_make, begin_vat_make, end_vat_tree, finish_vat_make, release_root,
 };
 use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
@@ -560,9 +559,21 @@ impl Session {
         self.interrupt_source = source;
     }
 
-    /// Closes every stream opened through this session's `fileSystem` grant.
-    pub fn close_opened_files(&self) {
-        self.vats.close_all_opened_files();
+    /// Ends the session, or the run: closes the files which its program left open, and ends the
+    /// vats which it made. Gives each failure to close a file which no call raised, as
+    /// [`Self::take_close_failures`] does.
+    pub fn finish(&mut self) -> Vec<RuntimeError> {
+        release_root(&mut self.vats, &mut self.heap);
+        self.take_close_failures()
+    }
+
+    /// Takes the failures to close files which no call raised, for the host to report: those
+    /// of a vat which ended by itself, those after the first which a call of `.end()` found,
+    /// those of what an entry opened, where the entry was undone, and those of what was still
+    /// open at the end of a run. They're in the order the files were closed, and aren't given
+    /// again.
+    pub fn take_close_failures(&mut self) -> Vec<RuntimeError> {
+        self.vats.take_close_failures()
     }
 
     /// Returns this session's granted `stdin` stream handle, if present.
@@ -944,12 +955,13 @@ impl Session {
         }
 
         let sys_ending = self.vats.get(sys_vat_id).and_then(|v| v.ending.clone());
-        end_vat_tree(
+        let failures = end_vat_tree(
             &mut self.vats,
             &mut self.heap,
             sys_vat_id,
             VatEnding::new(Problem::EndedByController {}, Vec::new()),
         );
+        self.vats.pass_on(failures);
 
         if let Some(ending) = sys_ending {
             let pickle = ending.end_reason();
@@ -1359,7 +1371,7 @@ impl Session {
                         .insert(path_of(&module.name), record);
                 }
                 Err(error) => {
-                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
+                    release_root(&mut self.vats, &mut self.heap);
                     return Err(error);
                 }
             }
@@ -1572,7 +1584,7 @@ impl Session {
                         self.last_value = Some(v.clone());
                     }
                 } else {
-                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
+                    release_root(&mut self.vats, &mut self.heap);
                 }
                 drop(code);
                 drop(checkpoint);
@@ -1595,14 +1607,15 @@ impl Session {
                     self.texts.entries.pin_for_error(sp_path);
                 }
                 if !is_repl || matches!(err, EvalError::Exit(_)) {
-                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
+                    release_root(&mut self.vats, &mut self.heap);
                 }
                 drop(code);
                 if is_repl && err.ends_run() {
                     if let Some(wm) = fs_watermark
                         && let Some(ref fs) = self.vats.root().file_system
                     {
-                        fs.close_since(wm);
+                        let failures = fs.close_since(wm);
+                        self.vats.pass_on(failures);
                     }
                     if let Some(cp) = checkpoint.take() {
                         self.heap.rollback(cp);
@@ -1665,8 +1678,7 @@ fn is_hidden(
 
 impl Drop for Session {
     fn drop(&mut self) {
-        end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
-        self.vats.close_all_opened_files();
+        release_root(&mut self.vats, &mut self.heap);
     }
 }
 

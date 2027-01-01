@@ -22,6 +22,7 @@ import { VatUnwind } from '#p/VatUnwind';
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('#p/IdentityWalk').IdentityMap} IdentityMap */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/Frames').VatCall} VatCall */
@@ -56,6 +57,13 @@ export class VatSide {
    * vat. A host is never blocked.
    */
   isHost = false;
+
+  /**
+   * @type {Array<FlanError>} Failures to close files which no call raised, in
+   * order, which vats beneath this one passed on (see `VatHandle.passOn()`).
+   * Only a vat which a host made itself has any, for the host to take.
+   */
+  closeFailures = [];
 
   /**
    * @type {boolean} Whether the vat is blocked: a call which it made into
@@ -461,7 +469,7 @@ export class VatSides {
     }
 
     for (const handle of handles) {
-      handle.end();
+      handle.passOn(handle.end());
     }
   }
 

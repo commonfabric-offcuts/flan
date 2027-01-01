@@ -15,6 +15,7 @@ import { ImportSources } from '#x/ImportSources';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
+/** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('@this/std-core').FabricBreaker} FabricBreaker */
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /**
@@ -249,6 +250,20 @@ export class Vat {
    */
   finish() {
     this.#exit.finish();
+  }
+
+  /**
+   * Takes the failures to close files which no call raised, for the host to
+   * report: those of a vat beneath this one which ended by itself, those after
+   * the first which a call of `.end()` found, and those of what an entry of a
+   * session opened, where the entry was undone. This is for a vat which a host
+   * made itself. What it gives is not given again.
+   *
+   * @returns {Array<FlanError>} The failures, in the order the files were
+   *   closed.
+   */
+  takeCloseFailures() {
+    return VatSides.of(this.#iotaFactory).closeFailures.splice(0);
   }
 
   /**
