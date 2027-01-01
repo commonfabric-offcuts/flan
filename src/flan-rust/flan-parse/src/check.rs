@@ -596,10 +596,12 @@ enum LoopBreakWork<'a> {
     FnDef(&'a CoreFunction, bool, Option<&'a Span>),
     ClassDef(&'a CoreClass, Option<&'a Span>),
     Declare(FlanStringAtom),
+    /// Binds the breaker of a block.
+    BindBreaker(FlanStringAtom),
     PushScope,
     PopScope,
     EnterFn,
-    LeaveFn(usize, bool),
+    LeaveFn(usize),
 }
 
 fn check_core_loop_breaks(
@@ -621,13 +623,13 @@ fn check_core_loop_breaks_impl(
     node: Option<&CoreNode>,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
-    let mut scopes: UndoScopeMap<()> = UndoScopeMap::new();
+    let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
     scopes.push_scope();
     let mut stack: Vec<LoopBreakWork<'_>> = Vec::new();
     if let Some(program) = program {
         for imp in &program.imports {
             for b in &imp.bindings {
-                scopes.insert(b.name.clone(), ());
+                scopes.insert(b.name.clone(), false);
             }
         }
         stack.push(LoopBreakWork::Expr(&program.body, program.span.as_ref()));
@@ -660,26 +662,21 @@ fn check_core_loop_breaks_impl(
         }
     }
     let mut fn_boundary: usize = 1;
-    let mut loop_outside = false;
 
-    let bb = FlanStringAtom::from("break break");
-    let bc = FlanStringAtom::from("break continue");
-    let loop_in_current_fn = |name: &FlanStringAtom, scopes: &UndoScopeMap<()>, boundary: usize| {
-        scopes
-            .get_with_depth(name)
-            .is_some_and(|(d, _)| d >= boundary)
+    // Whether no loop in the function around a reference to a loop's breaker binds it. One of the
+    // same name which refers to what a declaration binds isn't a reference to a breaker.
+    let is_loopless = |name: &FlanStringAtom, scopes: &UndoScopeMap<bool>, boundary: usize| {
+        is_loop_breaker_name(name)
+            && match scopes.get_with_depth(name) {
+                Some((depth, is_breaker)) => is_breaker && depth < boundary,
+                None => true,
+            }
     };
-    let any_loop_in_current_fn = |scopes: &UndoScopeMap<()>, boundary: usize| {
-        loop_in_current_fn(&bb, scopes, boundary) || loop_in_current_fn(&bc, scopes, boundary)
-    };
-    let in_any_scope =
-        |name: &FlanStringAtom, scopes: &UndoScopeMap<()>| scopes.get(name).is_some();
 
     let make_err = |ref_name: &FlanStringAtom,
                     span: Option<&Span>,
                     target: NodePtr,
-                    loop_outside: bool,
-                    scopes: &UndoScopeMap<()>,
+                    scopes: &UndoScopeMap<bool>,
                     single_var_arg: Option<&FlanStringAtom>|
      -> CoreCheckProblem {
         let word = if ref_name.as_ascii() == Some("break break") {
@@ -687,7 +684,8 @@ fn check_core_loop_breaks_impl(
         } else {
             "continue"
         };
-        if loop_outside {
+        // It is bound, then, by a loop outside of the function.
+        if scopes.get(ref_name).is_some() {
             return make_problem(
                 format!("Cannot use `{word}` here: no loop encloses it in this function."),
                 span,
@@ -698,7 +696,7 @@ fn check_core_loop_breaks_impl(
             && let Some(vn) = single_var_arg
             && let Some(vs) = vn.as_ascii()
             && is_identifier(vs)
-            && in_any_scope(&breaker_name_atom(vn), scopes)
+            && scopes.get(&breaker_name_atom(vn)) == Some(true)
         {
             format!("; to break the block `{vs}`, write `break {vs} <value>` or `break {vs}`")
         } else {
@@ -715,28 +713,23 @@ fn check_core_loop_breaks_impl(
         match item {
             LoopBreakWork::PushScope => scopes.push_scope(),
             LoopBreakWork::PopScope => scopes.pop_scope(),
-            LoopBreakWork::Declare(name) => scopes.insert(name, ()),
+            LoopBreakWork::Declare(name) => scopes.insert(name, false),
+            LoopBreakWork::BindBreaker(name) => scopes.insert(name, true),
             LoopBreakWork::EnterFn => {
-                let here = any_loop_in_current_fn(&scopes, fn_boundary);
-                loop_outside = loop_outside || here;
                 scopes.push_scope();
                 fn_boundary = scopes.depth;
             }
-            LoopBreakWork::LeaveFn(prev_boundary, prev_outside) => {
+            LoopBreakWork::LeaveFn(prev_boundary) => {
                 scopes.pop_scope();
                 fn_boundary = prev_boundary;
-                loop_outside = prev_outside;
             }
             LoopBreakWork::GuardRef(v, outer) => {
-                if is_loop_breaker_name(&v.name)
-                    && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
-                {
+                if is_loopless(&v.name, &scopes, fn_boundary) {
                     let err_span = opt_span_or(v.span.as_ref(), outer);
                     on_problem(make_err(
                         &v.name,
                         err_span,
                         NodePtr::VarRef(v),
-                        loop_outside,
                         &scopes,
                         None,
                     ))?;
@@ -806,8 +799,7 @@ fn check_core_loop_breaks_impl(
             LoopBreakWork::FnDef(fn_def, binds_own_name, outer) => {
                 let here = opt_span_or(fn_def.span.as_ref(), outer);
                 let prev_boundary = fn_boundary;
-                let prev_outside = loop_outside;
-                stack.push(LoopBreakWork::LeaveFn(prev_boundary, prev_outside));
+                stack.push(LoopBreakWork::LeaveFn(prev_boundary));
                 stack.push(LoopBreakWork::Expr(&fn_def.expr, here));
                 for a in &fn_def.args {
                     if let Some(ref n) = a.name {
@@ -850,14 +842,11 @@ fn check_core_loop_breaks_impl(
                 match expr {
                     CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                     CoreExpr::VarRef(v) => {
-                        if is_loop_breaker_name(&v.name)
-                            && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
-                        {
+                        if is_loopless(&v.name, &scopes, fn_boundary) {
                             on_problem(make_err(
                                 &v.name,
                                 here,
                                 NodePtr::VarRef(v.as_ref()),
-                                loop_outside,
                                 &scopes,
                                 None,
                             ))?;
@@ -865,8 +854,7 @@ fn check_core_loop_breaks_impl(
                     }
                     CoreExpr::Call(c) => {
                         if let CoreExpr::VarRef(v) = c.target.as_ref()
-                            && is_loop_breaker_name(&v.name)
-                            && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
+                            && is_loopless(&v.name, &scopes, fn_boundary)
                         {
                             let single_var_arg = match c.message.as_ref() {
                                 CoreExpr::Message(m)
@@ -884,7 +872,6 @@ fn check_core_loop_breaks_impl(
                                 &v.name,
                                 err_span,
                                 NodePtr::VarRef(v.as_ref()),
-                                loop_outside,
                                 &scopes,
                                 single_var_arg,
                             ))?;
@@ -914,7 +901,7 @@ fn check_core_loop_breaks_impl(
                             stack.push(LoopBreakWork::VarDef(v, here));
                         }
                         if let Some(ref br) = b.breaker_name {
-                            stack.push(LoopBreakWork::Declare(br.clone()));
+                            stack.push(LoopBreakWork::BindBreaker(br.clone()));
                         }
                         stack.push(LoopBreakWork::PushScope);
                     }
@@ -1067,13 +1054,22 @@ fn is_break_call_with_value(message: &CoreExpr) -> bool {
     }
 }
 
+/// What a function is, as far as [`check_core_ignored_results`] goes.
+#[derive(Clone, Copy, PartialEq)]
+enum FnRole {
+    /// A function expression or statement, which binds its own name in its expression.
+    Plain,
+    /// A method or helper function of a class, which doesn't bind its name there itself.
+    Member,
+    /// A constructor or static constructor of a class, which likewise doesn't, and gives no value.
+    Ctor,
+}
+
 enum IgnoredWork<'a> {
     Expr(&'a CoreExpr, Option<Discard>, bool, Option<&'a Span>),
     VarDef(&'a CoreVarDef, Option<&'a Span>),
     BlockDef(&'a CoreBlockDef, Option<&'a Span>),
-    /// A function, and whether it may give a value, which a class's constructor and static
-    /// constructor may not.
-    FnDef(&'a CoreFunction, Option<&'a Span>, bool),
+    FnDef(&'a CoreFunction, Option<&'a Span>, FnRole),
     ClassDef(&'a CoreClass, Option<&'a Span>),
     BindBreaker(FlanStringAtom, Option<bool>),
     PushScope,
@@ -1144,7 +1140,9 @@ fn check_core_ignored_results_impl(
                 breaker_scopes.insert(name, discarded);
             }
             IgnoredWork::BlockDef(def, outer) => match def {
-                CoreBlockDef::Function(f) => stack.push(IgnoredWork::FnDef(f, outer, true)),
+                CoreBlockDef::Function(f) => {
+                    stack.push(IgnoredWork::FnDef(f, outer, FnRole::Plain));
+                }
                 CoreBlockDef::Class(c) => stack.push(IgnoredWork::ClassDef(c, outer)),
             },
             IgnoredWork::VarDef(v, outer) => {
@@ -1155,19 +1153,27 @@ fn check_core_ignored_results_impl(
                 let here = opt_span_or(cls.span.as_ref(), outer);
                 stack.push(IgnoredWork::PopScope);
                 for f in cls.static_funcs.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(f, here, true));
+                    stack.push(IgnoredWork::FnDef(f, here, FnRole::Member));
                 }
                 for m in cls.static_methods.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(m, here, true));
+                    stack.push(IgnoredWork::FnDef(m, here, FnRole::Member));
                 }
-                stack.push(IgnoredWork::FnDef(&cls.static_constructor, here, false));
+                stack.push(IgnoredWork::FnDef(
+                    &cls.static_constructor,
+                    here,
+                    FnRole::Ctor,
+                ));
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(f, here, true));
+                    stack.push(IgnoredWork::FnDef(f, here, FnRole::Member));
                 }
                 for m in cls.instance_methods.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(m, here, true));
+                    stack.push(IgnoredWork::FnDef(m, here, FnRole::Member));
                 }
-                stack.push(IgnoredWork::FnDef(&cls.instance_constructor, here, false));
+                stack.push(IgnoredWork::FnDef(
+                    &cls.instance_constructor,
+                    here,
+                    FnRole::Ctor,
+                ));
                 for f in &cls.static_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
@@ -1196,17 +1202,20 @@ fn check_core_ignored_results_impl(
                 stack.push(IgnoredWork::PushScope);
                 stack.push(IgnoredWork::Expr(&cls.superclass, None, false, here));
             }
-            IgnoredWork::FnDef(fn_def, outer, gives_value) => {
+            IgnoredWork::FnDef(fn_def, outer, role) => {
                 let here = opt_span_or(fn_def.span.as_ref(), outer);
                 stack.push(IgnoredWork::PopScope);
-                let is_body = gives_value && matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
+                let is_body = role != FnRole::Ctor
+                    && matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
                 stack.push(IgnoredWork::Expr(&fn_def.expr, None, is_body, here));
                 for a in &fn_def.args {
                     if let Some(ref n) = a.name {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                     }
                 }
-                if let Some(ref n) = fn_def.name {
+                if role == FnRole::Plain
+                    && let Some(ref n) = fn_def.name
+                {
                     stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                 }
                 stack.push(IgnoredWork::PushScope);
@@ -1271,16 +1280,15 @@ fn check_core_ignored_results_impl(
                         for f in b.funcs.iter().rev() {
                             stack.push(IgnoredWork::BlockDef(f, here));
                         }
-                        for v in b.vars.iter().rev() {
-                            stack.push(IgnoredWork::VarDef(v, here));
-                        }
                         for f in &b.funcs {
                             if let Some(n) = f.name() {
                                 stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                             }
                         }
-                        for v in &b.vars {
+                        // Each variable is in scope only after its own declaration.
+                        for v in b.vars.iter().rev() {
                             stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
+                            stack.push(IgnoredWork::VarDef(v, here));
                         }
                         if let Some(ref br) = b.breaker_name {
                             stack.push(IgnoredWork::BindBreaker(
@@ -1365,7 +1373,9 @@ fn check_core_ignored_results_impl(
                         stack.push(IgnoredWork::Expr(&c.message, None, false, here));
                         stack.push(IgnoredWork::Expr(&c.target, None, false, here));
                     }
-                    CoreExpr::Function(f) => stack.push(IgnoredWork::FnDef(f, outer, true)),
+                    CoreExpr::Function(f) => {
+                        stack.push(IgnoredWork::FnDef(f, outer, FnRole::Plain));
+                    }
                     CoreExpr::Class(c) => stack.push(IgnoredWork::ClassDef(c, outer)),
                     other => push_core_expr_children(other, &mut stack, |e| {
                         IgnoredWork::Expr(e, None, false, here)

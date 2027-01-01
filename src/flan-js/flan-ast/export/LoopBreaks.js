@@ -7,7 +7,6 @@ import { Block } from '#x/Block';
 import { Loop } from '#x/Loop';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
-/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 
@@ -37,9 +36,10 @@ import { Loop } from '#x/Loop';
  * scope stops at a function's boundary. A `while` binds its breakers under the
  * names `break break` and `break continue`, and `break` and `continue` refer to
  * them by those names; a reference which no loop's breaker around it in its own
- * function binds is the error. This is the one place the rule is checked, for a
- * tree parsed from text (the parser builds the tree as written) and for one
- * read from data alike.
+ * function binds is the error. A program may declare something else by such a
+ * name (by `#ident(...)`), and a reference to that is not one to a loop. This is
+ * the one place the rule is checked, for a tree parsed from text (the parser
+ * builds the tree as written) and for one read from data alike.
  */
 export class LoopBreaks {
   // @defaultConstructor
@@ -72,8 +72,7 @@ export class LoopBreaks {
 
     // Find, making no paths for an error's sake; then, only if something is
     // found, walk again with paths, to say where.
-    if (LoopBreaks.#walk(root, null, new Set(), null, false,
-      (problem) => problem) === null) {
+    if (LoopBreaks.#walk(root, null, (problem) => problem) === null) {
       return [];
     }
 
@@ -82,7 +81,7 @@ export class LoopBreaks {
     /** @type {Map<VarRef, LoopBreakProblem>} */
     const found = new Map();
 
-    LoopBreaks.#walk(root, [], new Set(), null, false, (problem) => {
+    LoopBreaks.#walk(root, [], (problem) => {
       if (!found.has(problem.node)) {
         found.set(problem.node, problem);
       }
@@ -127,58 +126,35 @@ export class LoopBreaks {
   }
 
   /**
-   * Walks a tree, or a function within one, for the references to a loop's
-   * breaker which no loop in its function binds. The names in scope
-   * hold no loop's breakers bound outside the function being walked: a
-   * function within the tree is walked in its own right, as a fresh start.
+   * Walks a tree for the references to a loop's breaker which no loop in the
+   * function of each binds.
    *
-   * @param {FlanNode} start Where to start: the root, or a function.
+   * @param {FlanNode} root The tree's root.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {NamesInScope} shadow The names in scope around it.
-   * @param {?FlanSpan} outerSpan The nearest span around it.
-   * @param {boolean} loopOutside Whether a loop outside the function binds
-   *   a loop's breaker.
    * @param {(problem: LoopBreakProblem) => ?LoopBreakProblem} note Function
    *   called with each, which gives it back to end the walk with it, or `null`
    *   to go on.
    * @returns {?LoopBreakProblem} What `note` ended the walk with, or `null`.
    */
-  static #walk(start, path, shadow, outerSpan, loopOutside, note) {
-    return AstWalk.firstOf(start, path, shadow, outerSpan,
+  static #walk(root, path, note) {
+    return AstWalk.firstOf(root, path, new NameScope(null), null,
       (node, at, inScope, span) => {
-        const names = /** @type {NamesInScope} */ (inScope);
+        const names = /** @type {NameScope} */ (inScope);
 
         switch (node.kind) {
-          case 'function': {
-            if (node === start) {
-              return null;
-            }
-
-            const loopHere = names.has(LoopBreaks.#BREAK_BREAK)
-              || names.has(LoopBreaks.#BREAK_CONTINUE);
-            const inner    = loopHere
-              ? new NameScope(names, [], LoopBreaks.#LOOP_NAMES)
-              : names;
-
-            return LoopBreaks.#walk(node, at, inner, span,
-              loopOutside || loopHere, note) ?? AstWalk.SKIP;
-          }
-
           case 'call': {
             const target = node.target;
 
-            return LoopBreaks.#isUnbound(target, names)
+            return LoopBreaks.#isLoopless(target, names)
               ? note(LoopBreaks.#problemOf(target,
-                AstWalk.step(at, 'target'), span, names, loopOutside,
-                node.args ?? []))
+                AstWalk.step(at, 'target'), span, names, node.args ?? []))
               : null;
           }
 
           case 'varRef': {
-            return LoopBreaks.#isUnbound(node, names)
-              ? note(LoopBreaks.#problemOf(node, at, span, names, loopOutside,
-                []))
+            return LoopBreaks.#isLoopless(node, names)
+              ? note(LoopBreaks.#problemOf(node, at, span, names, []))
               : null;
           }
 
@@ -190,16 +166,35 @@ export class LoopBreaks {
   }
 
   /**
-   * Indicates whether a node is a reference to a loop's breaker which is not
-   * in scope.
+   * Indicates whether a node is a reference to a loop's breaker which no loop
+   * in its function binds. One of the same name which refers to what a
+   * declaration binds is not.
    *
    * @param {FlanNode} node The node.
-   * @param {NamesInScope} names The names in scope.
+   * @param {NameScope} names The names in scope.
    * @returns {boolean} `true` if so.
    */
-  static #isUnbound(node, names) {
-    return (node.kind === 'varRef') && LoopBreaks.#isLoopName(node.name)
-      && !names.has(node.name);
+  static #isLoopless(node, names) {
+    if ((node.kind !== 'varRef') || !LoopBreaks.#isLoopName(node.name)) {
+      return false;
+    }
+
+    const binding = names.bindingOf(node.name);
+
+    return (binding === null) || (binding === 'outerBreaker');
+  }
+
+  /**
+   * Indicates whether a name is that of a `block`, in whatever function.
+   *
+   * @param {string} name The name.
+   * @param {NameScope} names The names in scope.
+   * @returns {boolean} `true` if so.
+   */
+  static #isBlockName(name, names) {
+    const binding = names.bindingOf(Block.breakerNameOf(name));
+
+    return (binding === 'breaker') || (binding === 'outerBreaker');
   }
 
   /**
@@ -213,37 +208,35 @@ export class LoopBreaks {
   }
 
   /**
-   * Makes the problem for a reference to a loop's breaker which is not in
-   * scope: the work of an error, done only once there is one.
+   * Makes the problem for a reference to a loop's breaker which no loop in its
+   * function binds: the work of an error, done only once there is one.
    *
    * @param {VarRef} ref The reference.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
    * @param {?FlanSpan} span The nearest span around it.
-   * @param {NamesInScope} names The names in scope.
-   * @param {boolean} loopOutside Whether a loop outside its function binds
-   *   a loop's breaker.
+   * @param {NameScope} names The names in scope.
    * @param {ReadonlyArray<*>} args The arguments of the call of it, if it
    *   is called, or `[]`.
    * @returns {LoopBreakProblem} The problem.
    */
-  static #problemOf(ref, path, span, names, loopOutside, args) {
-    const word = (ref.name === LoopBreaks.#BREAK_BREAK)
+  static #problemOf(ref, path, span, names, args) {
+    const inFunction = names.bindingOf(ref.name) !== null;
+    const word       = (ref.name === LoopBreaks.#BREAK_BREAK)
       ? Loop.BREAK_KEYWORD
       : Loop.CONTINUE_KEYWORD;
 
     // With no loop around at all, a `break` whose value is just the name of
     // a `block` around it was probably meant to break that block.
     const value     = (args.length === 1) ? args[0] : null;
-    const blockName = (!loopOutside && (word === Loop.BREAK_KEYWORD)
+    const blockName = (!inFunction && (word === Loop.BREAK_KEYWORD)
         && (value?.kind === 'varRef')
         && IdentifierUtil.isIdentifier(value.name)
-        && names.has(Block.breakerNameOf(value.name)))
+        && LoopBreaks.#isBlockName(value.name, names))
       ? value.name
       : null;
 
     return {
-      word, inFunction: loopOutside, blockName, node: ref, path,
-      span: ref.span ?? span
+      word, inFunction, blockName, node: ref, path, span: ref.span ?? span
     };
   }
 

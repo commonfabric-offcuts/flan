@@ -4897,13 +4897,6 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
         }
     }
 
-    // Check whether `break return` is shadowed by `b.vars` or `b.funcs` itself.
-    let shadowed_at_root = b.vars.iter().any(|v| v.name == return_breaker)
-        || b.funcs.iter().any(|f| f.name() == Some(&return_breaker));
-    if shadowed_at_root {
-        return Ok(());
-    }
-
     // Iterative walk over `b`'s parts (matching `AstReader.#checkVoidFunction`
     // + `AstWalk.firstOf`), tracking `return_breaker` shadowing depth and path.
     enum Work<'a> {
@@ -4941,60 +4934,80 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
         }
     }
 
-    // Push `b`'s parts in reverse so we visit in exact JS order:
-    // vars[i].guard, vars[i].expr, funcs[i], statements[i], result.
-    if let Some(ref res) = b.result {
-        push_child_steps(
-            track,
-            &mut stack,
-            &[PathStep::Static("result")],
-            Work::Expr(res),
-        );
-    }
-    for (i, st) in b.statements.iter().enumerate().rev() {
-        push_child_steps(
-            track,
-            &mut stack,
-            &[PathStep::Static("statements"), PathStep::Index(i)],
-            Work::Stmt(st),
-        );
-    }
-    for (i, f) in b.funcs.iter().enumerate().rev() {
-        let w = match f {
-            CoreBlockDef::Function(fn_node) => Work::Func(fn_node, true),
-            CoreBlockDef::Class(cls) => Work::Class(cls),
-        };
-        push_child_steps(
-            track,
-            &mut stack,
-            &[PathStep::Static("funcs"), PathStep::Index(i)],
-            w,
-        );
-    }
-    for (i, v) in b.vars.iter().enumerate().rev() {
-        push_child_steps(
-            track,
-            &mut stack,
-            &[
-                PathStep::Static("vars"),
-                PathStep::Index(i),
-                PathStep::Static("expr"),
-            ],
-            Work::Expr(&v.expr),
-        );
-        if let Some(ref g) = v.guard {
+    /// Pushes the parts of a block in reverse, so that they're visited in exact JS order:
+    /// `vars[i].guard`, `vars[i].expr`, `funcs[i]`, `statements[i]`, `result`. Each variable is in
+    /// scope only after its own declaration, and the functions are for all of them on.
+    fn push_block_parts<'a>(
+        track: bool,
+        stack: &mut Vec<Work<'a>>,
+        b: &'a CoreBlock,
+        return_breaker: &FlanStringAtom,
+    ) {
+        let func_shadows = b.funcs.iter().any(|f| f.name() == Some(return_breaker));
+        if func_shadows || b.vars.iter().any(|v| v.name == *return_breaker) {
+            stack.push(Work::PopShadow);
+        }
+        if let Some(ref res) = b.result {
             push_child_steps(
                 track,
-                &mut stack,
+                stack,
+                &[PathStep::Static("result")],
+                Work::Expr(res),
+            );
+        }
+        for (i, st) in b.statements.iter().enumerate().rev() {
+            push_child_steps(
+                track,
+                stack,
+                &[PathStep::Static("statements"), PathStep::Index(i)],
+                Work::Stmt(st),
+            );
+        }
+        for (i, f) in b.funcs.iter().enumerate().rev() {
+            let w = match f {
+                CoreBlockDef::Function(fn_node) => Work::Func(fn_node, true),
+                CoreBlockDef::Class(cls) => Work::Class(cls),
+            };
+            push_child_steps(
+                track,
+                stack,
+                &[PathStep::Static("funcs"), PathStep::Index(i)],
+                w,
+            );
+        }
+        if func_shadows {
+            stack.push(Work::PushShadow);
+        }
+        for (i, v) in b.vars.iter().enumerate().rev() {
+            if v.name == *return_breaker {
+                stack.push(Work::PushShadow);
+            }
+            push_child_steps(
+                track,
+                stack,
                 &[
                     PathStep::Static("vars"),
                     PathStep::Index(i),
-                    PathStep::Static("guard"),
+                    PathStep::Static("expr"),
                 ],
-                Work::VarRef(g),
+                Work::Expr(&v.expr),
             );
+            if let Some(ref g) = v.guard {
+                push_child_steps(
+                    track,
+                    stack,
+                    &[
+                        PathStep::Static("vars"),
+                        PathStep::Index(i),
+                        PathStep::Static("guard"),
+                    ],
+                    Work::VarRef(g),
+                );
+            }
         }
     }
+
+    push_block_parts(track, &mut stack, b, &return_breaker);
 
     while let Some(item) = stack.pop() {
         match item {
@@ -5235,64 +5248,11 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                     }
                 }
                 CoreExpr::Block(blk) => {
-                    let shadows_rb = blk.breaker_name.as_ref() == Some(&return_breaker)
-                        || blk.vars.iter().any(|v| v.name == return_breaker)
-                        || blk.funcs.iter().any(|f| f.name() == Some(&return_breaker));
+                    let shadows_rb = blk.breaker_name.as_ref() == Some(&return_breaker);
                     if shadows_rb {
                         stack.push(Work::PopShadow);
                     }
-                    if let Some(ref res) = blk.result {
-                        push_child_steps(
-                            track,
-                            &mut stack,
-                            &[PathStep::Static("result")],
-                            Work::Expr(res),
-                        );
-                    }
-                    for (i, st) in blk.statements.iter().enumerate().rev() {
-                        push_child_steps(
-                            track,
-                            &mut stack,
-                            &[PathStep::Static("statements"), PathStep::Index(i)],
-                            Work::Stmt(st),
-                        );
-                    }
-                    for (i, f) in blk.funcs.iter().enumerate().rev() {
-                        let w = match f {
-                            CoreBlockDef::Function(fn_node) => Work::Func(fn_node, true),
-                            CoreBlockDef::Class(cls) => Work::Class(cls),
-                        };
-                        push_child_steps(
-                            track,
-                            &mut stack,
-                            &[PathStep::Static("funcs"), PathStep::Index(i)],
-                            w,
-                        );
-                    }
-                    for (i, v) in blk.vars.iter().enumerate().rev() {
-                        push_child_steps(
-                            track,
-                            &mut stack,
-                            &[
-                                PathStep::Static("vars"),
-                                PathStep::Index(i),
-                                PathStep::Static("expr"),
-                            ],
-                            Work::Expr(&v.expr),
-                        );
-                        if let Some(ref g) = v.guard {
-                            push_child_steps(
-                                track,
-                                &mut stack,
-                                &[
-                                    PathStep::Static("vars"),
-                                    PathStep::Index(i),
-                                    PathStep::Static("guard"),
-                                ],
-                                Work::VarRef(g),
-                            );
-                        }
-                    }
+                    push_block_parts(track, &mut stack, blk, &return_breaker);
                     if shadows_rb {
                         stack.push(Work::PushShadow);
                     }

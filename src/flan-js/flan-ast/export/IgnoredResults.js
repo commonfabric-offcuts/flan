@@ -644,7 +644,15 @@ export class IgnoredResults {
       };
     }
 
-    for (const v of vars) {
+    // Each variable is in scope only after its own declaration.
+    for (const [i, v] of vars.entries()) {
+      const varFound = IgnoredResults.#visit(v, null,
+        AstWalk.step(path, 'vars', i), results, inner, span);
+
+      if (varFound !== null) {
+        return varFound;
+      }
+
       inner = { name: v.name, entry: null, parent: inner };
     }
 
@@ -653,10 +661,8 @@ export class IgnoredResults {
         parent: inner };
     }
 
-    const found = IgnoredResults.#visitAll(vars, null,
-      AstWalk.step(path, 'vars'), results, inner, span)
-      ?? IgnoredResults.#visitAll(funcs, null,
-        AstWalk.step(path, 'funcs'), results, inner, span);
+    const found = IgnoredResults.#visitAll(funcs, null,
+      AstWalk.step(path, 'funcs'), results, inner, span);
 
     if (found !== null) {
       return found;
@@ -717,11 +723,11 @@ export class IgnoredResults {
   static #visitFunction(node, path, results, scope, outerSpan, givesValue) {
     const exprPath = AstWalk.step(path, 'expr');
     const span     = node.span ?? outerSpan;
-    // The declared arguments and the function's own name hide breakers of
-    // those names.
+    // The declared arguments and the function's own name, if it binds that,
+    // hide breakers of those names.
     let   inner    = scope;
 
-    if (node.name !== null) {
+    if (node.bindsOwnName && (node.name !== null)) {
       inner = { name: node.name, entry: null, parent: inner };
     }
 
