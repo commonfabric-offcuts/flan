@@ -22,10 +22,12 @@ import { SpanText } from '#x/SpanText';
  * * `symbol`: a `symbol`; as a fact, its text. A name: of a type, a class,
  *   a method, a function, a key, an object, or a breaker; or a word from a
  *   small fixed set (`callee`'s `method` or `function`, say). A name is the
- *   bare name: a template which writes a method's or a getter's name writes
- *   it as Flan does (`IdentifierUtil.nameTextOf()`), quoted if it is not an
- *   identifier (`."get length"`), and any other name or word as a message
- *   shows a string (`MessageText.contentOf()`).
+ *   bare name. A template which writes one of a method, a getter, a class, a
+ *   function, or the like writes it quoted if it is not an identifier: as Flan
+ *   does after a `.` (`."get length"`, `IdentifierUtil.nameTextOf()`), or as a
+ *   message does where the name stands by itself
+ *   (`IdentifierUtil.loneNameTextOf()`). It writes any other name or word as a
+ *   message shows a string (`MessageText.contentOf()`).
  * * `string`: a `string`; as a fact, its text. Words, a phrase which a
  *   message reads as is (what an argument must be, say), or a variable's
  *   name as a message shows it, each of which a template shows as it is but for
@@ -323,7 +325,7 @@ export class ProblemCatalog {
    */
   static #callOf(facts) {
     return (facts.callee === 'function')
-      ? `\`${MessageText.contentOf(facts.name)}()\``
+      ? `\`${IdentifierUtil.loneNameTextOf(facts.name)}()\``
       : `\`.${IdentifierUtil.nameTextOf(facts.name)}()\``;
   }
 
@@ -357,7 +359,7 @@ export class ProblemCatalog {
     const method  = (n) => IdentifierUtil.nameTextOf(n);
     const lone    = (n) => IdentifierUtil.loneNameTextOf(n);
 
-    // A name, a key, or a word, shown as a message shows a string (`text`);
+    // A key or a word, shown as a message shows a string (`text`);
     // and a phrase, or a variable's name already so shown, shown as it is
     // but for the characters which are not graphic (`shown`).
     const text    = (s) => MessageText.contentOf(s);
@@ -371,11 +373,11 @@ export class ProblemCatalog {
     const capital = (s) => s.replace(/^[a-z]/, (c) => c.toUpperCase());
 
     // A value a message names but does not show, by its class.
-    const value  = (f) => `a value of class \`${text(f.className)}\``;
+    const value  = (f) => `a value of class \`${lone(f.className)}\``;
 
     // A class named with its article, as a message names a value of it
     // (`an \`Int\``); and a list of them, joined as a sentence does, by `or`.
-    const aClass  = (c) => `${/^[AEIOU]/.test(c) ? 'an' : 'a'} \`${text(c)}\``;
+    const aClass  = (c) => `${/^[AEIOU]/.test(c) ? 'an' : 'a'} \`${lone(c)}\``;
     const classes = (names) => {
       const all  = names.map((c) => aClass(c));
       const last = all.slice(-2).join((all.length > 2) ? ', or ' : ' or ');
@@ -389,6 +391,10 @@ export class ProblemCatalog {
     // the given word before the last (`a`, `b`, or `c`).
     const wordList = (words, last) => MessageText.listOf(words, last);
 
+    // The same for names of keyword arguments.
+    const loneList = (names, last) =>
+      MessageText.listOfShown(names.map((n) => lone(n)), last);
+
     // The word for one of a list's items, made plural for a list of more
     // than one: `keyword argument` for one, `keyword arguments` for two.
     const plural = (word, items) => `${word}${(items.length === 1) ? '' : 's'}`;
@@ -399,6 +405,13 @@ export class ProblemCatalog {
     const optStart = (f) => ProblemCatalog.#optionStart(f.subject);
     const optNoun  = (f) => ProblemCatalog.#optionNoun(f.subject);
     const optWord  = (f) => ProblemCatalog.#subjectWord(f.subject);
+
+    // An option's key, and a list of them, which are the names of keyword
+    // arguments where the options are those.
+    const optKey  = (f) => (f.subject === 'keyword') ? lone(f.key) : text(f.key);
+    const optKeys = (f) => (f.subject === 'keyword')
+      ? loneList(f.keys, 'and')
+      : wordList(f.keys, 'and');
 
     // Which of a template's holes a message is about, as its start.
     const hole = (f) => `Template hole ${f.templateHole}:`;
@@ -476,7 +489,7 @@ export class ProblemCatalog {
       ['AsWrongResult',
         'methodName:symbol toClassName:symbol className:symbol',
         (f) => `The method \`${lone(f.methodName)}\` converting to class`
-          + ` \`${text(f.toClassName)}\` produced ${value(f)}.`],
+          + ` \`${lone(f.toClassName)}\` produced ${value(f)}.`],
 
       ['BlobTooLong', 'max:int',
         (f) => `Blob too long: more than ${f.max} bytes.`],
@@ -512,9 +525,9 @@ export class ProblemCatalog {
 
       ['ObjectNotReady', 'className:symbol static?:boolean',
         (f) => (f.static === true)
-          ? `Cannot use class \`${text(f.className)}\` before its`
+          ? `Cannot use class \`${lone(f.className)}\` before its`
             + ' initialization is complete.'
-          : `Cannot use an object of class \`${text(f.className)}\` before`
+          : `Cannot use an object of class \`${lone(f.className)}\` before`
             + ' its construction is complete.'],
 
       ['ClassLacksGetter', 'name:symbol className:symbol',
@@ -574,8 +587,8 @@ export class ProblemCatalog {
       ['ComparedClassesDiffer',
         'firstClassName:symbol secondClassName:symbol',
         (f) => 'Cannot compare a value of class'
-          + ` \`${text(f.firstClassName)}\` with one of class`
-          + ` \`${text(f.secondClassName)}\`.`],
+          + ` \`${lone(f.firstClassName)}\` with one of class`
+          + ` \`${lone(f.secondClassName)}\`.`],
 
       ['ComparedTooDeep', 'max:int',
         (f) => 'Cannot compare the values: nesting too deep: more than'
@@ -710,14 +723,14 @@ export class ProblemCatalog {
         (f) => (subject(f) === null)
           ? null
           : `${subject(f)} requires the keyword argument`
-            + ` \`${text(f.key)}\`.`],
+            + ` \`${lone(f.key)}\`.`],
 
       ['KeywordUnknown', 'callee:symbol name?:symbol keys:symbols+',
         (f) => (subject(f) === null)
           ? null
           : `${subject(f)} does not take the`
             + ` ${plural('keyword argument', f.keys)}`
-            + ` ${wordList(f.keys, 'and')}.`],
+            + ` ${loneList(f.keys, 'and')}.`],
 
       ['MarkLimitExceeded', 'limit:int',
         (f) => `Cannot read past a mark's limit of ${f.limit} `
@@ -755,7 +768,7 @@ export class ProblemCatalog {
       ['NotAccepted', 'guardName?:symbol className:symbol span?:span',
         (f) => {
           if (f.guardName !== null) {
-            return `The value must be accepted by \`${text(f.guardName)}\`;`
+            return `The value must be accepted by \`${lone(f.guardName)}\`;`
               + ` got ${value(f)}.`;
           }
 
@@ -773,23 +786,23 @@ export class ProblemCatalog {
         (f) => `Cannot call ${value(f)}.`],
 
       ['NotConstructable', 'className:symbol',
-        (f) => `Cannot make an instance of class \`${text(f.className)}\``
+        (f) => `Cannot make an instance of class \`${lone(f.className)}\``
           + ' with `new`.'],
 
       ['NotConvertible', 'className:symbol toClassName:symbol',
         (f) => `Cannot convert ${value(f)} to class`
-          + ` \`${text(f.toClassName)}\`.`],
+          + ` \`${lone(f.toClassName)}\`.`],
 
       ['NotConvertibleExactly',
         'className:symbol toClassName:symbol why:string+',
         (f) => `Cannot convert ${value(f)} to class`
-          + ` \`${text(f.toClassName)}\`: ${shown(f.why)}.`],
+          + ` \`${lone(f.toClassName)}\`: ${shown(f.why)}.`],
 
       ['MethodNotOverridable',
         'className:symbol name:symbol superclassName:symbol static?:boolean',
         (f) => `Cannot override final ${(f.static === true) ? 'static ' : ''}`
           + `method \`${lone(f.name)}\` of class`
-          + ` \`${text(f.superclassName)}\` in class \`${text(f.className)}\`.`],
+          + ` \`${lone(f.superclassName)}\` in class \`${lone(f.className)}\`.`],
 
       ['MethodResult', 'methodName:symbol expected:string+ actual:string+',
         (f) => `The result of \`.${method(f.methodName)}()\` must be`
@@ -799,7 +812,7 @@ export class ProblemCatalog {
         () => 'Cannot reap a vat which is not one of this vat\'s children.'],
 
       ['NotExtendable', 'className:symbol sealed?:boolean',
-        (f) => `Cannot extend class \`${text(f.className)}\`: it is `
+        (f) => `Cannot extend class \`${lone(f.className)}\`: it is `
           + `${(f.sealed === true) ? 'sealed' : 'final'}.`],
 
       ['NotHashable', 'className:symbol algorithm:symbol',
@@ -834,7 +847,7 @@ export class ProblemCatalog {
           // object which" lacks it.
           const [object, lacks] = (f.objectName === null)
             ? ['an object', ' which has']
-            : [`\`${text(f.objectName)}\``, ': it has'];
+            : [`\`${lone(f.objectName)}\``, ': it has'];
 
           // Every form but those of `op []` and `op ()` names the method.
           if ((f.name === null) && (f.form !== 'bracket')
@@ -871,40 +884,40 @@ export class ProblemCatalog {
       ['OperandClassesDiffer',
         'verb:string+ firstClassName:symbol secondClassName:symbol',
         (f) => `Cannot ${shown(f.verb)} a value of class`
-          + ` \`${text(f.firstClassName)}\` and one of class`
-          + ` \`${text(f.secondClassName)}\`.`],
+          + ` \`${lone(f.firstClassName)}\` and one of class`
+          + ` \`${lone(f.secondClassName)}\`.`],
 
       ['OptionExcluded', 'subject:symbol+ key:symbol other:string',
-        (f) => `Cannot use the ${optNoun(f)} \`${text(f.key)}\` with`
+        (f) => `Cannot use the ${optNoun(f)} \`${optKey(f)}\` with`
           + ` \`${shown(f.other)}\`.`],
 
       ['OptionNegative', 'subject:symbol+ key:symbol value:int',
-        (f) => `${optStart(f)} \`${text(f.key)}\` must not be negative; got`
+        (f) => `${optStart(f)} \`${optKey(f)}\` must not be negative; got`
           + ` \`${f.value}\`.`],
 
       ['OptionNotForFormat', 'subject:symbol+ key:symbol formatName:symbol',
-        (f) => `Cannot use the ${optNoun(f)} \`${text(f.key)}\` with the`
+        (f) => `Cannot use the ${optNoun(f)} \`${optKey(f)}\` with the`
           + ` format \`${text(f.formatName)}\`.`],
 
       ['OptionNotWellFormed',
         'subject:symbol+ key:symbol expected?:string+ why:string+',
         (f) => (f.expected === null)
-          ? `Cannot use ${optNoun(f)} \`${text(f.key)}\`: ${shown(f.why)}`
-          : `${optStart(f)} \`${text(f.key)}\` must be`
+          ? `Cannot use ${optNoun(f)} \`${optKey(f)}\`: ${shown(f.why)}`
+          : `${optStart(f)} \`${optKey(f)}\` must be`
             + ` ${shown(f.expected)}: ${shown(f.why)}`],
 
       ['OptionUnknown', 'subject:symbol+ keys:symbols+',
         (f) => `Unknown ${plural(optNoun(f), f.keys)}:`
-          + ` ${wordList(f.keys, 'and')}.`],
+          + ` ${optKeys(f)}.`],
 
       ['OptionWrongClass',
         'subject:symbol+ key:symbol expected:symbols+ className:symbol',
-        (f) => `${optStart(f)} \`${text(f.key)}\` must be`
+        (f) => `${optStart(f)} \`${optKey(f)}\` must be`
           + ` ${classes(f.expected)}; got ${value(f)}.`],
 
       ['OptionWrongValue',
         'subject:symbol+ key:symbol expected:string+ actual:string+',
-        (f) => `${optStart(f)} \`${text(f.key)}\` must be`
+        (f) => `${optStart(f)} \`${optKey(f)}\` must be`
           + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
       ['PartWrongClass', 'part:string+ expected:symbols+ className:symbol',
@@ -1008,7 +1021,7 @@ export class ProblemCatalog {
             : `${method(f.name)}()`;
 
           return `Cannot call \`super.${called}\`: class`
-            + ` \`${text(f.className)}\` has no such method.`;
+            + ` \`${lone(f.className)}\` has no such method.`;
         }],
 
       ['SymbolTooLong', 'max:int',
@@ -1047,7 +1060,7 @@ export class ProblemCatalog {
 
           return `${hole(f)} ${what} does not take the`
             + ` ${plural('keyword argument', f.keys)}`
-            + ` ${wordList(f.keys, 'and')}.`;
+            + ` ${loneList(f.keys, 'and')}.`;
         }],
 
       ['TemplateMaxBelowMin', 'templateHole:int min:int max:int',
@@ -1070,7 +1083,7 @@ export class ProblemCatalog {
 
       ['ThrowKeywordUnknown', 'keys:symbols+',
         (f) => `Cannot use ${plural('keyword', f.keys)}`
-          + ` ${wordList(f.keys, 'and')} in a \`throw\`: it takes only`
+          + ` ${loneList(f.keys, 'and')} in a \`throw\`: it takes only`
           + ' `cause` and `stack`.'],
 
       ['ThrowStackNotArray', 'className:symbol',
@@ -1231,7 +1244,7 @@ export class ProblemCatalog {
     if (facts.callee === 'function') {
       return (facts.name === null)
         ? 'Function'
-        : `Function \`${MessageText.contentOf(facts.name)}\``;
+        : `Function \`${IdentifierUtil.loneNameTextOf(facts.name)}\``;
     }
 
     return (facts.name === null)

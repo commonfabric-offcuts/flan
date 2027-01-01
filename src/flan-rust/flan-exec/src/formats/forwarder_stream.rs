@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{ByteChunkSource, FIRST_PIECE_SIZE, STREAM_BLOCK_SIZE, StreamOrigin};
-use flan_util::{FlanStringAtom, content_of_string};
+use flan_util::{FlanStringAtom, lone_name_text_of_atom};
 
 use crate::problem_err;
 use crate::runtime_value::{DataFormatKind, ErrorObject, RuntimeValue};
@@ -203,7 +203,10 @@ impl PublicMark {
 fn got_text(val: Option<&RuntimeValue>) -> String {
     match val {
         None => "`void`".to_string(),
-        Some(v) => format!("a value of class `{}`", content_of_string(&v.class_name())),
+        Some(v) => format!(
+            "a value of class `{}`",
+            lone_name_text_of_atom(&v.class_name())
+        ),
     }
 }
 

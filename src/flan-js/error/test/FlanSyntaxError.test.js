@@ -30,9 +30,8 @@ describe('FlanSyntaxError', () => {
   test.each`
     make                                                                   | expected
     ${(l) => FlanSyntaxError.duplicateKey('a"\t\x1b\x9b\u2028\ufeff\ud800', l)} | ${'Duplicate key: `a\\"\\t\\e\\u{9b,2028,feff,d800}`.'}
-    ${(l) => FlanSyntaxError.keywordArgTwice('k\x1bk', l)}                 | ${'Cannot give the keyword argument `k\\ek` twice.'}
-    ${(l) => FlanSyntaxError.keywordArgDeclTwice('k\u2028', l)}            | ${'Cannot declare the keyword argument `k\\u{2028}` twice.'}
-    ${(l) => FlanSyntaxError.throwKeyword(['\x9b'], l)}                    | ${'Cannot use `\\u{9b}` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.'}
+    ${(l) => FlanSyntaxError.keywordArgTwice('k\x1bk', l)}                 | ${'Cannot give the keyword argument `"k\\ek"` twice.'}
+    ${(l) => FlanSyntaxError.keywordArgDeclTwice('k\u2028', l)}            | ${'Cannot declare the keyword argument `"k\\u{2028}"` twice.'}
     ${(l) => FlanSyntaxError.throwKeyword(['bar', 'foo', '...:'], l)}      | ${'Cannot use `bar`, `foo`, and `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.'}
     ${(l) => FlanSyntaxError.fvj1NotATypeTag('/\x1b', l)}                  | ${'Reserved key `/\\e` must be a type tag.'}
     ${(l) => FlanSyntaxError.fvj1ReservedKeyAmongOthers('/\ufeff', l)}     | ${'Reserved key `/\\u{feff}` must be the only key of its object.'}

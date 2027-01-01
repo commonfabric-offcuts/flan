@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use flan_util::{FlanStringAtom, content_of_string, list_of};
+use flan_util::{FlanStringAtom, list_of_shown, lone_name_text_of_atom};
 
 use super::{ParseError, Parser};
 
@@ -166,7 +166,7 @@ impl Parser<'_> {
                 pos,
                 format!(
                     "Cannot give the keyword argument `{}` twice.",
-                    content_of_string(key)
+                    lone_name_text_of_atom(key)
                 ),
             ));
         }
@@ -224,18 +224,18 @@ impl Parser<'_> {
     /// spread.
     fn wrong_keywords_error(&self, wrong: &WrongKeywords) -> Option<ParseError> {
         let pos = wrong.first_pos?;
-        let mut names: Vec<FlanStringAtom> = wrong.keys.iter().cloned().collect();
+        let mut texts: Vec<String> = wrong.keys.iter().map(lone_name_text_of_atom).collect();
         if wrong.had_computed {
-            names.push(FlanStringAtom::from("(...):"));
+            texts.push("(...):".to_owned());
         }
         if wrong.had_spread {
-            names.push(FlanStringAtom::from("...:"));
+            texts.push("...:".to_owned());
         }
         Some(self.syn_msg(
             pos,
             format!(
                 "Cannot use {} in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
-                list_of(&names, "and")
+                list_of_shown(&texts, "and")
             ),
         ))
     }

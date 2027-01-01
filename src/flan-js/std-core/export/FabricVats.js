@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricClass, FabricObject, FabricRecord, FabricString
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricVat } from '#x/FabricVat';
@@ -212,7 +212,7 @@ export class FabricVats extends FabricObject {
         `a path, a \`String\`, with \`${key}\``,
         (program === null)
           ? 'none'
-          : `a value of class \`${MessageText.contentOf(program.className)}\``);
+          : `a value of class \`${IdentifierUtil.loneNameTextOf(program.className)}\``);
     }
 
     return value;

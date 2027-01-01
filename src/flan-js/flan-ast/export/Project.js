@@ -245,7 +245,7 @@ export class Project {
 
     if (!(suffixes instanceof FabricRecord)) {
       return `${what} be a \`Record\`; got a value of class `
-        + `\`${MessageText.contentOf(suffixes.className)}\`.`;
+        + `\`${IdentifierUtil.loneNameTextOf(suffixes.className)}\`.`;
     } else if (suffixes.size === 0) {
       return `${what} not be empty; ${Project.#WITHOUT}.`;
     }
@@ -269,7 +269,7 @@ export class Project {
 
       if (name === null) {
         return `${must}; got a value of class `
-          + `\`${MessageText.contentOf(form.className)}\`.`;
+          + `\`${IdentifierUtil.loneNameTextOf(form.className)}\`.`;
       }
 
       const shown = `\`@${IdentifierUtil.nameTextOf(name)}\``;

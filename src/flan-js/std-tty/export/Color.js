@@ -1,6 +1,6 @@
 import { BaseFabricValue, FabricString } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 /**
  * A color for styled output: exactly one color, in one of the three forms a
@@ -223,7 +223,7 @@ export class Color {
     if (value.typeName !== 'string') {
       throw FlanArgError.invalidColor(
         `must be one color, as a string; got a value of class`
-        + ` \`${MessageText.contentOf(value.className)}\``);
+        + ` \`${IdentifierUtil.loneNameTextOf(value.className)}\``);
     }
 
     const text  = /** @type {*} */ (value).text;

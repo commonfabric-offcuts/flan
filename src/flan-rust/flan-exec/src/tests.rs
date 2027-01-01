@@ -4702,7 +4702,7 @@ fn spread_holes_message_identity_and_source_pruning() {
                 r#"fn f() => 1; f("b\tc": 1, "a b": 2, "😀": 3, "\u{ffff}": 4)"#,
                 ParseMode::Eval,
             ),
-            r#"e:1:14-58: Function `f` does not take the keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
+            r#"e:1:14-58: Function `f` does not take the keyword arguments `"a b"`, `"b\tc"`, `"\u{ffff}"`, and `"😀"`."#
         );
         assert_eq!(
             eval_err_msg(

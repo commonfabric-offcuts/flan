@@ -1,4 +1,4 @@
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { FlanError } from '#x/FlanError';
 
@@ -1205,15 +1205,15 @@ export class FlanSyntaxError extends FlanError {
    * than `cause` and `stack`, one given twice, keyword spreads, or computed
    * keywords.
    *
-   * @param {ReadonlyArray<string>} keys Every one of them, each once: the
-   *   keywords, in key order, and then `(...):` for a computed keyword and
-   *   `...:` for a spread.
+   * @param {ReadonlyArray<string>} texts Every one of them, each once, as the
+   *   message shows it: the keywords, in key order, and then `(...):` for a
+   *   computed keyword and `...:` for a spread.
    * @param {object} location Where the first of them is.
    * @returns {FlanSyntaxError} The error.
    */
-  static throwKeyword(keys, location) {
+  static throwKeyword(texts, location) {
     return new FlanSyntaxError(
-      `Cannot use ${MessageText.listOf(keys, 'and')} in a \`throw\`: it`
+      `Cannot use ${MessageText.listOfShown(texts, 'and')} in a \`throw\`: it`
       + ' takes the keyword arguments `cause` and `stack`, each at most once.',
       location);
   }
@@ -2106,7 +2106,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static keywordArgTwice(key, location) {
     return new FlanSyntaxError(
-      `Cannot give the keyword argument \`${MessageText.contentOf(key)}\` twice.`, location);
+      `Cannot give the keyword argument \`${IdentifierUtil.loneNameTextOf(key)}\` twice.`, location);
   }
 
   /**
@@ -2118,7 +2118,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static keywordArgDeclTwice(key, location) {
     return new FlanSyntaxError(
-      `Cannot declare the keyword argument \`${MessageText.contentOf(key)}\` twice.`, location);
+      `Cannot declare the keyword argument \`${IdentifierUtil.loneNameTextOf(key)}\` twice.`, location);
   }
 
   /**

@@ -4,9 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
-import {
-  FlanText, MessageText, StringEscapes, TextBuilder
-} from '@this/text-syntax';
+import { FlanText, IdentifierUtil, MessageText, StringEscapes, TextBuilder } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -140,7 +138,7 @@ export class TemplateRenderer {
           'an array of `string`s',
           (piece === null)
             ? `a hole at index ${i}`
-            : `a value of class \`${MessageText.contentOf(piece.className)}\` at index ${i}`);
+            : `a value of class \`${IdentifierUtil.loneNameTextOf(piece.className)}\` at index ${i}`);
       }
 
       const cooked = StringEscapes.cook(piece.text);
@@ -301,7 +299,7 @@ export class TemplateRenderer {
         if (!(v instanceof FabricString)) {
           throw bad(
             `its \`${k}\` must be a \`String\`; got a value of class`
-            + ` \`${MessageText.contentOf(v.className)}\`.`);
+            + ` \`${IdentifierUtil.loneNameTextOf(v.className)}\`.`);
         }
 
         texts.set(k, v.text);
@@ -311,7 +309,7 @@ export class TemplateRenderer {
 
         if (map === null) {
           throw bad('its `map` must be callable; got a value of class'
-            + ` \`${MessageText.contentOf(v.className)}\`.`);
+            + ` \`${IdentifierUtil.loneNameTextOf(v.className)}\`.`);
         }
       }
     }
@@ -527,12 +525,12 @@ export class TemplateRenderer {
     if ((nameValue !== null) && !(nameValue instanceof FabricSymbol)) {
       throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
         index, expected,
-        `a \`name\` of class \`${MessageText.contentOf(nameValue.className)}\``);
+        `a \`name\` of class \`${IdentifierUtil.loneNameTextOf(nameValue.className)}\``);
     } else if ((keywordsValue !== null)
         && !(keywordsValue instanceof FabricRecord)) {
       throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
         index, expected,
-        `\`keywords\` of class \`${MessageText.contentOf(keywordsValue.className)}\``);
+        `\`keywords\` of class \`${IdentifierUtil.loneNameTextOf(keywordsValue.className)}\``);
     }
 
     return {

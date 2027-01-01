@@ -62,26 +62,26 @@ Cannot import from `project:a.\u{dfff}`: that is not the name of a module.
 #
 
 $ flan className.flan
-Cannot compare a value of class `\u{d800}\n` with one of class `Int`.
+Cannot compare a value of class `"\u{d800}\n"` with one of class `Int`.
 #core.problem.ComparedClassesDiffer@1{firstClassName:@"\u{d800}\n",secondClassName:@Int}
-Cannot add a value of class `Int` and one of class `metaclass \u{d800}\n`.
+Cannot add a value of class `Int` and one of class `"metaclass \u{d800}\n"`.
 #core.problem.OperandClassesDiffer@1{firstClassName:@Int,secondClassName:@"metaclass \u{d800}\n",verb:"add"}
-Argument 1 of `.append()` must be a `Char`; got a value of class `\u{d800}\n`.
+Argument 1 of `.append()` must be a `Char`; got a value of class `"\u{d800}\n"`.
 #core.problem.ArgWrongClass@1{callee:@method,className:@"\u{d800}\n",expected:[@Char],index:1,name:@append}
-Pickle tag must be a `Symbol`; got a value of class `\u{d800}\n`.
+Pickle tag must be a `Symbol`; got a value of class `"\u{d800}\n"`.
 #core.problem.PartWrongClass@1{className:@"\u{d800}\n",expected:[@Symbol],part:"pickle tag"}
-The value must be accepted by `Int`; got a value of class `\u{d800}\n`.
+The value must be accepted by `Int`; got a value of class `"\u{d800}\n"`.
 #core.problem.NotAccepted@1{className:@"\u{d800}\n",guardName:@Int}
-The result of the function given to `.map()` must be a `Char`; got a value of class `\u{d800}\n`.
-#core.problem.GivenFunctionResult@1{actual:"a value of class `\\u{d800}\\n`",callee:@method,expected:"a `Char`",name:@map}
-Cannot write a value of class `\u{d800}\n` as JSON.
+The result of the function given to `.map()` must be a `Char`; got a value of class `"\u{d800}\n"`.
+#core.problem.GivenFunctionResult@1{actual:"a value of class `\"\\u{d800}\\n\"`",callee:@method,expected:"a `Char`",name:@map}
+Cannot write a value of class `"\u{d800}\n"` as JSON.
 #core.problem.ClassNotWritable@1{className:@"\u{d800}\n",formatName:@json}
-Cannot write a value of class `\u{d800}\n` as FVJ1.
+Cannot write a value of class `"\u{d800}\n"` as FVJ1.
 #core.problem.ClassNotWritable@1{className:@"\u{d800}\n",formatName:@fvj1}
-Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `\u{d800}\n`.
-#core.problem.OptionNotWellFormed@1{expected:"a palette record",key:@palette,subject:@print,why:"Invalid color: must be one color, as a string; got a value of class `\\u{d800}\\n`."}
-Argument 1 of `.make()` must be a path, a `String`, with `fileSystem`; got a value of class `\u{d800}\n`.
-#core.problem.ArgWrongValue@1{actual:"a value of class `\\u{d800}\\n`",callee:@method,expected:"a path, a `String`, with `fileSystem`",index:1,name:@make}
+Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `"\u{d800}\n"`.
+#core.problem.OptionNotWellFormed@1{expected:"a palette record",key:@palette,subject:@print,why:"Invalid color: must be one color, as a string; got a value of class `\"\\u{d800}\\n\"`."}
+Argument 1 of `.make()` must be a path, a `String`, with `fileSystem`; got a value of class `"\u{d800}\n"`.
+#core.problem.ArgWrongValue@1{actual:"a value of class `\"\\u{d800}\\n\"`",callee:@method,expected:"a path, a `String`, with `fileSystem`",index:1,name:@make}
 --
 
 #

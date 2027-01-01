@@ -135,7 +135,7 @@ exit 1
 $ fvi --no-read 'fn f() => 1; f("b\tc": 1, "a b": 2, "😀": 3, "\u{ffff}": 4)'
 --
 stderr:
-(program):1:14-58: Function `f` does not take the keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`.
+(program):1:14-58: Function `f` does not take the keyword arguments `"a b"`, `"b\tc"`, `"\u{ffff}"`, and `"😀"`.
 --
 exit 1
 

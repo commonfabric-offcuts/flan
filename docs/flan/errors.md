@@ -55,8 +55,10 @@ The two forms:
     character: `<char>`.`` and ``Invalid escape: `\<char>`.``. So a string
     after the value, with a tab in it, is ``Unexpected token `"a\u{9}b"` after
     the value.``
-  * A name of a variable of any kind, or of a method or a getter. An identifier
-    is shown as it is. Any other name has one of two forms:
+  * A name of a variable of any kind, of a function, a class, or a guard, of an
+    object whose method or getter a program calls, of a keyword argument, or of a
+    method or a getter. An identifier is shown as it is. Any other name has one
+    of two forms:
     * A string literal, where the name is alone between the backticks. So it is
       where the message says what kind of thing it names (``Unused function
       `"a b"`: ...``), or where only a name can be meant (``Cannot declare
@@ -79,9 +81,9 @@ The two forms:
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
 * **As a string**, for anything else the message quotes from a value or from
-  the text read, which may be any string: a key, a keyword, a tag or a unit, a
-  class's or a function's name, a source, a command-line option or argument,
-  and any other name or word which stands for itself. It is the string's
+  the text read, which may be any string: a key, a tag or a unit, a
+  stream's name, a source, a command-line option or argument, and any other name
+  or word which stands for itself. It is the string's
   content as a single-line string literal writes it in the compact form of the
   [canonical output
   syntax](../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax),
@@ -89,9 +91,10 @@ The two forms:
   `\u{...}` escape: `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` for the characters
   with escapes of their own, and a `\u{...}` escape for every other one, a C1
   control, `U+2028`, and `U+FEFF` among them. So a key of an escape character, a
-  C1 control, and an `a` is ``Duplicate key: `\e\u{9b}a`.``, in every format,
-  and a keyword given twice is ``Cannot give the keyword argument `\e\u{9b}a`
-  twice.`` in a message of FVAL1 and in a program alike.
+  C1 control, and an `a` is ``Duplicate key: `\e\u{9b}a`.``, in every format.
+  (Given twice as a keyword, which is a name, it is ``Cannot give the keyword
+  argument `"\e\u{9b}a"` twice.``, in a message of FVAL1 and in a program
+  alike.)
 
 What a message holds but does not quote is unchanged, but for the characters
 which are not graphic, which are in escapes there too. That is so of the path

@@ -70,3 +70,14 @@ describe('intOrIt()', () => {
     expect(MessageText.intOrIt(value)).toBe(expected);
   });
 });
+
+describe('listOfShown()', () => {
+  test.each`
+    texts                    | expected
+    ${['a']}                 | ${'`a`'}
+    ${['a', '"b c"']}        | ${'`a` and `"b c"`'}
+    ${['"\\n"', 'b', '...:']} | ${'`"\\n"`, `b`, and `...:`'}
+  `('$texts', ({ texts, expected }) => {
+    expect(MessageText.listOfShown(texts, 'and')).toBe(expected);
+  });
+});

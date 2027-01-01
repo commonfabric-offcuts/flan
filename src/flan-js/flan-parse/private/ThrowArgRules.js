@@ -1,6 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import { Throw } from '@this/flan-ast';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { ArgRules } from '#p/ArgRules';
 
@@ -53,13 +54,14 @@ export class ThrowArgRules extends ArgRules {
       return null;
     }
 
-    const names = [
-      ...BaseFabricValue.keysNotTaken(this.#wrongKeys),
+    const texts = [
+      ...BaseFabricValue.keysNotTaken(this.#wrongKeys)
+        .map((key) => IdentifierUtil.loneNameTextOf(key)),
       ...(this.#hadComputed ? ['(...):'] : []),
       ...(this.#hadSpread   ? ['...:']   : [])
     ];
 
-    return FlanSyntaxError.throwKeyword(names, this.#firstWrong.location);
+    return FlanSyntaxError.throwKeyword(texts, this.#firstWrong.location);
   }
 
   /**

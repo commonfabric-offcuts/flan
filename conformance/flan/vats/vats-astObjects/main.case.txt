@@ -41,7 +41,7 @@ $ flan places.flan
 $ flan literals.flan
 "At `body.value`: A `Literal` cannot hold a value of class `Function`."
 "At `body.value`: A `Literal` cannot hold a value of class `Iota`."
-"At `body.value`: A `Literal` cannot hold a value of class `a`b\\n`."
+"At `body.value`: A `Literal` cannot hold a value of class `\"a`b\\n\"`."
 "At `body.value[3][0]`: A `Literal` cannot hold a value of class `Function`."
 "At `body.value.b.c`: A `Literal` cannot hold a value of class `Function`."
 "At `body.value.a b\\n\\\"[0]`: A `Literal` cannot hold a value of class `Function`."

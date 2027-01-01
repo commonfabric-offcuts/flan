@@ -46,8 +46,9 @@ pub use identifier::{
 };
 pub use location::{LineCol, LineLocator, LineTally, Span, format_span_location};
 pub use message_text::{
-    content_of, content_of_string, is_non_graphic, list_of, lone_name_text_of_atom,
-    name_text_of_atom, visible_of, visible_of_string, visible_of_wtf8_bytes,
+    content_of, content_of_string, is_non_graphic, list_of, list_of_shown, lone_name_list_of,
+    lone_name_text_of_atom, name_text_of_atom, visible_of, visible_of_string,
+    visible_of_wtf8_bytes,
 };
 pub use sharing::shares_storage;
 pub use source_name::{SOURCE_PRELUDE, SOURCE_PROGRAM, SOURCE_STDIN, SOURCE_TEXT, source_entry};

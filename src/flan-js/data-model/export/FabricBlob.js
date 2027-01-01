@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { SliceSharing } from '#p/SliceSharing';
 import { Trees } from '#p/Trees';
@@ -875,7 +875,7 @@ export class FabricBlob extends BaseFabricValue {
     } else if (!(result instanceof FabricInt)) {
       throw FlanRuntimeError.methodFunctionResult(
         'map', expected,
-        `a value of class \`${MessageText.contentOf(result.className)}\``);
+        `a value of class \`${IdentifierUtil.loneNameTextOf(result.className)}\``);
     }
 
     const value = result.value;

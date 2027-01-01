@@ -7,7 +7,7 @@ import {
 } from '@this/error';
 import { Call, Throw } from '@this/flan-ast';
 import { FabricBreaker, FabricError } from '@this/std-core';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { Frames } from '#p/Frames';
 
@@ -427,7 +427,7 @@ export class ErrorValues {
    * @returns {string} The description.
    */
   static #describe(value) {
-    return `a value of class \`${MessageText.contentOf(value.className)}\``;
+    return `a value of class \`${IdentifierUtil.loneNameTextOf(value.className)}\``;
   }
 
   static {
