@@ -188,11 +188,13 @@ named, with no attribution of its own.
   Fabric [`labs`](https://github.com/commonfabric/labs) project". After that,
   just `labs` is enough. The rule is for documentation files only: in a source
   file, including its doc comments, just `labs` is enough throughout.
-* The specification of the data model is from `labs`, and is cited by its copy
-  in the [archive](../../archive/README.md). A documentation file names a
-  document of it by its file name, as a link to the copy, and links each section
-  which it cites to its heading there, so that the link check verifies both. A
-  source file gives the copy's path from the top of the project.
+* The specification of the data model is [from
+  `labs`](../flan/values.md#where-the-model-comes-from), and is cited by its
+  copy in the [archive](../../archive/README.md), never as `labs` has it now. A
+  documentation file names a document of it by its file name, as a link to the
+  copy, and links each section which it cites to its heading there, so that the
+  link check verifies both. A source file gives the copy's path from the top of
+  the project.
 * If a documentation file is named for something in code, the file's name has
   that name's case and style (`IfAst.md`), as the coding guidelines'
   [naming](./coding-guidelines/README.md#naming) rule states.

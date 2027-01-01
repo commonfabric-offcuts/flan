@@ -121,21 +121,22 @@ To build it and try it yourself, see the
   test tooling (`src/tester`), and the editor tooling (`src/editors`), with
   Tree-sitter grammars for Flan, FVAL1, and the conformance case files, and a
   Zed extension.
-* [`archive`](./archive): copies of the specification of the data model, and of
-  its conformance fixtures, from the Common Fabric
-  [`labs`](https://github.com/commonfabric/labs) project.
+* [`archive`](./archive): copies of the specification of the data model, which
+  is this project's canonical reference for it, and of its conformance fixtures,
+  from the Common Fabric [`labs`](https://github.com/commonfabric/labs) project.
 
 ## References
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project: the
-  source of the data model, the FVJ1 wire format
+  [source of the data model](./docs/flan/values.md#where-the-model-comes-from),
+  the FVJ1 wire format
   ([`3-json-encoding.md`](./archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md)),
   the hash byte format
   ([`2-hash-byte-format.md`](./archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md)),
   and the conformance fixtures this project imports;
   [`1-fabric-values.md`](./archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md)
   defines the values themselves. Those three documents are copies, in the
-  [archive](./archive/README.md).
+  [archive](./archive/README.md), and the copies are what this project follows.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv) (Dan Bornstein): the
   source of this project's code style, package layout, lint configuration,
   and checked-in `npm` lockfiles.

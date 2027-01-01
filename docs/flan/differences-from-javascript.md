@@ -32,12 +32,10 @@ refer to them by name:
   value somewhere later. JavaScript's leniencies (implicit conversions,
   truthiness, `undefined` for what is missing) are the kind of thing it rules
   out.
-* **Values are data.** Flan's values are those of the
-  [data model](./values.md), which it shares with the Common
-  Fabric [`labs`](https://github.com/commonfabric/labs) project: a value is
-  its content, which every format writes and reads back, and two values
-  with the same content are equal and have the same hash. What has identity
-  is apart from data, as an [identity-bearing
+* **Values are data.** Flan's values are those of its [data model](./values.md):
+  a value is its content, which every format writes and reads back, and two
+  values with the same content are equal and have the same hash. What has
+  identity is apart from data, as an [identity-bearing
   object](./values.md#identity-bearing-objects).
 * **Object capabilities.** Flan and its runtime are founded on the E language
   and the object-capability model (see the [references](./README.md#references)
