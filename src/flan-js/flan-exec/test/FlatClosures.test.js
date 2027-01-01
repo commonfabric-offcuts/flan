@@ -114,19 +114,19 @@ describe('flat closures', () => {
     expect(toJs(result)).toStrictEqual([13n, 80n, 10n]);
   });
 
-  test('captures self-reference in named and anonymous function expressions', () => {
+  test('captures self-reference in function expressions', () => {
     const result = run(`
       const makeNamed = fn self(n) {
         if (n <= 0) { return 0 }
         const step = fn () => self(n - 1)
         return n + step()
       }
-      const makeAnon = fn (n) {
+      const makeInStatement = fn self(n) {
         if (n <= 0) { return 0 }
-        fn step() => #ident("(anonymous)")(n - 1)
+        fn step() => self(n - 1)
         return n + step()
       }
-      => [makeNamed(5), makeAnon(4)]
+      => [makeNamed(5), makeInStatement(4)]
     `);
 
     expect(toJs(result)).toStrictEqual([15n, 10n]);

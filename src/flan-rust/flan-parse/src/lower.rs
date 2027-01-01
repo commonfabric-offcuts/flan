@@ -475,11 +475,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 stack.push(Work::PopScope);
                 stack.push(Work::Expr(&f.expr));
                 if binds_own_name {
-                    let own = f
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
-                    stack.push(Work::Bind(own));
+                    stack.extend(f.name.clone().map(Work::Bind));
                 }
                 for a in &f.args {
                     if let Some(ref n) = a.name {
@@ -530,11 +526,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 for v in &c.instance_vars {
                     stack.push(Work::Bind(v.name.clone()));
                 }
-                let own = c
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
-                stack.push(Work::Bind(own));
+                stack.extend(c.name.clone().map(Work::Bind));
                 stack.push(Work::Bind(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(Work::Bind(FlanStringAtom::from(THIS_NAME)));
                 stack.push(Work::PushScope);

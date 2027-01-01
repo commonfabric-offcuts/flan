@@ -174,8 +174,8 @@ export class FabricObject extends BaseFabricValue {
 
   /**
    * @type {string} The name an anonymous function or class has: what its
-   * `get name` yields, and what an anonymous class's own body binds. Its
-   * `iota` has no name, so that its written form shows its sequence number.
+   * `get name` yields. No variable has it for that. Its `iota` has no name, so
+   * that its written form shows its sequence number.
    */
   static ANONYMOUS_NAME = '(anonymous)';
 

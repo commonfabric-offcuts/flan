@@ -826,14 +826,6 @@ impl CoreCheckGuard {
 }
 
 impl CoreFunction {
-    /// Returns the name which this function has in its own code, if it binds one there:
-    /// its `name`, or `"(anonymous)"` if it has none.
-    pub fn own_name(&self) -> FlanStringAtom {
-        self.name
-            .clone()
-            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
-    }
-
     /// Returns the inner [`CoreVarRef`] of this function's result guard, if any.
     pub fn result_guard_ref(&self) -> Option<&CoreVarRef> {
         self.result_guard
@@ -850,13 +842,6 @@ impl CoreFunction {
 }
 
 impl CoreClass {
-    /// Returns the class's own name, or `"(anonymous)"` for anonymous classes.
-    pub fn own_name(&self) -> FlanStringAtom {
-        self.name
-            .clone()
-            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
-    }
-
     /// Returns `true` if this class has any static variables, static methods,
     /// static helper functions, or a non-empty static constructor.
     pub fn has_statics(&self) -> bool {

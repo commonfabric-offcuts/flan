@@ -221,7 +221,7 @@ export class ClassRefs {
         return { viaKeyword: true };
       }
 
-      return (name === node.ownName) ? { viaKeyword: false } : null;
+      return (name === node.name) ? { viaKeyword: false } : null;
     };
   }
 

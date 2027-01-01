@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::core_ast::CoreProgram;
-use flan_ast::{BinaryOp, UnaryOp};
+use flan_ast::{BinaryOp, UnaryOp, shown_name_of};
 use flan_data_model::{FabricBlob, FabricChar, Problem, RuntimeError, Value};
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, Span};
 use num_bigint::BigInt;
@@ -5354,10 +5354,7 @@ impl<'a> Vm<'a> {
                 let super_entry = self.heap.user_class(uh.id);
                 method_table = super_entry.method_table.clone();
                 static_method_table = super_entry.static_method_table.clone();
-                let own_name = cc
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+                let own_name = shown_name_of(cc.name.as_ref());
                 // Check final instance method overrides first, then final static
                 // method overrides (matching `FabricUserClass` constructor order).
                 let mut cur_super = Some(uh.clone());
@@ -5438,10 +5435,7 @@ impl<'a> Vm<'a> {
             .iota_override
             .unwrap_or_else(|| (self.alloc_iota_id(), self.alloc_iota_id()));
 
-        let name = cc
-            .name
-            .clone()
-            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+        let name = shown_name_of(cc.name.as_ref());
         let iota_name = cc.name.clone();
         let mut meta_buf = FlanStringAtomBuf::new();
         meta_buf.push_str("metaclass ");

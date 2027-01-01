@@ -7,9 +7,8 @@ import { initsOf } from module:classes
 import { guardsOf, varRefNode } from module:nodes
 import { shownName } from module:problems
 import {
-  partsOf, startOf, USE_ORDER, walk, withNames
+  ownNameOf, partsOf, startOf, USE_ORDER, walk, withNames
 } from module:scopes
-import { ANONYMOUS_NAME } from module:specialNames
 import { markedMessage } from this:bindings
 
 ---
@@ -144,7 +143,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
     // What runs as the member class is made, in which its own name and those of
     // its static members are its own.
     const own     = expr.payload
-    const ownName = { (own[@name] ?? ANONYMOUS_NAME): true }
+    const ownName = ownNameOf(own)
     const statics = [...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])]
 
     fn messageOf(name, shown) :: ?String => ?(varsByName[name]?

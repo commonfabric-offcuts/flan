@@ -5457,7 +5457,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 let mut f_bound: Vec<FlanStringAtom> =
                     f.args.iter().filter_map(|a| a.name.clone()).collect();
                 if binds_own {
-                    f_bound.push(f.own_name());
+                    f_bound.extend(f.name.clone());
                 }
                 for n in &f_bound {
                     stack.push(Work::Unbind(n.clone()));
@@ -5480,8 +5480,8 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 let mut c_bound: Vec<FlanStringAtom> = vec![
                     FlanStringAtom::from(THIS_NAME),
                     FlanStringAtom::from(CLASS_NAME),
-                    c.own_name(),
                 ];
+                c_bound.extend(c.name.clone());
                 for v in &c.instance_vars {
                     c_bound.push(v.name.clone());
                 }

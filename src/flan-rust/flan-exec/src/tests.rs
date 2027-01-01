@@ -801,11 +801,12 @@ fn functions_closures_params_return_and_mutual_recursion() {
         Some("[false,false]")
     );
 
-    // Standalone named & anonymous self-recursion + closures over mutable `let` (promoted to Cell).
+    // Standalone self-recursion, and an outer variable of an anonymous function's `.name` + closures over mutable `let` (promoted to Cell).
     assert_eq!(
         eval_debug(
             "const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1)\n\
-             const anonFact = fn (n) => (n <= 1) ? 1 : n * #ident(\"(anonymous)\")(n - 1)\n\
+             const #ident(\"(anonymous)\") = fact\n\
+             const anonFact = fn (n) => #ident(\"(anonymous)\")(n)\n\
              => [fact(6), anonFact(6)]",
             ParseMode::Eval,
         )

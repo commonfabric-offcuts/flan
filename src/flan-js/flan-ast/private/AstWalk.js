@@ -160,10 +160,10 @@ export class AstWalk {
         // The names of a class's members, instance and static alike, are
         // all declared around its code (each is the one meaning of its name
         // in the class).
-        // The class's own name is bound in its code too (as a function's is
-        // in its expression): a class expression's only there.
+        // The class's own name, if it has one, is bound in its code too (as a
+        // function's is in its expression): a class expression's only there.
         const inner = plus(() => [Class.THIS_NAME, Class.CLASS_NAME,
-          node.ownName,
+          ...((node.name === null) ? [] : [node.name]),
           ...node.instanceVars.map((/** @type {*} */ v) => v.name),
           ...node.instanceFuncs.map((/** @type {*} */ f) => f.name),
           ...node.staticVars.map((/** @type {*} */ v) => v.name),
@@ -229,16 +229,15 @@ export class AstWalk {
 
         // The declared arguments (but for a placeholder, which declares no
         // name),
-        // and the function's own name (`(anonymous)` for an anonymous one),
-        // are declared in its expression; a class's member, and a top-level
-        // program's function, declare no name of their own there.
+        // and the function's own name, if it binds one, are declared in its
+        // expression.
         let inner = null;
 
         if (shadow !== null) {
           const names = node.args.flatMap((/** @type {*} */ a) =>
             (a.name === null) ? [] : [a.name]);
 
-          if (node.bindsOwnName) {
+          if (node.ownName !== null) {
             names.push(node.ownName);
           }
 

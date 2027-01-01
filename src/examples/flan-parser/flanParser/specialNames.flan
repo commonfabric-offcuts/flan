@@ -34,9 +34,3 @@ The base of the name which an optional argument's value is bound to in the block
 it is made into. The text can write it only with `#ident(...)`.
 ---
 export const OPT_VALUE_NAME = "opt value"
-
----
-The name which a function or a class with none has in its own code. The text can
-write it only with `#ident(...)`.
----
-export const ANONYMOUS_NAME = @"(anonymous)"

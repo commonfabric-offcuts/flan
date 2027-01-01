@@ -142,8 +142,8 @@ import { SuperConstruction } from '#p/SuperConstruction';
  */
 export class ClassExec {
   /**
-   * @type {string} The class's name, which its own code binds: `(anonymous)`
-   * for an anonymous class.
+   * @type {string} The class's name, as its `.name` gives it: `(anonymous)` for
+   * an anonymous class.
    */
   #name;
 

@@ -573,8 +573,8 @@ The guard of a guard check within an expression is resolved in the expression's
 own scope, as a declaration's is in its, and is read each time the check is
 evaluated (`GuardCheckExec`).
 
-A standalone function expression (`fn f(x) => ...` or an anonymous function
-referring to `#ident("(anonymous)")`) binds its own name lazily: if its body
+A standalone function expression with a name (`fn f(x) => ...`) binds it lazily:
+if its body
 resolves its own name without an argument shadowing it, the translator reserves
 a slot in the function's `captures` array and `FunctionExec` stores the newly
 constructed `FabricFunction` there once when the closure is created.

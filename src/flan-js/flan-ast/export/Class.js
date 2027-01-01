@@ -1,5 +1,4 @@
-import { FabricBoolean, FabricObject, FabricPickle }
-  from '@this/data-model';
+import { FabricBoolean, FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -44,8 +43,7 @@ import { Function as FunctionNode } from '#x/Function';
  * to each other. Anywhere else it is a class expression, as a `Function` is
  * a function expression: evaluated where it stands, to the class, its name
  * (if any) bound in its own code only. A class with no name (a class
- * expression's may be omitted) is named `(anonymous)` (see {@link
- * #ownName}). Its members:
+ * expression's may be omitted) binds none. Its members:
  *
  * * Its instance variables (`instanceVars`), the `const` and `let`
  *   declarations of its body: the state every object of the class has,
@@ -417,17 +415,12 @@ export class Class extends FabricPickle {
     return 'class';
   }
 
-  /** @returns {?string} The name, or `null` for an anonymous class. */
+  /**
+   * @returns {?string} The name, which the class's own code binds to it; or
+   * `null` for an anonymous class, whose code binds none.
+   */
   get name() {
     return this.#name;
-  }
-
-  /**
-   * @returns {string} The name the class has, and its own code binds: its
-   * `name`, or `(anonymous)` for an anonymous class.
-   */
-  get ownName() {
-    return this.#name ?? FabricObject.ANONYMOUS_NAME;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */

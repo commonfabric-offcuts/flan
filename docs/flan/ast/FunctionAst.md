@@ -24,8 +24,8 @@ if the call gives it. A `VarRef` of an `opt` or an `optKeyword` one which the
 call does not give produces `void`. A `keywordRest` one is bound to a record of
 the keyword arguments of no `key` among its `args`, empty if there are none. A
 placeholder, with no `name`, takes what one of its kind takes, and binds
-nothing. The function itself is bound in that scope too, under its `name`, or
-`(anonymous)` if it has none. The exceptions are a class's member (see
+nothing. The function itself is bound in that scope too, under its `name`, if it
+has one. The exceptions are a class's member (see
 [`Class`](./ClassAst.md)) and a top-level program's function (see
 [`Program`](./ProgramAst.md)), which bind no name of their own. A call with too
 few positional arguments, or with too many and no `rest` argument, is a runtime
