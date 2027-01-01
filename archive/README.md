@@ -11,9 +11,11 @@ mistakes included. The project's checks of its own documentation leave them out.
 ## `labs/`
 
 From the Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
-the specification of its data model, which is this project's too; the fixtures
-by which an implementation of FVJ1 or of FID1 can be checked; and a document on
-arrays with holes, which this project's arrays follow.
+the specification of the Fabric value model, which is this project's [canonical
+reference](../docs/flan/values.md#where-the-model-comes-from) for its data
+model, and not what `labs` itself has now; the fixtures by which an
+implementation of FVJ1 or of FID1 can be checked; and a document on arrays with
+holes, which this project's arrays follow.
 
 Every file is as it was at commit
 [`0038f47fce3bf14f2f4ca7d244e632d51051ef65`](https://github.com/commonfabric/labs/tree/0038f47fce3bf14f2f4ca7d244e632d51051ef65),
@@ -22,6 +24,10 @@ the last commit before the specification and the document on arrays were moved
 out of the project's active documents, to `docs/history/specs/`, by
 [`08fa7a23e2429f3653839c5113b3d929d7bd41d8`](https://github.com/commonfabric/labs/commit/08fa7a23e2429f3653839c5113b3d929d7bd41d8).
 That commit left the fixtures where they were.
+
+A path into code, in any of these documents, is into the tree of that commit,
+such as
+[`runtime/runner/src/traverse.ts`](https://github.com/commonfabric/labs/blob/0038f47fce3bf14f2f4ca7d244e632d51051ef65/runtime/runner/src/traverse.ts).
 
 * [`docs/specs/space-model-formal-spec/`](./labs/docs/specs/space-model-formal-spec/README.md):
   the specification.

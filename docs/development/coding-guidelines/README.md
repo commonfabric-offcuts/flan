@@ -90,8 +90,7 @@ settled that way, the `lactoserv` form stands.
   of
   [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md))
   without stating its JSON form, and the `labs` decoder checks the number's
-  value, so that it accepts those three. The rule here anticipates a change to
-  the specification.
+  value, so that it accepts those three.
 
 ## Priorities
 
