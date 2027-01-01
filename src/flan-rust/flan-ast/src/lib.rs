@@ -34,9 +34,9 @@ pub fn shown_name_of(name: Option<&FlanStringAtom>) -> FlanStringAtom {
         .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
 }
 
-/// Formats a name of a variable, of any kind, as a message shows it where it says what the name is
-/// of, or where only a name can be meant: as it is, if a program can write it so, and otherwise as a
-/// string literal (`VarRef.variableTextOf`).
+/// Formats a name of a variable, of any kind, as a message shows it where the message says what
+/// kind of thing it names, or where only a name can be meant: as it is, if a program can write it
+/// so, and otherwise as a string literal (`VarRef.variableTextOf`).
 pub fn variable_text_of(name: &FlanStringAtom) -> String {
     match name.as_ascii() {
         Some(THIS_NAME) => return "this".to_string(),
@@ -52,7 +52,7 @@ pub fn variable_text_of(name: &FlanStringAtom) -> String {
 }
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`), for a message's text of a
-/// program. Where a message says what the name is of, [`variable_text_of`] gives its text.
+/// program. Where a message has the name alone, [`variable_text_of`] gives its text.
 pub fn reference_text_of(name: &FlanStringAtom) -> String {
     if let Some(s) = name.as_ascii() {
         if is_identifier(s) && !is_reserved_word(s) {

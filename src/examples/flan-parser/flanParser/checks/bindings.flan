@@ -35,8 +35,10 @@ export fn checkOwnUses(program :: Pickle) :: void {
       const name = payload[@name]
 
       if (pending[name]? && !item[@scope][name]?) {
+        const shown = shownVariable(name.string)
+
         stop(
-          `Cannot use $`${shownVariable(name.string)}$` in its own declaration.`,
+          `Cannot use $`${shown}$` in its own declaration.`,
           ?startOf(node, ?item[@start]))
       }
     } else if ((tag == @core.flan.ast.Block@1) && payload[@vars]?) {

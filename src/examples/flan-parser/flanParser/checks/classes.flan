@@ -537,8 +537,8 @@ class ClassChecker {
               && !(mayMake && code[@isMaker]? && !item[@state]?)) {
             stop(
               ```
-                Cannot ${before} ${words[name]} `${shownVariable(name.string)}` \
-                ${after}.
+                Cannot ${before} ${words[name]} \
+                `${shownVariable(name.string)}` ${after}.
                 -```,
               startOf(node))
           }

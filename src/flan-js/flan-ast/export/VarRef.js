@@ -111,15 +111,14 @@ export class VarRef extends FabricPickle {
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
    * identifier which is not a reserved word); for the name which `this` or
-   * `class` refers to, the word (see {@link #REFERENCE_WORDS}); for the
-   * name a `block` binds its breaker under, `break <name>`, the form
-   * `breaker <name>`; and
-   * otherwise the `#ident("<name>")` form (as for the names loops and
+   * `class` refers to, the word (see {@link #REFERENCE_WORDS}); for the name a
+   * `block` binds its breaker under, `break <name>`, the form `breaker <name>`;
+   * and otherwise the `#ident("<name>")` form (as for the names loops and
    * functions bind theirs under, `break break` and the like), its string
    * literal's content as a message shows a string's
    * (`MessageText.contentOf()`). It is for a message's text of a program, and
-   * is how a doc comment's `* args:` names an argument. Where a message says
-   * what the name is of, {@link #variableTextOf} gives its text.
+   * is how a doc comment's `* args:` names an argument. Where a message has the
+   * name alone, {@link #variableTextOf} gives its text.
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -157,13 +156,14 @@ export class VarRef extends FabricPickle {
 
   /**
    * Gets the text of a name of a variable (of any kind, a namespace's and a
-   * named block's included) as a message shows it where it says what the name
-   * is of, or where only a name can be meant: the name itself where that is a
-   * reference to the variable; for the name which `this` or `class` refers to,
-   * the word; for the name a `block` binds its breaker under, the form
-   * `breaker <name>`, as a program writes it; and otherwise a string literal
-   * (`"a b"`), its content as a message shows a string's. A reserved word is in
-   * a string literal too, as by itself it would be read as the word.
+   * named block's included) as a message shows it where the message says what
+   * kind of thing it names, or where only a name can be meant: the name itself
+   * where that is a reference to the variable; for the name which `this` or
+   * `class` refers to, the word; for the name a `block` binds its breaker
+   * under, the form `breaker <name>`, as a program writes it; and otherwise a
+   * string literal (`"a b"`), its content as a message shows a string's. A
+   * reserved word is in a string literal too, as by itself it would be read as
+   * the word.
    *
    * @param {string} name The name.
    * @returns {string} The text.

@@ -57,13 +57,15 @@ The two forms:
     the value.``
   * A name of a variable of any kind, or of a method or a getter. An identifier
     is shown as it is. Any other name has one of two forms:
-    * A string literal, where what is between the backticks is the name alone
-      (``Unused variable `"a b"`: ...``, ``Cannot declare `"a b"` twice.``), and
-      for each name of a dotted one (``Cannot assign to import
-      `"a b"."x y"`.``) and the name in a call (`` `."get length"()` ``). A
-      name which is a [reserved word](./grammar.md#reserved-words) is shown so
-      too, but for one after a `.`, where a program may write the word as it is:
-      ``Unbound variable: `"import"`.``, `` `.import()` ``.
+    * A string literal, where the name is alone between the backticks. So it is
+      where the message says what kind of thing it names (``Unused function
+      `"a b"`: ...``), or where only a name can be meant (``Cannot declare
+      `"a b"` twice.``). So too is each name of a dotted one (``Cannot assign to
+      import `"a b"."x y"`.``), and the name in a call
+      (`` `."get length"()` ``). A name which is a [reserved
+      word](./grammar.md#reserved-words) is also shown so, but for one after a
+      `.`, where a program may write the word as it is: ``Unbound variable:
+      `"import"`.``, `` `.import()` ``.
     * The `#ident(...)` form, for a variable in the text of a program: what is
       between the backticks is more of the program than the name (`` `block
       #ident("a b")` ``), or is what is to be written in one. So a message can

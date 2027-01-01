@@ -1032,8 +1032,8 @@ export class Parser {
     if (use? && (use >= found[@since])) {
       stop(
         ```
-          Cannot declare `${shownVariable(name.string)}`: it is used above as a \
-          namespace.
+          Cannot declare `${shownVariable(name.string)}`: it is used above as \
+          a namespace.
           -```,
         nameStart)
     }
@@ -2409,7 +2409,8 @@ export class Parser {
   * args:
     * assigned: A record of the `kind` of thing which the assignment's name is
       bound by, or `@unbound`; its `name`, and how that is `shown`; where the
-      assignment is, its `start`; and the token of the `mark` after its `=`, if it has one.
+      assignment is, its `start`; and the token of the `mark` after its `=`, if
+      it has one.
   ---
   fn checkAssigned(assigned :: Record) :: void {
     const kind  = assigned[@kind]
@@ -2421,8 +2422,9 @@ export class Parser {
       stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
     } else if (kind == @const) {
       // It is shown as the text which declares it begins.
-      stop(
-        `Cannot assign to $`const ${shownName(assigned[@name].string)}$`.`, start)
+      const text = shownName(assigned[@name].string)
+
+      stop(`Cannot assign to $`const ${text}$`.`, start)
     } else if (BOUND_KINDS[kind]?) {
       stop(`Cannot assign to ${BOUND_KINDS[kind]} $`${shown}$`.`, start)
     } else if (mark? && (kind != @optLet)) {

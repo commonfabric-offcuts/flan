@@ -187,9 +187,9 @@ export fn shownLone(name :: String) :: String => (
   isReserved(name) ? `"${name}"` : shownMember(name))
 
 ---
-Shows a name of a variable, of any kind, where a message says what the name is
-of, or where only a name can be meant: as it is, if a program can write it so,
-and otherwise as a string.
+Shows a name of a variable, of any kind, where a message says what kind of thing
+it names, or where only a name can be meant: as it is, if a program can write it
+so, and otherwise as a string.
 
 * args:
   * name: The name.
