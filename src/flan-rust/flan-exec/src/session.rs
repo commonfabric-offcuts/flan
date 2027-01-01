@@ -46,6 +46,7 @@ use crate::streams::{ByteSource, FileOpener, FileSystemHandle, InputStreamHandle
 use crate::streams::{EmptyByteSource, NoFileOpener};
 use crate::system_iotas;
 use crate::system_modules;
+use crate::vat_calls::HeldOutput;
 use crate::vat_crossing::{
     VatMakeStep, advance_vat_make, begin_vat_make, end_all_children_of, end_vat_tree,
     finish_vat_make,
@@ -552,6 +553,13 @@ impl Session {
     /// project, and have modules. Without this, the program has no such sources.
     pub fn set_project_host(&mut self, host: Rc<dyn ProjectHost>) {
         self.project_host = Some(host);
+    }
+
+    /// Notes what the host holds back output with. What is printed in a call into a vat
+    /// is then written out before the call returns. Without this, nothing tells the host
+    /// when that is.
+    pub fn set_held_output(&mut self, held: Rc<dyn HeldOutput>) {
+        self.vats.held_output = Some(held);
     }
 
     /// Configures an optional cooperative interrupt source polled during

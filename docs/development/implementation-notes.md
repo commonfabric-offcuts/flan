@@ -853,6 +853,20 @@ program it arose, as the program's own run would have located it. A host which
 calls a vat from JS does the same through `VatHandle#init()` and
 `FabricForwarder#forward()`, as `SystemFlan.runProgram()` does.
 
+`flan` holds back what its program prints to `stdout`, and writes it in batches,
+but what is printed in a call into a vat is [written out before the call
+returns](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail-among-vats).
+What holds the text (`OutputBuffer` in the JS, `StandardStreams` of `flan-host`
+in the Rust) notes that for the call as the first text is printed in it, so that
+at the end of any other call, there is only that to look at. It keeps the text of
+a caller apart from that of a call which the caller made, since a failure to
+write the one is the caller's, which raises it at the end of the call. Text isn't
+kept with whose it is any longer than until the next write. `fviMain` calls the
+user's program's vat for each value, too, and that prints the result, but those
+calls are the tool's own, so nothing is written out at their ends. A program
+which `fvi` runs can make no vats. So `fvi` doesn't tell its `OutputBuffer` of
+any calls, nor its session of its `StandardStreams`.
+
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, from `core:base`, and `intrinsics`, which is not an import but the

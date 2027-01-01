@@ -30,6 +30,7 @@ mod system_modules;
 mod templates;
 #[cfg(test)]
 mod tests;
+mod vat_calls;
 mod vat_code;
 mod vat_crossing;
 mod vats;
@@ -60,6 +61,9 @@ pub use streams::{
     ByteSource, EmptyByteSource, FileKind, FileOpenError, FileOpener, FileSystemHandle,
     InputStreamHandle, IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation,
     StreamMarkHandle, StreamReadError,
+};
+pub use vat_calls::{
+    CallId, HeldOutput, current_call, note_output, note_output_of_call_from, running_call_of,
 };
 pub use vats::{ForwarderHandle, LoaderHandle, VatId, VatObjHandle, VatsHandle};
 

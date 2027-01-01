@@ -9,6 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use flan_data_model::{FabricPickle, Problem, RuntimeError};
@@ -19,6 +20,7 @@ use crate::runtime_value::{ClassObject, IotaObject, RawStackFrame, RuntimeValue}
 use crate::streams::FileSystemHandle;
 use crate::system_iotas;
 use crate::system_modules::ModuleLibrary;
+use crate::vat_calls::HeldOutput;
 use crate::vat_code::VatCode;
 
 /// Strictly monotonic identifier of a vat within one host run.
@@ -1035,6 +1037,8 @@ pub(crate) struct VatTable {
     /// Number of ended vats currently still in `vats` (used for O(1) skip of
     /// ended-vat reachability tracking when no vats have ended).
     ended_vat_count: usize,
+    /// What the host holds back output with, if it does.
+    pub(crate) held_output: Option<Rc<dyn HeldOutput>>,
 }
 
 impl VatTable {
@@ -1078,6 +1082,7 @@ impl VatTable {
             module_library: ModuleLibrary::embedded(),
             remade_origin: HashMap::new(),
             ended_vat_count: 0,
+            held_output: None,
         }
     }
 

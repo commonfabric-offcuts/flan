@@ -44,6 +44,7 @@ use crate::heap::{
 use crate::higher_order::{
     Visiting, check_string_map_utf16_bound, expect_filter_bool, expect_map_byte, expect_map_char,
 };
+use crate::io_failure::io_failed;
 use crate::methods::{
     arg_wrong_class, array_get, array_len, array_size, builtin_as, builtin_binary, builtin_getter,
     builtin_index, builtin_method, builtin_unary, check_allowed_keywords, check_no_keywords,
@@ -55,7 +56,8 @@ use crate::program_modules::{LoadedModule, bound_values, path_of};
 use crate::runtime_array::{ArrayView, RuntimeArrayBuilder};
 use crate::runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, ErrorStack, HostFnContext,
-    HostFnHandle, RawStackFrame, RuntimeRecordBuilder, RuntimeValue, validate_stack_array,
+    HostFnHandle, RawStackFrame, RuntimeRecordBuilder, RuntimeValue, StreamWriteError,
+    validate_stack_array,
 };
 use crate::session::{EvalError, InterruptSource};
 use crate::site::Site;
@@ -71,12 +73,13 @@ use crate::templates::{
     ArraySpec, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
     push_checked_utf16, render_value_by_directive, sep_before,
 };
+use crate::vat_calls::{begin_call, end_call};
 use crate::vat_code::{ReadyProgram, VatCode, check_loader_call, exports_args};
 use crate::vat_crossing::{
     InternalCrossing, VatImportStep, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make,
     check_grant, cross_args, cross_value, end_all_children_of, end_vat_tree, file_system_for,
-    hand_over_vat, make_vat_blocked_error, make_vat_ended_error, make_vat_not_made_error,
-    ready_vat, step_vat_import_binding,
+    hand_over_vat, make_error_of_call, make_vat_blocked_error, make_vat_ended_error,
+    make_vat_not_made_error, ready_vat, step_vat_import_binding,
 };
 use crate::vats::{
     ForwarderHandle, IdentityKey, LoaderHandle, VatEnding, VatId, VatInitState, VatObjHandle,
@@ -4598,6 +4601,7 @@ impl<'a> Vm<'a> {
         self.vats.set_blocked(caller_vat, true);
         self.current_vat = callee_vat;
         self.handlers += 1;
+        begin_call();
         // The call may be of a built-in method, and nothing else checks for an interrupt then.
         let result = self.check_interrupt().and_then(|()| call(self));
         let result = result.map_err(|stop| match stop {
@@ -4614,12 +4618,18 @@ impl<'a> Vm<'a> {
             other => self.settle(other),
         });
         self.handlers -= 1;
+        let has_output = end_call();
         self.vat_calls.pop();
         self.current_vat = caller_vat;
         self.vats.set_blocked(caller_vat, false);
         match result {
             Ok(_) if self.vats.is_ended(caller_vat) => Err(Stop::EndedVat(Box::new(None))),
-            Ok(val) => Ok(val.map(|v| cross_value(&v, callee_vat, caller_vat, self.vats, None))),
+            Ok(val) => {
+                if has_output {
+                    self.write_out_after_call(method_name, call_site, built_ins)?;
+                }
+                Ok(val.map(|v| cross_value(&v, callee_vat, caller_vat, self.vats, None)))
+            }
             Err(Stop::Raised(mut raised)) => {
                 if built_ins.is_callback || built_ins.is_implicit_guard {
                     raised.built_ins = built_ins.for_call.clone();
@@ -4631,6 +4641,32 @@ impl<'a> Vm<'a> {
                 Err(self.cross_stop(stop, callee_vat, is_init, method_name, call_site, built_ins))
             }
         }
+    }
+
+    /// Writes out what was printed in a call which the current vat made into another, and is still
+    /// held back. A failure to write it is an error of the current vat's, as that of a call into a
+    /// vat which is blocked is.
+    fn write_out_after_call(
+        &mut self,
+        method_name: &BuiltInName,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Result<(), Stop> {
+        let Some(held) = self.vats.held_output.clone() else {
+            return Ok(());
+        };
+        Err(match held.write_out() {
+            Ok(()) => return Ok(()),
+            Err(StreamWriteError::ReaderGone) => EvalError::ReaderGone.into(),
+            Err(StreamWriteError::Interrupted) => EvalError::Interrupted.into(),
+            Err(StreamWriteError::Failed { target, code }) => {
+                let error = io_failed("write", code, target);
+                let frames = built_ins.of_vat_call(method_name.clone(), call_site);
+                let stack = self.capture_stack(Some(self.span_at(call_site)), frames);
+                let problem = error.problem().clone();
+                Stop::Error(make_error_of_call(self.current_vat, problem, stack))
+            }
+        })
     }
 
     /// Returns what it means in the current vat that a call into another stopped by `stop`.

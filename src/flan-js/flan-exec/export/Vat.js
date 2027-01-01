@@ -7,6 +7,7 @@ import { Environment } from '#p/Environment';
 import { ErrorValues } from '#p/ErrorValues';
 import { FlanModules } from '#p/FlanModules';
 import { FlanRuntime } from '#p/FlanRuntime';
+import { Frames } from '#p/Frames';
 import { IotaPlan } from '#p/IotaPlan';
 import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
@@ -347,6 +348,17 @@ export class Vat {
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
+
+  /**
+   * Gets the innermost call into a vat which is being evaluated.
+   * Internal: for a tool's `OutputBuffer` only, which has to know in which call
+   * each text it holds was printed.
+   *
+   * @returns {?import('#p/Frames').VatCall} The call, or `null` for none.
+   */
+  static currentCall() {
+    return Frames.state.vatCall;
+  }
 
   /**
    * Calls a method of a value, as a program's call of it does (`x.m(...)`):

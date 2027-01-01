@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::io::{self, IsTerminal};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use flan::exec::{ByteSource, EmptyByteSource};
@@ -170,7 +171,7 @@ pub fn make_session(
     argv: Vec<String>,
     env: BTreeMap<String, String>,
 ) -> Session {
-    Session::with_grants(make_host_grants(
+    let mut session = Session::with_grants(make_host_grants(
         stdin_is_tty,
         stdin_closed,
         stdout_facts,
@@ -180,5 +181,7 @@ pub fn make_session(
         args,
         argv,
         env,
-    ))
+    ));
+    session.set_held_output(Rc::new(streams.clone()));
+    session
 }

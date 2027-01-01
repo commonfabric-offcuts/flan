@@ -97,8 +97,10 @@ failure is the runtime error
 is the host's error code alone, such as `ENOSPC` or `EBADF`, located at the call
 which found it. `flan` and `fvi` write the standard output in batches, writing
 out what they hold back of it before each read and before anything else is
-written to either standard stream, and otherwise once it reaches a size which is
-not specified (see [`flan`](../../../../../docs/tools/flan.md#running) and
+written to either standard stream, before [a call into a vat in which something
+was printed](#writes-which-fail-among-vats) returns, and otherwise once it
+reaches a size which is not specified (see
+[`flan`](../../../../../docs/tools/flan.md#running) and
 [`fvi`](../../../../../docs/tools/fvi.md#reading-a-series-of-values-the-default)),
 so a failure of `stdout` may be found only at a later call: a later print to
 `stdout`, a print to `stderr`, or a read of `stdin` or of a file. What they
@@ -141,6 +143,51 @@ $ flan --eval 'while (true) { stdout.printStr("y\n") }' | head -n 1; echo "statu
 y
 status 141
 ```
+
+### Writes which fail among vats
+
+When a program makes [vats](../../../../../docs/flan/vats.md), several of them
+may print to the one standard output. A failure to write what one of them
+printed is an error in that vat, or of the call into it, and never in another
+vat which only happens to read or to print next:
+
+* **A call which gives a result.** If anything was printed in a call from one
+  vat into another, and is still held back, it is written out before the call
+  returns. If that fails, the call raises the `IoFailed` in the calling vat, in
+  place of giving its result, located at the call. All of the called vat's code
+  for the call has finished by then, so none of it can catch the error. The
+  called vat lives on, unless the call was its `.init()`, after which a vat [ends
+  if it fails](./Vat.flan#init).
+* **A call which raises an error of its own,** or which ends its vat. Nothing is
+  written out before it, and the error is the one which the call raises. What was
+  printed in the call, and is still held back, is the calling vat's from then on,
+  as if that vat had printed it.
+* **What the calling vat had printed** before it made the call, and is still held
+  back, may have to be written out during the call, because the called vat reads
+  something, say. The called vat observes nothing of it if that fails. The call
+  raises the `IoFailed` in place of giving its result, as above. If the call
+  raises another error, the calling vat's next print or read raises the
+  `IoFailed`, or else the end of the call which that vat is in, or of the program.
+
+Here a vat has finished its call by the time that what it printed can't be
+written. So its own `catch` catches nothing, and the one around the call does:
+
+```console
+$ flan --eval '
+const program = dataFormats.flanCode.parse("""
+  => fn () { try { stdout.printStr("x") } catch { stderr.printStr("inside\\n") } }
+  """)
+const say = vats.make(program, grant: { :stderr, :stdout }).init()
+try { say() } catch { stderr.printStr("at the call\n") }
+' 1< /dev/null
+at the call
+```
+
+A call in which nothing is printed writes nothing out at its end, and what its
+caller had printed before may still be held back after it. Each call in which
+something is printed has a write of its own. So a program which prints a little
+in each of very many calls into vats takes longer than one which prints the same
+in one vat.
 
 ## Closing a standard stream
 

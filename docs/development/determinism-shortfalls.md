@@ -115,7 +115,8 @@ when it releases each mark.
 
 `flan` and `fvi` hold back the text written to `stdout` and write it out in
 batches: before each read, before anything else is written to either standard
-stream, and at the end of the run, as [writes which
+stream, before a call into a vat in which something was printed returns, and at
+the end of the run, as [writes which
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
 states; and otherwise, as the manual leaves to the implementation, once it
 reaches a size. That is 65,536 bytes of UTF-8 in both the JS (the limit of the
@@ -137,6 +138,12 @@ A value which is written as it is made (with `incrementalWrites: true`, or as
 text, and so the same goes for where one ends and the next begins. In both, each
 but the last is as many characters as fit in 65,536 bytes of UTF-8
 (`TextBatcher`, in `@this/output`, and `IncrementalTextSink`, in `flan-exec`).
+
+Only the vat which printed the text observes this, or the one which called it,
+and not another whose reads or prints have the text written out. What is printed
+in a call into a vat is written out by the time the call returns, as the manual
+specifies, so a call which prints less than the size above always fails at its
+end.
 
 A write which finds the reader gone (the host's `EPIPE`) is not a shortfall: it
 ends the run at once, quietly, with status 141, so no code sees which call

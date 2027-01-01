@@ -351,11 +351,13 @@ export class VatSides {
     const iotaFactory = state.iotaFactory;
     const vatCall     = state.vatCall;
     const isChecking  = state.isCheckingArg;
+    const call        =
+      { side: originSide, outer: vatCall, held: null, isDone: false };
 
     state.top           = null;
     state.callSite      = null;
     state.iotaFactory   = originSide.iotaFactory;
-    state.vatCall       = { side: originSide, outer: vatCall };
+    state.vatCall       = call;
     state.isCheckingArg = false;
     callerSide.block();
 
@@ -386,6 +388,11 @@ export class VatSides {
       state.iotaFactory   = iotaFactory;
       state.vatCall       = vatCall;
       state.isCheckingArg = isChecking;
+      call.isDone         = true;
+    }
+
+    if (call.held !== null) {
+      VatSides.writeOut(call, callerSide);
     }
 
     return VatSides.resultFor(result, originSide, callerSide);
@@ -567,6 +574,39 @@ export class VatSides {
     }
 
     Frames.state.unsettled = null;
+  }
+
+  /**
+   * Writes out what was printed in a call into a vat and is still held back,
+   * once the call has come to its end with a result, and the calling vat's
+   * state is restored. A failure to write it is an error of the calling vat's,
+   * as that of a call into a vat which is blocked is. This does nothing for a
+   * call from a host, which writes out what is held itself, or from a vat which
+   * has ended.
+   *
+   * @param {VatCall} call The call, whose `held` is not `null`.
+   * @param {VatSide} callerSide The calling vat.
+   * @throws {*} Thrown if it can't be written: an `Error` of the problem
+   *   `IoFailed`.
+   */
+  static writeOut(call, callerSide) {
+    if (callerSide.isHost || callerSide.ended) {
+      return;
+    }
+
+    try {
+      call.held?.flush();
+    } catch (e) {
+      const problem = ((e instanceof FlanRuntimeError) && (e.value === null))
+        ? e.problem
+        : null;
+
+      throw (problem?.name === 'IoFailed')
+        ? new FabricError(SystemIotas.INTERNAL.makeIota(),
+          ErrorValues.problemValueOf(problem.name, problem.facts), null,
+          Frames.captureInBuiltIn()).carrier
+        : e;
+    }
   }
 
   /**

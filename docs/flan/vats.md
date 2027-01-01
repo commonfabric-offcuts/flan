@@ -425,6 +425,10 @@ leaves the vat as it was but for what was finished. Once the vat has its code:
   block has finished, with the frame of the built-in first. The `VatEnded` of a
   call through a forwarder which that vat has, for an object of a vat which has
   ended, is one of these.
+* A call in which the vat printed to `stdout` may raise `IoFailed` in the calling
+  vat once the vat's code for it has finished, as what was printed is written out
+  then (see [writes which fail among
+  vats](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail-among-vats)).
 * A call into a vat which is waiting on a call of its own is such an error of
   the calling vat's too, [`VatBlocked`](./errors.md#vatblocked) (see
   [below](#runs-are-synchronous)). If the vat has ended as it waited, the error
@@ -596,9 +600,10 @@ These are gaps in the specification, which it has yet to close:
   neither is what a later read of the stream gives (see [mixing
   reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
 * `flan` and `fvi` write the standard output in batches, and how large a batch
-  grows before it is written out is not specified, and so neither is which call
-  finds a failure in writing it, which code can catch (see [writes which
-  fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)).
+  grows before it is written out is not specified. So neither is which of a vat's
+  calls finds a failure in writing what the vat printed, which its code can
+  catch, though it is always that vat which finds it, or [the one which called
+  it](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail-among-vats).
 * Past one of an implementation's [FVJ1
   guarantees](../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.

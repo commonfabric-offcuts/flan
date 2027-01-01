@@ -1,4 +1,4 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { OutputBuffer } from '#x/OutputBuffer';
@@ -148,5 +148,153 @@ describe('flush()', () => {
     expect(buffer.byteLength).toBe(0);
     buffer.flush();
     expect(calls).toBe(1);
+  });
+});
+
+describe('calls into vats', () => {
+  /**
+   * Makes a buffer over a sink which fails while `state.isBad`, and functions
+   * which begin and end calls, as the evaluator does.
+   *
+   * @returns {object} The buffer, and the rest.
+   */
+  function withCalls() {
+    const flushed = [];
+    const state   = {
+      isBad: false, call: /** @type {*} */ (null), failures: 0
+    };
+    const buffer  = new OutputBuffer((text) => {
+      if (state.isBad) {
+        state.failures++;
+        throw new FlanRuntimeError(`Bad: ${text}`);
+      }
+
+      flushed.push(text);
+    }, 100, () => state.call);
+
+    const begin = () => {
+      state.call = { outer: state.call, held: null, isDone: false };
+      return state.call;
+    };
+    const end   = () => {
+      const call = state.call;
+
+      call.isDone = true;
+      state.call  = call.outer;
+
+      return call;
+    };
+
+    return { begin, buffer, end, flushed, state };
+  }
+
+  test('notes in a call that something is held only if it was printed there', () => {
+    const { begin, buffer, end } = withCalls();
+
+    buffer.write('a');
+    begin();
+    begin();
+    buffer.write('b');
+    expect(end().held).toBe(buffer);
+    expect(end().held).toBeNull();
+  });
+
+  test('writes all there is at once, after a call which printed', () => {
+    const { begin, buffer, end, flushed } = withCalls();
+
+    buffer.write('a');
+    begin();
+    buffer.write('b');
+    end();
+    buffer.flush();
+    expect(flushed).toStrictEqual(['ab']);
+  });
+
+  test('writes what was printed outside the call by itself, in one', () => {
+    const { begin, buffer, flushed } = withCalls();
+
+    buffer.write('a');
+    begin();
+    buffer.write('b');
+    begin();
+    buffer.write('c');
+    buffer.write('d');
+    buffer.flush();
+    expect(flushed).toStrictEqual(['a', 'b', 'cd']);
+  });
+
+  test('keeps a failure to write what was printed outside the call until it ends', () => {
+    const { begin, buffer, end, state } = withCalls();
+
+    begin();
+    buffer.write('a');
+    begin();
+    state.isBad = true;
+    buffer.flush();
+    expect(state.failures).toBe(1);
+    buffer.flush();
+
+    // The flush at the end of the inner call is of the text of the outer one.
+    expect(end().held).toBe(buffer);
+    expect(() => buffer.flush()).toThrow('Bad: a');
+    buffer.flush();
+    expect(state.failures).toBe(1);
+  });
+
+  test('throws a failure which was kept at the next write, if nothing flushed since', () => {
+    const { begin, buffer, end, flushed, state } = withCalls();
+
+    buffer.write('a');
+    begin();
+    state.isBad = true;
+    buffer.flush();
+    end();
+    state.isBad = false;
+    expect(() => buffer.write('b')).toThrow('Bad: a');
+    buffer.write('c');
+    buffer.flush();
+    expect(flushed).toStrictEqual(['c']);
+  });
+
+  test('throws a failure of the call\'s own text in it, having kept the other', () => {
+    const { begin, buffer, end, state } = withCalls();
+
+    buffer.write('a');
+    begin();
+    buffer.write('b');
+    state.isBad = true;
+    expect(() => buffer.flush()).toThrow('Bad: b');
+    end();
+    expect(() => buffer.flush()).toThrow('Bad: a');
+  });
+
+  test('takes the text of a call which is done as that of the one outside it', () => {
+    const { begin, buffer, end, flushed, state } = withCalls();
+
+    begin();
+    buffer.write('a');
+    begin();
+    buffer.write('b');
+    end();
+    // As where the inner call ended with an error, there is no flush here.
+    buffer.write('c');
+    state.isBad = true;
+    expect(() => buffer.flush()).toThrow('Bad: abc');
+    buffer.write('d');
+    end();
+    expect(() => buffer.flush()).toThrow('Bad: d');
+    expect(flushed).toStrictEqual([]);
+  });
+
+  test('flushes at the limit, whatever calls the text is of', () => {
+    const { begin, buffer, flushed } = withCalls();
+
+    buffer.write('a'.repeat(60));
+    begin();
+    buffer.write('b'.repeat(39));
+    expect(flushed).toStrictEqual([]);
+    buffer.write('c');
+    expect(flushed).toStrictEqual(['a'.repeat(60), `${'b'.repeat(39)}c`]);
+    expect(buffer.byteLength).toBe(0);
   });
 });
