@@ -433,8 +433,16 @@ Java's (_The Java Language Specification_, [section
 
 A `break` in the body or the `catch` of a `try` whose `finally` cannot complete
 normally does not end anything, since the `finally` ends the `try` in some other
-way first. A [`breaker`](#named-blocks-and-break) which is used as a value may
-be called at any time, so that use counts as a `break`.
+way first. But code which may run later, after the `try`, may still end
+something. So these count, even there:
+
+* A [`breaker`](#named-blocks-and-break) which is used as a value, since it may
+  be called at any time.
+* A `break` in a function, which may be called at any time.
+* A `break` in a class, but for one in what runs only as the class is made. That
+  is its superclass expression, and for a `final` class, its [static
+  initialization](./initialization.md#class-initialization). The static
+  initialization of any other class runs again as each class under it is made.
 
 Any other statement can complete normally:
 
