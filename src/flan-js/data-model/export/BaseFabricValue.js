@@ -162,6 +162,15 @@ export class BaseFabricValue {
   }
 
   /**
+   * @returns {boolean} Whether this value is what a value can be asked to
+   * convert to: a class, or a forwarder, which may stand for a class of another
+   * vat.
+   */
+  get isClassOrForwarder() {
+    return false;
+  }
+
+  /**
    * @returns {boolean} Whether this value is ready for use: `true`, but for
    * an object of a user-defined class whose construction is not complete
    * (see `FabricUserObject`).
@@ -619,10 +628,13 @@ export class BaseFabricValue {
    * overrides it, and so may a class a program defines for its objects
    * (see {@link BaseFabricValue.isDefaultMethod}).
    *
-   * @param {BaseFabricValue} cls_unused The class to convert to.
+   * @param {BaseFabricValue} cls The class to convert to, or a forwarder.
    * @returns {?BaseFabricValue} `null`, which is to say `void`.
+   * @throws {FlanRuntimeError} Thrown if `cls` is neither.
    */
-  ['_model_op as'](cls_unused) {
+  ['_model_op as'](cls) {
+    BaseFabricValue.typeNameOfTargetElseNull(cls);
+
     return null;
   }
 
@@ -1081,14 +1093,35 @@ export class BaseFabricValue {
   /**
    * Gets the type a class stands for, if it is the class of a type whose
    * values are not objects (as registered with `_prot_registerTypeClass()`):
-   * so a data type's class (`Int`) gives its type's name (`int`). This is how
-   * the data types' `op as` methods read a class target.
+   * so a data type's class (`Int`) gives its type's name (`int`).
    *
    * @param {*} cls The class, or any value.
    * @returns {?string} The type name, or `null` if `cls` is not such a class.
    */
   static typeNameOfClassElseNull(cls) {
     return BaseFabricValue.#typeNamesByClass.get(cls) ?? null;
+  }
+
+  /**
+   * Gets the type which a conversion is to, if it is to one whose values are
+   * not objects (see {@link BaseFabricValue.typeNameOfClassElseNull}). This is
+   * how the `op as` methods read and check their argument, the target.
+   *
+   * @param {BaseFabricValue} target The target.
+   * @returns {?string} The type name, or `null` if `target` is another class,
+   *   or a forwarder.
+   * @throws {FlanRuntimeError} Thrown if `target` is neither a class nor a
+   *   forwarder: the error of a call of the method `op as`.
+   */
+  static typeNameOfTargetElseNull(target) {
+    const result = BaseFabricValue.typeNameOfClassElseNull(target);
+
+    if ((result === null) && !target.isClassOrForwarder) {
+      throw FlanRuntimeError.methodArgClass(
+        'op as', 1, 'Class', target.className);
+    }
+
+    return result;
   }
 
   /**

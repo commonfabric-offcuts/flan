@@ -142,6 +142,24 @@ $ flan --eval "$(cat child.flan read.flan operators.flan)"
 --
 
 #
+# A built-in `op as` takes a forwarder, called by its name as by `as`, since it may
+# stand for a class of another vat. That goes for the far side of a forwarded
+# value too, where a class of this vat is a forwarder. What is neither a class
+# nor a forwarder is an error, unless the object's own method takes it.
+#
+
+$ flan --eval "$(cat child.flan read.flan asByName.flan)"
+[
+  @none,
+  @none,
+  @none,
+  @Here,
+  21,
+  "Argument 1 of `.\"op as\"()` must be a `Class`; got a value of class `Int`."
+]
+--
+
+#
 # A forwarder passed on to a third vat stands there for the object itself.
 #
 

@@ -750,7 +750,7 @@ export class FabricArray extends BaseFabricValue {
    *   three but an element does not fit it.
    */
   ['_model_op as'](cls) {
-    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+    switch (BaseFabricValue.typeNameOfTargetElseNull(cls)) {
       case 'blob':   return this.#asBlob();
       case 'record': return this.#asRecord();
       case 'string': return this.#asString();

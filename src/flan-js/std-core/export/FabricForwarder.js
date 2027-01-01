@@ -81,6 +81,11 @@ export class FabricForwarder extends FabricObject {
   // Instance members
   //
 
+  /** @override */
+  get isClassOrForwarder() {
+    return true;
+  }
+
   /** @returns {*} The vat the object this stands for is of. */
   get originSide() {
     return this.#originSide;

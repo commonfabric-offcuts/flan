@@ -1,10 +1,11 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-import { Class } from core:base
+import { Class, Forwarder } from core:base
 import { union } from core:guards
 
-const CharOrString = union(Char, String)
+const CharOrString     = union(Char, String)
+const ClassOrForwarder = union(Class, Forwarder)
 
 ---
 A `symbol`, a name used as a value, which stands for itself rather than for
@@ -185,11 +186,12 @@ export final class Symbol extends Value {
   ```
 
   * args:
-    * target: The class to convert to.
+    * target: The class to convert to, or a [forwarder](./Forwarder.flan) for a
+      class of another vat.
   * returns: Where `target` is `String`, the symbol's string. Where it is
     `Char`, the one code point. Otherwise `void`, since there is no conversion.
   ---
-  public "op as"(unused target :: Class) :: ?CharOrString {
+  public "op as"(unused target :: ClassOrForwarder) :: ?CharOrString {
     throw #core.DocSkeleton@1 {}
   }
 

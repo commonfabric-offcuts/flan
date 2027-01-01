@@ -1,6 +1,4 @@
-import {
-  FabricClass, FabricFloat, FabricInt, FabricSymbol
-} from '@this/data-model';
+import { FabricClass, FabricFloat, FabricInt } from '@this/data-model';
 
 describe('FabricFloat', () => {
   describe('the model method `op +`', () => {
@@ -168,8 +166,6 @@ describe('FabricFloat', () => {
 
       expect(float['_model_op as'](FabricClass.typeClassForNameElseNull('Float'))).toBe(null);
       expect(float['_model_op as'](FabricClass.typeClassForNameElseNull('String'))).toBe(null);
-      expect(float['_model_op as'](new FabricSymbol('int'))).toBe(null);
-      expect(float['_model_op as'](new FabricInt(1n))).toBe(null);
     });
   });
 });

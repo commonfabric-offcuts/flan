@@ -560,7 +560,7 @@ export class FabricString extends BaseFabricValue {
    *   this string is longer than a symbol's may be.
    */
   ['_model_op as'](cls) {
-    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+    switch (BaseFabricValue.typeNameOfTargetElseNull(cls)) {
       case 'array':  return this.#arrayOf(FabricString.#charAt);
       case 'char':   return FabricChar.forAs(this, this.text);
       case 'symbol': return new FabricSymbol(this.text);

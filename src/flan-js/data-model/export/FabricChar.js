@@ -119,7 +119,7 @@ export class FabricChar extends BaseFabricValue {
    *   answer.
    */
   ['_model_op as'](cls) {
-    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+    switch (BaseFabricValue.typeNameOfTargetElseNull(cls)) {
       case 'int': {
         return FabricChar.#intOf(this.#value);
       }

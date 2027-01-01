@@ -1,10 +1,11 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-import { Class } from core:base
-import { oneOf } from core:guards
+import { Class, Forwarder } from core:base
+import { oneOf, union } from core:guards
 
-const Ordering = oneOf(@"<", @"==", @">")
+const ClassOrForwarder = union(Class, Forwarder)
+const Ordering         = oneOf(@"<", @"==", @">")
 
 ---
 The class which every other class is under, so that every value is an instance
@@ -212,10 +213,11 @@ export class Any {
   ```
 
   * args:
-    * target: The class to convert to.
+    * target: The class to convert to, or a [forwarder](./Forwarder.flan) for a
+      class of another vat.
   * returns: The converted value, or `void` if there is no conversion.
   ---
-  public "op as"(unused target :: Class) {
+  public "op as"(unused target :: ClassOrForwarder) {
     throw #core.DocSkeleton@1 {}
   }
 }

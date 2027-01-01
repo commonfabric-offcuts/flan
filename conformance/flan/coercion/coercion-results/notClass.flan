@@ -1,0 +1,20 @@
+import { messageOf } from core:errors
+class Plain {}
+class Sub extends Plain {
+  public "op as"(cls) => super."op as"(cls) ?? @none
+}
+fn attempt(value, target) {
+  try {
+    value."op as"(target)
+    stdout.printStr(`${value.class.name}: no error\n`)
+  } catch (e) {
+    stdout.printStr(`${value.class.name}: ${messageOf(e)}\n`)
+  }
+}
+const values = [
+  null, true, 1, 1.5, #char("a"), "a", @a, #0x[01], [1], { a: 1 }, #a@1(1), #.m(),
+  #quant(a: 1), stdout, Int, messageOf, new Plain(), new Sub()
+]
+values.forEach(fn (-, value) { attempt(value, @Int) })
+const targets = [1, [Int], new Plain(), Int, Int.class, Plain]
+targets.forEach(fn (-, target) { attempt("a", target) })

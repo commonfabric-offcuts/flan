@@ -1,14 +1,15 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-import { Class } from core:base
+import { Class, Forwarder } from core:base
 import { arrayOf, from, union } from core:guards
 
-const Chars        = arrayOf(Char)
-const Converted    = union(Array, Char, Symbol)
-const Ints         = arrayOf(Int)
-const StringOrChar = union(String, Char)
-const Strings      = arrayOf(String)
+const Chars            = arrayOf(Char)
+const ClassOrForwarder = union(Class, Forwarder)
+const Converted        = union(Array, Char, Symbol)
+const Ints             = arrayOf(Int)
+const StringOrChar     = union(String, Char)
+const Strings          = arrayOf(String)
 
 ---
 Anything which can be called: a value with the method `op ()`. No class or union
@@ -972,13 +973,14 @@ export final class String extends Value {
   ```
 
   * args:
-    * target: The class to convert to.
+    * target: The class to convert to, or a [forwarder](./Forwarder.flan) for a
+      class of another vat.
   * returns: Where `target` is `Array`, the code points, in order, each a
     `char`. Where it is `Symbol`, the symbol whose string is this one. Where it
     is `Char`, the one code point. Otherwise `void`, since there is no
     conversion.
   ---
-  public "op as"(unused target :: Class) :: ?Converted {
+  public "op as"(unused target :: ClassOrForwarder) :: ?Converted {
     throw #core.DocSkeleton@1 {}
   }
 

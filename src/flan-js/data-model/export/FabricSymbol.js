@@ -81,7 +81,7 @@ export class FabricSymbol extends BaseFabricValue {
    *   this symbol's string is not one code point.
    */
   ['_model_op as'](cls) {
-    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+    switch (BaseFabricValue.typeNameOfTargetElseNull(cls)) {
       case 'char':   return FabricChar.forAs(this, this.#string);
       case 'string': return this['_model_get string']();
       default:       return null;

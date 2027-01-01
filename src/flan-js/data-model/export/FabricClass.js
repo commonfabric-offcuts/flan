@@ -113,6 +113,11 @@ export class FabricClass extends FabricObject {
     return FabricClass.classOf(this).#className;
   }
 
+  /** @override */
+  get isClassOrForwarder() {
+    return true;
+  }
+
   /** @returns {boolean} Whether this class is a metaclass. */
   get isMetaclass() {
     return this.#instance !== null;
