@@ -25,6 +25,7 @@ import { FabricLoader } from '#x/FabricLoader';
  *   loader: LoaderVat['loader'],
  *   endReasonElseNull: () => ?FabricPickle,
  *   end: () => void,
+ *   supervise: (supervisor: FabricObject, vat: FabricVat) => void,
  *   whenEnded: (listener: () => void) => void
  * }} VatHandle
  * The host side of a vat made by a `vats` object (see `FabricVats`). `init`
@@ -38,8 +39,9 @@ import { FabricLoader } from '#x/FabricLoader';
  * ended; `endReasonElseNull()` gives the problem which ended it, a pickle, or
  * `null` while it has not; `loader()` and `exportsOf()` are as for a
  * `LoaderVat`; `end()` ends it, if it has not ended, releasing what it holds;
- * and `whenEnded()` registers a function to call once it ends (at once, if it
- * has).
+ * `supervise()` gives it its supervisor, with the `Vat` which stands for it
+ * where that is told of it; and `whenEnded()` registers a function to call once
+ * it ends (at once, if it has).
  */
 
 /**

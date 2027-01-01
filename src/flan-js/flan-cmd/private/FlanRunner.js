@@ -684,6 +684,10 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
 
         stdout.writeValue(value, FlanRunner.#RESULT_FORMAT);
       }
+
+      // What there is to tell the program's own supervisors has waited for it
+      // to be done.
+      vat.deliverMessages();
     } catch (e) {
       const status = vat.exitStatusOf(e);
 
