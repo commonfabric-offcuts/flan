@@ -3,6 +3,8 @@
 //! Follows the manual's line-break rule: `\n`, `\r`, and `\r\n` each count as
 //! one line break, and columns are 1-based counts of Unicode code points.
 
+use std::borrow::Cow;
+use std::cell::RefCell;
 use std::fmt;
 
 use crate::flan_string::FlanStringAtom;
@@ -131,12 +133,14 @@ impl Default for LineTally {
 ///
 /// It goes through the text only as far as the places which it is asked for, and
 /// keeps the count at regular places on the way. So however many it is asked for, it
-/// goes through the text about once.
+/// goes through the text about once. If it's asked for none, it doesn't go through the
+/// text at all.
+#[derive(Clone, Debug)]
 pub struct LineLocator<'a> {
-    text: &'a str,
+    text: Cow<'a, str>,
     /// The byte offset and the count at each multiple of [`Self::MARK_SPACING`] code
     /// points after the start, as far as it has gone.
-    marks: Vec<(usize, LineTally)>,
+    marks: RefCell<Vec<(usize, LineTally)>>,
 }
 
 impl<'a> LineLocator<'a> {
@@ -145,10 +149,24 @@ impl<'a> LineLocator<'a> {
 
     /// Creates a locator of places in `text`.
     pub const fn new(text: &'a str) -> Self {
+        Self::of(Cow::Borrowed(text))
+    }
+
+    /// Creates a locator of places in `text`, which it keeps.
+    pub const fn of_owned(text: String) -> LineLocator<'static> {
+        LineLocator::of(Cow::Owned(text))
+    }
+
+    const fn of(text: Cow<'a, str>) -> Self {
         Self {
             text,
-            marks: Vec::new(),
+            marks: RefCell::new(Vec::new()),
         }
+    }
+
+    /// Returns the whole text.
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// Returns the 1-based line and column of the code point at `index`, or those of
@@ -156,22 +174,23 @@ impl<'a> LineLocator<'a> {
     ///
     /// A `\r\n` pair counts as one line break, matching [`LineTally`] and the
     /// manual's line-break rule.
-    pub fn position_of(&mut self, index: usize) -> LineCol {
+    pub fn position_of(&self, index: usize) -> LineCol {
         self.go_to(index).1.position()
     }
 
     /// Returns the text from the code point at `index` on, which is empty if it is
     /// past the end.
-    pub fn text_from(&mut self, index: usize) -> &'a str {
+    pub fn text_from(&self, index: usize) -> &str {
         &self.text[self.go_to(index).0..]
     }
 
     /// Returns the byte offset of a code point, and the count of what is before it.
-    fn go_to(&mut self, index: usize) -> (usize, LineTally) {
-        let count = (index / Self::MARK_SPACING).min(self.marks.len());
+    fn go_to(&self, index: usize) -> (usize, LineTally) {
+        let mut marks = self.marks.borrow_mut();
+        let count = (index / Self::MARK_SPACING).min(marks.len());
         let (mut offset, mut tally) = match count {
             0 => (0, LineTally::new()),
-            _ => self.marks[count - 1],
+            _ => marks[count - 1],
         };
         let mut at = count * Self::MARK_SPACING;
         for ch in self.text[offset..].chars() {
@@ -183,7 +202,7 @@ impl<'a> LineLocator<'a> {
             at += 1;
             // This is past the last mark, since it would have started from a later one.
             if at.is_multiple_of(Self::MARK_SPACING) {
-                self.marks.push((offset, tally));
+                marks.push((offset, tally));
             }
         }
         (offset, tally)
@@ -192,17 +211,17 @@ impl<'a> LineLocator<'a> {
 
 /// Formats a [`Span`] as an error location string, the path in it being the span's own.
 ///
-/// * With the `text` of the source which the span is in: `<path>:<line>:<column>` (or
+/// * With a `locator` of places in the text of the source which the span is in: `<path>:<line>:<column>` (or
 ///   `<line>:<column>` if the span has no path), plus `-<end_column>` on the same line or
 ///   `-<end_line>:<end_column>` across lines when `span.length` is `Some(n)` with `n > 1`.
 /// * Otherwise: `<path>@<start>+<length>` (omitting `+<length>` when `length` is `None` or
 ///   `Some(0)`).
 /// * With no `start`: the path alone, or `None` if there isn't one.
 ///
-/// `text_path` is the path of the source which `text` is of, and a span with another path,
-/// or with none, isn't in it. With no `text_path`, every span is taken to be in `text`.
+/// `text_path` is the path of the source which the locator is of, and a span with another
+/// path, or with none, isn't in it. With no `text_path`, every span is taken to be in it.
 pub fn format_span_location(
-    text: Option<&str>,
+    locator: Option<&LineLocator<'_>>,
     text_path: Option<&FlanStringAtom>,
     span: &Span,
 ) -> Option<String> {
@@ -213,7 +232,7 @@ pub fn format_span_location(
     };
 
     let is_in_text = text_path.is_none() || (span.path.as_ref() == text_path);
-    let Some(text) = text.filter(|_| is_in_text) else {
+    let Some(locator) = locator.filter(|_| is_in_text) else {
         let prefix = where_path.unwrap_or_default();
         return Some(if length > 0 {
             format!("{prefix}@{start_index}+{length}")
@@ -222,7 +241,6 @@ pub fn format_span_location(
         });
     };
 
-    let mut locator = LineLocator::new(text);
     let start = locator.position_of(start_index);
     let head = match where_path {
         Some(p) => format!("{p}:{}:{}", start.line, start.column),
@@ -269,7 +287,7 @@ mod tests {
 
     #[test]
     fn locator_counts_code_points() {
-        let mut locator = LineLocator::new("a😀b\r\nc");
+        let locator = LineLocator::new("a😀b\r\nc");
         assert_eq!(locator.position_of(0), LineCol::new(1, 1));
         assert_eq!(locator.position_of(1), LineCol::new(1, 2));
         assert_eq!(locator.position_of(2), LineCol::new(1, 3));
@@ -303,7 +321,7 @@ mod tests {
         assert!(count > 4 * LineLocator::MARK_SPACING);
         // In order, from the end, and from all over.
         for step in [1, count - 1, 7919] {
-            let mut locator = LineLocator::new(&text);
+            let locator = LineLocator::new(&text);
             for i in 0..count * 2 {
                 let index = (i * step) % count;
                 let (offset, position) = places[index];
@@ -315,7 +333,7 @@ mod tests {
 
     #[test]
     fn formats_span_locations_with_and_without_source() {
-        let text = "first\nsecond line";
+        let locator = LineLocator::new("first\nsecond line");
         let mk = |path: &str, start, length| Span {
             path: Some(FlanStringAtom::from(path)),
             start: Some(start),
@@ -323,7 +341,7 @@ mod tests {
         };
         assert_eq!(
             format_span_location(
-                Some(text),
+                Some(&locator),
                 Some(&FlanStringAtom::from("prog.flan")),
                 &mk("prog.flan", 0, 1)
             ),
@@ -331,7 +349,7 @@ mod tests {
         );
         assert_eq!(
             format_span_location(
-                Some(text),
+                Some(&locator),
                 Some(&FlanStringAtom::from("prog.flan")),
                 &mk("prog.flan", 6, 6)
             ),
@@ -339,7 +357,7 @@ mod tests {
         );
         assert_eq!(
             format_span_location(
-                Some(text),
+                Some(&locator),
                 Some(&FlanStringAtom::from("prog.flan")),
                 &mk("prog.flan", 2, 6)
             ),
@@ -359,7 +377,7 @@ mod tests {
             Some("@3".to_string())
         );
         assert_eq!(
-            format_span_location(Some(text), None, &start_only),
+            format_span_location(Some(&locator), None, &start_only),
             Some("1:4".to_string())
         );
         let path_only = Span {
@@ -368,7 +386,7 @@ mod tests {
         };
         assert_eq!(
             format_span_location(
-                Some(text),
+                Some(&locator),
                 Some(&FlanStringAtom::from("prog.flan")),
                 &path_only
             ),
@@ -376,7 +394,7 @@ mod tests {
         );
         assert_eq!(
             format_span_location(
-                Some(text),
+                Some(&locator),
                 Some(&FlanStringAtom::from("prog.flan")),
                 &Span::default()
             ),
@@ -396,7 +414,8 @@ mod tests {
             start: Some(1),
             length: Some(1),
         };
-        let location_in = |path| format_span_location(Some("abc"), Some(&path), &span);
+        let locator = LineLocator::new("abc");
+        let location_in = |path| format_span_location(Some(&locator), Some(&path), &span);
         assert_eq!(
             location_in(path_of(0xd800)).as_deref(),
             Some("a\\u{d800}:1:2")
@@ -410,14 +429,18 @@ mod tests {
 
     #[test]
     fn locates_a_span_of_another_source_by_code_points() {
-        let text = "first\nsecond line";
+        let locator = LineLocator::new("first\nsecond line");
         let other = Span {
             path: Some(FlanStringAtom::from("b.flan")),
             start: Some(0),
             length: Some(1),
         };
         assert_eq!(
-            format_span_location(Some(text), Some(&FlanStringAtom::from("a.flan")), &other),
+            format_span_location(
+                Some(&locator),
+                Some(&FlanStringAtom::from("a.flan")),
+                &other
+            ),
             Some("b.flan@0+1".to_string())
         );
         let pathless = Span {
@@ -426,7 +449,11 @@ mod tests {
             length: Some(3),
         };
         assert_eq!(
-            format_span_location(Some(text), Some(&FlanStringAtom::from("a.flan")), &pathless),
+            format_span_location(
+                Some(&locator),
+                Some(&FlanStringAtom::from("a.flan")),
+                &pathless
+            ),
             Some("@7+3".to_string())
         );
     }

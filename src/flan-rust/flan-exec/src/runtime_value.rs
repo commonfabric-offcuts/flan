@@ -21,7 +21,7 @@ use flan_fval1::internal::{
 };
 use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
-use flan_util::{FlanStringAtom, Span, content_of_string};
+use flan_util::{FlanStringAtom, LineLocator, Span, content_of_string};
 use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
@@ -1388,24 +1388,24 @@ impl ErrorObject {
     /// Formats this uncaught `Error` using the shared problem catalog (for
     /// both pure-data pickles and runtime pickles with extra non-data fields),
     /// falling back to the compact `debug` form wrapped in `visible_of`,
-    /// prefixed with the first non-built-in stack frame's location. `text` is that of a
+    /// prefixed with the first non-built-in stack frame's location. `locator` is that of a
     /// source of the vat which this `Error` is in, so it's not used for one whose stack is
     /// of another vat's code.
     pub fn format_uncaught(
         &self,
-        text: Option<&str>,
+        locator: Option<&LineLocator<'_>>,
         source_path: Option<&FlanStringAtom>,
     ) -> String {
-        let text = text.filter(|_| self.has_own_stack());
+        let locator = locator.filter(|_| self.has_own_stack());
         let location_of = |span: &Span| {
-            flan_util::format_span_location(text, source_path, span).filter(|s| !s.is_empty())
+            flan_util::format_span_location(locator, source_path, span).filter(|s| !s.is_empty())
         };
         if let Some(projected) = project_problem_pickle(&self.problem) {
             let err = RuntimeError::thrown(projected);
             if let Some(catalog_msg) = err.message() {
                 let msg = catalog_msg.to_string_lossy().into_owned();
                 if err.is_self_located() {
-                    return match err.format_location(text, source_path) {
+                    return match err.format_location(locator, source_path) {
                         Some(loc) => format!("{loc}: {msg}"),
                         None => msg,
                     };

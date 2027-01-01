@@ -30,7 +30,7 @@ use flan_ast::{
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, Span, is_identifier};
+use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, LineLocator, Span, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
 use crate::doc_section::DocSection;
@@ -95,15 +95,15 @@ pub enum ParseError {
 }
 
 impl ParseError {
-    /// Formats the error with its source location resolved against `text`.
+    /// Formats the error with its source location resolved by `locator`.
     pub fn format_with_source(
         &self,
-        text: Option<&str>,
+        locator: Option<&LineLocator<'_>>,
         source_path: Option<&FlanStringAtom>,
     ) -> String {
         match self {
             Self::Syntax(e) => e.to_string(),
-            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, source_path),
+            Self::Runtime(e) => flan_fval1::format_runtime_error(e, locator, source_path),
         }
     }
 

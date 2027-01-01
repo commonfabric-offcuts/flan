@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use flan_data_model::Value;
 use flan_fval1::Layout;
 use flan_parse::ParseMode;
+use flan_util::LineLocator;
 
 use crate::runtime_value::stringify_runtime_debug;
 use crate::stack::{on_evaluator_stack, spawn_evaluator};
@@ -6350,10 +6351,10 @@ fn deeply_nested_static_classes_fail_orderly_with_stack_overflow() {
         .eval(&src, Some("deep.flan"), ParseMode::Program)
         .expect_err("600 nested static classes overflow call stack cleanly");
     assert!(
-        err.format_with_source(Some(&src), Some(&"deep.flan".into()))
+        err.format_with_source(Some(&LineLocator::new(&src)), Some(&"deep.flan".into()))
             .contains("The engine failed: the stack overflowed."),
         "expected stack overflow failure, got: {}",
-        err.format_with_source(Some(&src), Some(&"deep.flan".into()))
+        err.format_with_source(Some(&LineLocator::new(&src)), Some(&"deep.flan".into()))
     );
 }
 
@@ -6515,14 +6516,20 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
         .eval("rIn.read()", Some("entry3"), ParseMode::Repl)
         .expect_err("aborted reader must fail");
     assert_eq!(
-        r_err.format_with_source(Some("rIn.read()"), Some(&"entry3".into())),
+        r_err.format_with_source(
+            Some(&LineLocator::new("rIn.read()")),
+            Some(&"entry3".into())
+        ),
         "entry3:1:1-10: Cannot read from this reader of `stdin`: a read of it was stopped. Make a new one."
     );
     let s_err = sess
         .eval("sIn.readByte()", Some("entry4"), ParseMode::Repl)
         .expect_err("aborted rewindable stream must fail");
     assert_eq!(
-        s_err.format_with_source(Some("sIn.readByte()"), Some(&"entry4".into())),
+        s_err.format_with_source(
+            Some(&LineLocator::new("sIn.readByte()")),
+            Some(&"entry4".into())
+        ),
         "entry4:1:1-14: Cannot read from this rewindable stream of `stdin`: a read of it was stopped. Make a new one."
     );
 
@@ -7633,9 +7640,11 @@ fn debug_labels_and_cuts_cover_cycles_dags_options_and_styling() {
             .eval(src, Some("bad.flan"), ParseMode::Program)
             .unwrap_err();
         let msg = match err {
-            EvalError::Runtime(r) => {
-                flan_fval1::format_runtime_error(&r, Some(src), Some(&"bad.flan".into()))
-            }
+            EvalError::Runtime(r) => flan_fval1::format_runtime_error(
+                &r,
+                Some(&LineLocator::new(src)),
+                Some(&"bad.flan".into()),
+            ),
             other => panic!("expected runtime error for {src}, got {other:?}"),
         };
         assert!(msg.contains(expected_sub), "{src}: got `{msg}`");

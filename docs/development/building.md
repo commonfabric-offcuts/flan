@@ -2347,10 +2347,11 @@ It runs the parts named, or all five, and fails if any of them does:
   difference. A session which differs is reported as a command line of the
   conformance suite, which is most of a new case.
 * `--growth` checks how its time and its memory grow, in about a minute:
-  * Time: each of a few dozen programs (`src/tester/growth/TimeCase.js`) is run
-    at one size and at 4 times that, and fails if the larger takes more than 8
-    times as long. Where the time is in proportion to the size, it takes 4
-    times as long, and where it is to the square of the size, 16.
+  * Time: each of a few dozen programs (`src/tester/growth/TimeCase.js`) is run,
+    or for some, checked with `--check`, at one size and at 4 times that, and
+    the check fails if the larger takes more than 8 times as long. Where the
+    time is in proportion to the size, it takes 4 times as long, and where it is
+    to the square of the size, 16.
   * Memory: for each of several kinds of entry
     (`src/tester/growth/SessionCase.js`), an interactive session is run over
     4,000 of them, and another over 44,000, and the check fails if the most that

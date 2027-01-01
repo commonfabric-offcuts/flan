@@ -13,7 +13,8 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 * `identifier`: predicates and limits for identifiers, minimal whole numbers,
   tags, type tags, unquoted tags, and unquoted record keys.
 * `location`: source spans (`Span`), 1-based line and column positions
-  (`LineCol`, `LineTally`), and `LineCol` formatting.
+  (`LineCol`, `LineTally`), what finds them in a text (`LineLocator`), and the
+  text of where a span is (`format_span_location`).
 * `byte_codec`: strict hex and unpadded base64url encoding and decoding.
 * `message_text`: error-message quoting rules (`visible_of`, `content_of`,
   `name_text_of_atom`, and `is_non_graphic`) for strings, syntax tokens, and
