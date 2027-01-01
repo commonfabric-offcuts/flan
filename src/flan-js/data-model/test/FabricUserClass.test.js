@@ -176,7 +176,7 @@ describe('FabricUserClass', () => {
     expect(meta.stateEntries).toBeUndefined();
     expect(() => meta.metaclassObject).toThrow(FlanInternalError);
     expect(() => meta['_model_op new']([])).toThrow(
-      'Cannot make an instance of class `metaclass P` with `new`.');
+      'Cannot make an instance of class `"metaclass P"` with `new`.');
   });
 
   test('has its part, and static methods from it, once set up', () => {

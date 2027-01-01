@@ -149,11 +149,11 @@ describe('`core:guards` in Flan', () => {
       ]),
       new FabricArray([
         new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
-        new FabricString('The value must be accepted by `(union guard)`; got a value of class `Boolean`.')
+        new FabricString('The value must be accepted by `"(union guard)"`; got a value of class `Boolean`.')
       ]),
       new FabricArray([
         new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
-        new FabricString('The value must be accepted by `(exact guard)`; got a value of class `Boolean`.')
+        new FabricString('The value must be accepted by `"(exact guard)"`; got a value of class `Boolean`.')
       ])
     ]));
   });

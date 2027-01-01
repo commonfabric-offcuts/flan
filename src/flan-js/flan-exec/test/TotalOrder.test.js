@@ -5,6 +5,7 @@ import {
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { Environment } from '#p/Environment';
 
@@ -316,8 +317,8 @@ describe('the total order', () => {
       for (const b of items) {
         if (a.value.typeName !== b.value.typeName) {
           const message = 'Cannot compare a value of class'
-            + ` \`${a.value.className}\` with one of class`
-            + ` \`${b.value.className}\`.`;
+            + ` \`${IdentifierUtil.loneNameTextOf(a.value.className)}\` with one`
+            + ` of class \`${IdentifierUtil.loneNameTextOf(b.value.className)}\`.`;
 
           expect(() => a.value['_model_op :<=>:'](b.value)).toThrow(message);
           expect(() => a.value['_model_op :<=>:'](b.value))

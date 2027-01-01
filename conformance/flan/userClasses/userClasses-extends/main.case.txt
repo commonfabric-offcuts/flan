@@ -125,7 +125,7 @@ exit 1
 $ flan --eval 'class A {}; unused class B extends (A.class) {}'
 --
 stderr:
-(program):1:37-43: Cannot extend class `metaclass A`: it is final.
+(program):1:37-43: Cannot extend class `"metaclass A"`: it is final.
 --
 exit 1
 

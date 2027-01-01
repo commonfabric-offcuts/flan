@@ -12,7 +12,7 @@ $ flan places.flan
 "At the root: Expected a Flan AST node; got a pickle tagged `other.Thing@1`."
 "At `body`: Expected a Flan AST node; got a value of class `Function`."
 "At `body`: Expected the payload of a `VarRef` to be a `record`; got a value of class `Function`."
-"At `body.name`: Expected a `symbol`; got a value of class `metaclass C`."
+"At `body.name`: Expected a `symbol`; got a value of class `\"metaclass C\"`."
 "At `body`: Expected the payload of an `Intrinsics` to be `null`; got a value of class `Function`."
 "At `body.statements`: Expected an `array` of expressions and `VarSet`s; got a value of class `Function`."
 "At `body.statements[1]`: Expected a Flan AST node; got a value of class `Function`."

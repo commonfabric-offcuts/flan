@@ -138,7 +138,7 @@ fn reports_exact_spans_for_block_results_non_ascii_and_not_a_class() {
     let err = session.eval(src, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         session.format_error(&err, Some(src), Some("p")),
-        "p:1:5-30: A test must be a `Boolean`; got a value of class `metaclass Object`."
+        "p:1:5-30: A test must be a `Boolean`; got a value of class `\"metaclass Object\"`."
     );
 
     let src2 = "\"a😀b\"[1.5]";
@@ -2133,7 +2133,7 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
     let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err, Some(src), Some("program")),
-        "program:1:1-85: Cannot write a value of class `metaclass Int` as JSON."
+        "program:1:1-85: Cannot write a value of class `\"metaclass Int\"` as JSON."
     );
     assert_eq!(
         String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
@@ -2181,7 +2181,7 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
         ),
         (
             "dataFormats.fval1.write(stdout, Int)",
-            "program:1:1-36: Cannot write a value of class `metaclass Int` as FVAL1.",
+            "program:1:1-36: Cannot write a value of class `\"metaclass Int\"` as FVAL1.",
         ),
         (
             "dataFormats.json.parse(\"x\")",
@@ -3414,11 +3414,11 @@ fn call_spread_arg_errors_locate_at_call_span() {
         ),
         (
             "class Inert {}; => [].map(Inert)",
-            "program:1:20-32: Argument 1 of `.map()` must be a value which can be called; got a value of class `metaclass Inert`.",
+            "program:1:20-32: Argument 1 of `.map()` must be a value which can be called; got a value of class `\"metaclass Inert\"`.",
         ),
         (
             "import { from } from core:guards; class Inert {}; => from(Inert)",
-            "program:1:54-64: Argument 1 of `from()` must be a value which can be called; got a value of class `metaclass Inert`.",
+            "program:1:54-64: Argument 1 of `from()` must be a value which can be called; got a value of class `\"metaclass Inert\"`.",
         ),
     ] {
         let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
@@ -3464,7 +3464,7 @@ fn fvj1_writes_each_run_of_holes_before_an_object() {
     let src = "dataFormats.fvj1.write(stdout, [1.5, hole * 50, null, hole, 2.5, Int], incrementalWrites: true)";
     let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
     let message = s.format_error(&err, Some(src), Some("program"));
-    assert!(message.contains("`metaclass Int`"), "{message}");
+    assert!(message.contains("`\"metaclass Int\"`"), "{message}");
     let written = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
     assert_eq!(written, r#"fvj1:[1.5,{"/hole":50},null,{"/hole":1},2.5,"#);
 }
@@ -3537,7 +3537,7 @@ fn json_write_checks_array_elements_and_holes_in_index_order() {
     let err3 = s.eval(src3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err3, Some(src3), Some("program")),
-        "program:1:1-43: Cannot write a value of class `metaclass Int` as JSON."
+        "program:1:1-43: Cannot write a value of class `\"metaclass Int\"` as JSON."
     );
 }
 
@@ -4289,7 +4289,7 @@ fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
             "dataFormats.fvj1.write(stdout, #.foo(Int))",
             ParseMode::Eval
         ),
-        "e:1:1-42: Cannot write a value of class `metaclass Int` as FVJ1."
+        "e:1:1-42: Cannot write a value of class `\"metaclass Int\"` as FVJ1."
     );
 }
 
@@ -5505,8 +5505,8 @@ const o = new C()
         r#""Cannot call `.\"op |\"()` on a value of class `C`.","#,
         r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
         r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
-        r#""Cannot call `.\"op +\"()` on a value of class `metaclass C`.","#,
-        r#""Cannot call `.\"op <<\"()` on a value of class `metaclass C`.","#,
+        r#""Cannot call `.\"op +\"()` on a value of class `\"metaclass C\"`.","#,
+        r#""Cannot call `.\"op <<\"()` on a value of class `\"metaclass C\"`.","#,
         r#""Cannot call `.\"op +\"()` on `C`: it has no such method.","#,
         r#""Cannot call `.\"op -\"()` on `C`: it has no such method.","#,
         r#""Cannot call `.\"op !\"()` on `C`: it has no such method.","#,

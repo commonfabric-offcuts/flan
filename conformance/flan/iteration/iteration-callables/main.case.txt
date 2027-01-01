@@ -27,6 +27,6 @@ exit 1
 $ fvi --no-read 'class Inert {}; [1].filter(Inert)'
 --
 stderr:
-(program):1:17-33: Argument 1 of `.filter()` must be a value which can be called; got a value of class `metaclass Inert`.
+(program):1:17-33: Argument 1 of `.filter()` must be a value which can be called; got a value of class `"metaclass Inert"`.
 --
 exit 1

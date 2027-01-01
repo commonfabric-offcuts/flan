@@ -237,6 +237,39 @@ stderr:
 exit 1
 
 #
+# A name which the system makes: a program may give the same one, so it is shown
+# as any other.
+#
+
+$ flan --eval 'class A {}; => 1 + A'
+--
+stderr:
+(program):1:16-20: Cannot add a value of class `Int` and one of class `"metaclass A"`.
+--
+exit 1
+
+$ flan --eval 'class #ident("metaclass A") {}; => 1 + new #ident("metaclass A")()'
+--
+stderr:
+(program):1:36-66: Cannot add a value of class `Int` and one of class `"metaclass A"`.
+--
+exit 1
+
+$ flan --eval 'import { arrayOf } from core:guards; const g = arrayOf(Int); fn f(x :: g) => x; => f(1)'
+--
+stderr:
+(program):1:84-87: The value must be accepted by `"(array guard)"`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const a = [class {}]; => 1 + new (a[0])()'
+--
+stderr:
+(program):1:26-41: Cannot add a value of class `Int` and one of class `"(anonymous)"`.
+--
+exit 1
+
+#
 # The name of a keyword argument: in a call, a declaration, a template, and a
 # `throw`, where what has no name is shown as it is written.
 #

@@ -66,7 +66,7 @@ describe('FabricGuard', () => {
     expect(sym.accepts(new FabricSymbol('light'))).toBe(true);
     expect(sym.accepts(new FabricSymbol('dark'))).toBe(false);
     expect(() => sym.assertAccepts(new FabricSymbol('dark'))).toThrow(
-      'The value must be accepted by `(exact guard)`; got a value of class `Symbol`.');
+      'The value must be accepted by `"(exact guard)"`; got a value of class `Symbol`.');
 
     expect(named.guardName).toBe('Light');
     expect(named.iota.name).toBe('Light');

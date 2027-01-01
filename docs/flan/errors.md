@@ -67,7 +67,8 @@ The two forms:
       (`` `."get length"()` ``). A name which is a [reserved
       word](./grammar.md#reserved-words) is also shown so, but for one after a
       `.`, where a program may write the word as it is: ``Unbound variable:
-      `"import"`.``, `` `.import()` ``.
+      `"import"`.``, `` `.import()` ``. A name which the system makes is no
+      different: ``got a value of class `"metaclass Int"`.``
     * The `#ident(...)` form, for a variable in the text of a program: what is
       between the backticks is more of the program than the name (`` `block
       #ident("a b")` ``), or is what is to be written in one. So a message can
