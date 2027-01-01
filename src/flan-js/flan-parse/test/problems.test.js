@@ -195,22 +195,35 @@ describe('gives the problems of classes', () => {
 
   test('of its text, and those of the classes around it and in it', () => {
     expect(problemsOf(
-      'class A {\n  class B {\n    const a = b\n    const b\n'
+      'class A {\n  class B {\n    const b\n    const a = b\n'
         + '    constructor(b) {}\n    public m() => class { const c }\n'
         + '    public n() => [a, b]\n    public n() => 1\n  }\n'
         + '  public m() => B\n  public m() => 1\n}\nnew A()'))
       .toStrictEqual([
-        '3:15: Cannot use instance variable `b` in an initializer: only the constructor assigns it.',
+        '4:15: Cannot use instance variable `b` in an initializer: only the constructor assigns it.',
         '11:3: Cannot define method `m` twice.',
         '6:27: Instance variable `c` has no initializer, and no constructor assigns it.'
       ]);
   });
 
   test('of its text, after a character which is not in the BMP', () => {
-    expect(problemsOf('"\u{1f600}"; class A { const a = b; const b; constructor(b) {}; '
+    expect(problemsOf('"\u{1f600}"; class A { const b; const a = b; constructor(b) {}; '
       + 'public m() => [a, b]; public m() => 1 }; A')).toStrictEqual([
-      '1:26: Cannot use instance variable `b` in an initializer: only the constructor assigns it.'
+      '1:35: Cannot use instance variable `b` in an initializer: only the constructor assigns it.'
     ]);
+  });
+
+  test('of the order of its members, and then the others of the class', () => {
+    expect(problemsOf(classOf(
+      'public m() => [a, b, h()]\nconst a = b\nconst b = 1\nfn h() => a\n'
+        + 'public m() => 1')))
+      .toStrictEqual([
+        '2:16: Cannot use instance variable `a` before its declaration.',
+        '2:19: Cannot use instance variable `b` before its declaration.',
+        '2:22: Cannot use helper function `h` before its declaration: instance variable `b` is declared in between.',
+        '3:11: Cannot use instance variable `b` before its declaration.',
+        '6:1: Cannot define method `m` twice.'
+      ]);
   });
 
   test('of a helper function which its own guard names, which is a use', () => {

@@ -89,7 +89,9 @@ other means. Before it is evaluated, the value is checked against the
   with the
   message the parse of a class's text gives (``At `body.funcs[0]`:
   Instance variable `x` is not assigned on every path through the
-  constructor.``). This is checked after the stated results.
+  constructor.``). The [order of a class's
+  members](../classes.md#the-order-of-members) is a rule of the text, which a
+  `Class` does not have. This is checked after the stated results.
 * Every binding is read, or marked `unused` and not read, as for a
   program's text (see [unused bindings](../declarations.md#unused-bindings)),
   the first which is not an error at its definition's path (``At

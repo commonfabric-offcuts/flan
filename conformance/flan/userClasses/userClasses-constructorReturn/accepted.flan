@@ -205,12 +205,12 @@ class Stopped {
 
 // A member class is made before the body, and used once all is assigned.
 class Outer {
+  const x
+  const inner
+
   class Inner {
     public get() => x
   }
-
-  const x
-  const inner
 
   constructor(isEarly) {
     if (isEarly) {

@@ -941,6 +941,8 @@ impl<'a> Parser<'a> {
             self.check_assignable(&name, kind, first_pos, None)?;
         }
 
+        self.record_var_ref(&name, first_pos);
+
         let op_tok = self.lexer.next_token()?;
         let op_str = match op_tok.kind {
             FlanTokenKind::Punct(s) => s,

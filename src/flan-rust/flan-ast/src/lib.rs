@@ -130,8 +130,9 @@ pub struct NamespaceRefUse {
 pub struct ClassTextProblem {
     /// Where it is, as a code-point offset.
     pub start: usize,
-    /// Where the class starts, likewise.
-    pub class_start: usize,
+    /// Where the class starts, likewise, if its tree is not what its text was
+    /// meant to be, so that it is not to be checked further.
+    pub misread_class: Option<usize>,
     /// The message.
     pub message: String,
 }

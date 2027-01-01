@@ -15,12 +15,12 @@ $ fvi --no-read --load-from=helper.flan --write-format=compact
 --
 
 #
-# Where in the class's body a variable is declared does not matter to the code
-# which assigns it. A function's own variable is another matter: it is in scope
-# from its declaration on.
+# The class's code which is after a variable's declaration assigns it, whatever
+# kind of member that code is in. (`userClasses-order` has the error for code which
+# is before it.)
 #
 
-$ fvi --no-read --load-from=lateLet.flan --write-format=compact
+$ fvi --no-read --load-from=ownLet.flan --write-format=compact
 [[5,7,2,[2]],[5,10,3,[2,3]],2,100]
 --
 
@@ -38,10 +38,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'class A { public m() { x = 1 }; const x = 2; public get() => x }; new A().m()'
+$ flan --eval 'class A { const x = 2; public m() { x = 1 }; public get() => x }; new A().m()'
 --
 stderr:
-(program):1:24: Cannot assign to instance variable `x` outside the constructor.
+(program):1:37: Cannot assign to instance variable `x` outside the constructor.
 --
 exit 1
 

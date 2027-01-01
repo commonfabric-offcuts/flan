@@ -15,6 +15,8 @@ Adds two numbers, scaled.
 fn add(a, ?returns, scale: k) => (a + (returns ?? 0)) * k[@n]
 
 unused class C {
+  unused const x
+
   ---
   Makes one.
 
@@ -22,8 +24,6 @@ unused class C {
     * x: The x.
   ---
   constructor(x) {}
-
-  unused const x
 }
 
 ---

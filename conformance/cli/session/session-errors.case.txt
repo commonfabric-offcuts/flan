@@ -96,36 +96,38 @@ $ session flan --tty=none -- \
 # tried.
 
 $ session flan --tty=none -- 'let ?d' Enter 'fn no() { throw #No@1 {} }' Enter \
-  'class A {' Opt-Enter 'class D {' Opt-Enter 'public get() => x' Opt-Enter \
-  'public set(v) { x = v }' Opt-Enter 'static { d = new (this)() }' Opt-Enter \
-  '}' Opt-Enter 'let x = no()' Opt-Enter 'public m() => [D, x]' Opt-Enter '}' \
+  'class A {' Opt-Enter 'let x' Opt-Enter 'class D {' Opt-Enter \
+  'public get() => x' Opt-Enter 'public set(v) { x = v }' Opt-Enter \
+  'static { d = new (this)() }' Opt-Enter '}' Opt-Enter \
+  'constructor() { x = no() }' Opt-Enter 'public m() => [D, x]' Opt-Enter '}' \
   Enter 'try { new A() } catch (e) { => e.problem }' Enter 'd.get()' Enter \
   'd.set(1)' Enter 'd.get()' Enter 'd.set(1)' Enter Ctrl-D
 > let ?d
 > fn no() { throw #No@1 {} }
 > class A {
+| let x
 | class D {
 | public get() => x
 | public set(v) { x = v }
 | static { d = new (this)() }
 | }
-| let x = no()
+| constructor() { x = no() }
 | public m() => [D, x]
 | }
 > try { new A() } catch (e) { => e.problem }
 #No@1 {}
 > d.get()
-(entry #3):3:17: Cannot use instance variable `x` before it is assigned.
+(entry #3):4:17: Cannot use instance variable `x` before it is assigned.
 Note: Checkpoint restored from before this entry.
 > d.set(1)
-(entry #3):4:17-21: Cannot assign instance variable `x` before it is initialized
+(entry #3):5:17-21: Cannot assign instance variable `x` before it is initialized
 .
 Note: Checkpoint restored from before this entry.
 > d.get()
-(entry #3):3:17: Cannot use instance variable `x` before it is assigned.
+(entry #3):4:17: Cannot use instance variable `x` before it is assigned.
 Note: Checkpoint restored from before this entry.
 > d.set(1)
-(entry #3):4:17-21: Cannot assign instance variable `x` before it is initialized
+(entry #3):5:17-21: Cannot assign instance variable `x` before it is initialized
 .
 Note: Checkpoint restored from before this entry.
 >
@@ -222,11 +224,13 @@ Note: Checkpoint restored from before this entry.
 $ session flan --tty=none -- \
   'const keeper = "let ?it; => [fn (x) { it = x }, fn () => it]"' Enter \
   'const v = vats.make(dataFormats.flanCode.parse(keeper)).init()' Enter \
-  'class A {' Opt-Enter 'let x = 1' Opt-Enter 'class D {' Opt-Enter \
-  'public get() => x' Opt-Enter 'public set(v) { x = v }' Opt-Enter \
+  'class A {' Opt-Enter 'let x = 1' Opt-Enter 'let late' Opt-Enter \
+  'class D {' Opt-Enter 'public get() => x' Opt-Enter \
+  'public set(v) { x = v }' Opt-Enter \
   'public getLate() => late' Opt-Enter 'public setLate(v) { late = v }' \
   Opt-Enter 'static { v[0](new (this)()) }' Opt-Enter '}' Opt-Enter \
-  'let late = 1 << 600000' Opt-Enter 'public all() => [D, x, late]' Opt-Enter \
+  'constructor() { late = 1 << 600000 }' Opt-Enter \
+  'public all() => [D, x, late]' Opt-Enter \
   '}' Enter 'new A()' Enter 'v[1]().set(2)' Enter 'v[1]().get()' Enter \
   'v[1]().getLate()' Enter 'v[1]().setLate(3)' Enter 'v[1]().getLate()' Enter \
   'v[1]().setLate(3)' Enter 'v[1]().get()' Enter Ctrl-D
@@ -234,6 +238,7 @@ $ session flan --tty=none -- \
 > const v = vats.make(dataFormats.flanCode.parse(keeper)).init()
 > class A {
 | let x = 1
+| let late
 | class D {
 | public get() => x
 | public set(v) { x = v }
@@ -241,27 +246,27 @@ $ session flan --tty=none -- \
 | public setLate(v) { late = v }
 | static { v[0](new (this)()) }
 | }
-| let late = 1 << 600000
+| constructor() { late = 1 << 600000 }
 | public all() => [D, x, late]
 | }
 > new A()
-(entry #3):10:12-22: `int` too large: more than 524288 bits.
+(entry #3):11:24-34: `int` too large: more than 524288 bits.
 Note: Checkpoint restored from before this entry.
 > v[1]().set(2)
 > v[1]().get()
 2
 > v[1]().getLate()
-(entry #3):6:21-24: Cannot use instance variable `late` before it is assigned.
+(entry #3):7:21-24: Cannot use instance variable `late` before it is assigned.
 Note: Checkpoint restored from before this entry.
 > v[1]().setLate(3)
-(entry #3):7:21-28: Cannot assign instance variable `late` before it is initiali
+(entry #3):8:21-28: Cannot assign instance variable `late` before it is initiali
 zed.
 Note: Checkpoint restored from before this entry.
 > v[1]().getLate()
-(entry #3):6:21-24: Cannot use instance variable `late` before it is assigned.
+(entry #3):7:21-24: Cannot use instance variable `late` before it is assigned.
 Note: Checkpoint restored from before this entry.
 > v[1]().setLate(3)
-(entry #3):7:21-28: Cannot assign instance variable `late` before it is initiali
+(entry #3):8:21-28: Cannot assign instance variable `late` before it is initiali
 zed.
 Note: Checkpoint restored from before this entry.
 > v[1]().get()

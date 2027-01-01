@@ -400,7 +400,7 @@ $ flan --eval 'class C { static fn #ident("this")() => 1; class D { public m() =
 ]
 --
 
-$ flan --eval 'class C { static class #ident("this") { static public m() => k; static const k = this }; static const z = 1; static public m() => [#ident("this"), z].length }; => C.m()'
+$ flan --eval 'class C { static class #ident("this") { static const k = this; static public m() => k }; static const z = 1; static public m() => [#ident("this"), z].length }; => C.m()'
 2
 --
 

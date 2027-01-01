@@ -28,6 +28,7 @@ class Instances {
 class Statics {
   static const first = 1
   static let   ?later
+  static const isInt = Int
 
   static class Before {}
 
@@ -38,8 +39,6 @@ class Statics {
 
     public all() => [first, later?, Before.name, helper(1)]
   }
-
-  static const isInt = Int
 
   static { later = 3 }
 

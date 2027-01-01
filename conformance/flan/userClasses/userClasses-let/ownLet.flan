@@ -1,10 +1,16 @@
-// The class's own code assigns its variables wherever in the class's body they
-// are declared: after the code, here. A variable around the class of the same
-// name is another one, which the assignments leave alone.
+// All of the class's code assigns its variables. A variable around the class of
+// the same name is another one, which the assignments leave alone.
 
 let count = 100
 
 class Counter {
+  static let total = 0
+
+  let   notes = []
+  let   ?last
+  let   count
+  const first
+
   constructor(start) {
     first = start
     count = start
@@ -25,13 +31,6 @@ class Counter {
   class Noter {
     public note(n) { notes = notes.append(n) }
   }
-
-  let   notes = []
-  let   ?last
-  let   count
-  const first
-
-  static let total = 0
 }
 
 const c = new Counter(5)

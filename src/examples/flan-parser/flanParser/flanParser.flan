@@ -37,6 +37,7 @@ each is here after those which it imports:
   * `voids`: The word `void` where a value is required.
   * `bindings`: That what is bound is used.
   * `arguments`: The names of a constructor's arguments.
+  * `order`: That a class's code uses only the members in scope there.
   * `completion`: Which statements can complete normally.
   * `assignments`: What a class's constructor assigns.
   * `classes`: The other rules of classes.

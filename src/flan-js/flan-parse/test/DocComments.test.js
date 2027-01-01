@@ -340,9 +340,9 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
       + member('H', 'unused fn h(h) => h')
       + member('S', 'static public s(s) => s')
       + member('T', 'unused static fn t(t) => t')
+      + '  unused const z\n'
       + '  ---\n  Makes one.\n\n  * args:\n    * z: Z.\n  ---\n'
       + '  constructor(z) {}\n'
-      + '  unused const z\n'
       + '}', true).body).funcs[0];
     const docs = (/** @type {*} */ f) =>
       [f.doc, f.resultDoc, ...f.args.map((/** @type {*} */ a) => a.doc)];
@@ -359,8 +359,9 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
 
   test('in the constructor of a class expression', () => {
     const vars = /** @type {*} */ (program('const C = class {\n'
-      + '  ---\n  * args:\n    * x: X.\n  ---\n  constructor(x) {}\n'
-      + '  unused const x\n}\n=> C', true).body).vars;
+      + '  unused const x\n'
+      + '  ---\n  * args:\n    * x: X.\n  ---\n  constructor(x) {}\n}\n=> C',
+    true).body).vars;
 
     expect(vars[0].expr.instanceConstructor.args[0].doc).toBe('X.\n');
   });

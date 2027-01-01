@@ -1,0 +1,21 @@
+// Style departure: the members are out of order, as what this shows.
+
+class Early {
+  constructor(size) { total = size }
+
+  public grow(n) {
+    total += n
+    return bigger(total, class.LIMIT)
+  }
+
+  const size
+  let   total
+
+  static const LIMIT = 10
+
+  fn bigger(a, b) => (a > b) ? a : b
+
+  public grow(n) => size + n
+}
+
+[Early]

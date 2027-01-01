@@ -24,8 +24,8 @@ class Second {
 // other rules of `Inner` are then not checked, and those of `Outer` are.
 class Outer {
   class Inner {
-    const taken = made
     const made
+    const taken = made
 
     constructor(made) {}
     public m() => [taken, made]

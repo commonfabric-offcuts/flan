@@ -672,13 +672,13 @@ describe('`::` guards on `let` class members', () => {
       ['class C { static let G :: G = 1; static public get() => G }\n=> C',
         /Cannot use static variable `G` before it is assigned\./],
       ['class C { let x :: G = 1; const G = Int; public get() => [x, G] }\n=> C',
-        /Cannot use instance variable `G` before it is assigned\./],
+        /Cannot use instance variable `G` before its declaration\./],
       ['class C { const G; let x :: G = 1; constructor(G) {}; public get() => [x, G] }\n=> C',
         /Cannot use instance variable `G` in a guard: only the constructor assigns it\./],
       ['class C { let x :: G = 1; constructor(unused G) {}; public get() => x }\n=> C',
         /Cannot use `G` in a guard: the constructor declares an argument of that name\./],
       ['class C { static let x :: G = 1; static const G = Int; static public get() => [x, G] }\n=> C',
-        /Cannot use static variable `G` before it is assigned\./]
+        /Cannot use static variable `G` before its declaration\./]
     ];
 
     for (const [src, pattern] of syntaxBad) {

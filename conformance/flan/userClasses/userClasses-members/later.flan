@@ -1,7 +1,7 @@
 class O {
-  class I { public get() :: Array => [n, h()] }
-
   const n
+
+  class I { public get() :: Array => [n, h()] }
 
   fn h() :: Int => n + 1
 

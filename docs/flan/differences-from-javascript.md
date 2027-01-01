@@ -365,7 +365,9 @@ JavaScript hoists function declarations, and `var`, to the top of their
 scope. In Flan, nothing is hoisted: a name is in scope from the statement
 after its declaration, a function statement's included. A run of adjacent
 function and class statements is defined together, so its functions may
-call one another; and imports come only at the top of a program.
+call one another; and imports come only at the top of a program. In a class,
+too, a variable is declared before the code which uses it, where a JavaScript
+class may have its fields after its constructor and its methods.
 
 Why: definition before use, so that what a name refers to is in the text
 before it, where a reader sees it, and nothing can be used before it is
@@ -373,6 +375,7 @@ initialized.
 
 Defined in: [Function statements](./functions.md#function-statements),
 [`const` declarations](./declarations.md#const-declarations),
+[The order of members](./classes.md#the-order-of-members),
 [Imports](./imports.md).
 
 ### Declarations

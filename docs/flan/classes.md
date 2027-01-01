@@ -193,8 +193,9 @@ rules for these guards:
 In the class's code (its constructor, its methods, and its helper
 functions, and the functions inside them), an instance variable is named by
 its bare name, and is the object's own: a method of `p` reading `x` reads
-`p`'s `x`. A name declared nearer, such as a method's argument, hides it,
-as a nearer declaration hides any variable.
+`p`'s `x`. The code comes after the variable's declaration (see [the order of
+members](#the-order-of-members)). A name declared nearer, such as a method's
+argument, hides it, as a nearer declaration hides any variable.
 
 An initializer is an assignment of its instance variable at the start of
 the [constructor](#the-constructor)'s body, run as the object is made, in
@@ -222,9 +223,8 @@ assignment is checked against it, as [above](#instance-variables).
   classes](#member-classes), and the functions inside any of these, assign it as
   a function assigns a local `let`: <code>x = <i>expression</i></code>, a
   compound assignment such as `x += 1`, and <code>x = ?<i>operand</i></code> for
-  one declared `let ?x`. Where in the class's body the variable is declared does
-  not matter, before that code or after it. A function made in a method sees the
-  variable itself, not a copy: a later assignment changes what it reads.
+  one declared `let ?x`. A function made in a method sees the variable itself,
+  not a copy: a later assignment changes what it reads.
 * Nothing else can assign it: not code outside the class, not a subclass's code
   (the variable is private to its class, as every instance variable is), and not
   the class's static code. For other code to change the state, the class has to
@@ -499,7 +499,8 @@ function's.
 A member class, <code>class <i>name</i> { ... }</code> in a class's body, is
 like a helper function: it is private to the class, is named only by its bare
 name in the class's code, and is made for each object. Its code has the object's
-instance variables and helper functions in scope, and may assign a `let`
+instance variables and helper functions in scope, as a method's code there would
+(see [the order of members](#the-order-of-members)), and may assign a `let`
 variable but not a `const` one. In its code, `this` is its own object (or, in
 its static code, itself). It may have any members a class has, an `extends`
 (evaluated as the member class is made), and `final` before it.
@@ -895,6 +896,48 @@ error through a reference to the class as by the bare name. That is so of both
 the syntax error, for a read in the static initialization by the class's name,
 and the runtime error.
 
+## The order of members
+
+A class's code uses a member by its name only where that name is in scope. As in
+a [block](./blocks.md), this goes by the order of the text:
+
+* **A variable,** instance or static, is in scope after its declaration.
+* **A helper function or a member class,** static or not, is in scope in its
+  **run** and after that. A run is a sequence of members with no variable among
+  them: the constructor, the static block, methods, helper functions, and member
+  classes. Only a variable's declaration ends it.
+
+So a class which has its variables first has all of its code in one run, in which
+the members may use one another freely. The order in the [style
+guide](./style.md#classes) is such an order.
+
+```console
+$ flan
+> class Counter {
+|   public bump() :: Int => add(1)
+|   let count = 0
+|   fn add(n :: Int) :: Int { count += n; return count }
+| }
+(entry #1):2:27: Cannot use helper function `add` before its declaration: instance variable `count` is declared in between.
+```
+
+* To read a variable is to use it, and so is to assign it. An argument of the
+  constructor which is named like an instance variable assigns that one.
+* The rule is about where code is written, and not about when it runs. So it is
+  the same for code in a function or a class inside a member, and all of a
+  member class is code of the class around it.
+* A [class-side reference](#class-side-references), by `class` or by the class's
+  name, uses the static variable, static helper function, or static member class
+  which it reaches. A call of a method is not such a use, as a method's name is
+  not a variable. So `this.m()` may call a method which is declared later.
+* A variable's name means the class's variable in all of the class's body, even
+  before its declaration. So a use there is an error, even if a variable of the
+  same name is in scope around the class. This differs from a block, where such a
+  use is of the variable around it.
+
+What the constructor's code and the static block may use of what is in scope is
+on the [initialization](./initialization.md) page.
+
 ## Subclasses
 
 A class statement with `extends` defines a **subclass** of the class its
@@ -1218,10 +1261,14 @@ assignments in that side's constructor:
 
 An AST read as data (with the `flanCode` format's [AST
 reading](./ast/from-data.md)) is checked for the rules above as a program's text
-is, and each broken rule is an error at its path. Two rules are only for text:
-that an initializer or a member's guard uses no constructor argument, and that
-it uses no instance variable which the constructor assigns. In the AST, the
-constructor's arguments are bound before its body's statements.
+is, and each broken rule is an error at its path. These rules are only for text:
+
+* An initializer or a member's guard uses no constructor argument, and it uses no
+  instance variable which the constructor assigns. In the AST, the constructor's
+  arguments are bound before its body's statements.
+* The code of a class uses a member only where it is in scope, by [the order of
+  members](#the-order-of-members). A `Class` node does not have the order of its
+  variables and its methods.
 
 ## Errors
 
@@ -1312,6 +1359,14 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data.
   operator (see [getters and
   operators](#getters-and-operators)) which breaks that kind's
   rules. Located at the method.
+* ``Cannot use instance variable `<name>` before its declaration.``, ``Cannot
+  assign instance variable `<name>` before its declaration.``, and ``Cannot use
+  helper function `<name>` before its declaration: instance variable `<variable>`
+  is declared in between.`` (or ``static variable``, ``member class``, and so on)
+  -- a use of a member in code which comes before the member is [in
+  scope](#the-order-of-members). These are reported before the other rules of a
+  class, in the order of the text. An AST read as data does not have this rule.
+  Located at the use, which for an argument of the constructor is the argument.
 * ``Cannot use `<name>` in an instance variable's initializer: the
   constructor declares an argument of that name.`` (or ``in a guard``, or
   ``in member class `<class>` ``) -- an initializer's, a member's guard's, or

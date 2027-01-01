@@ -16,6 +16,7 @@ mod expr;
 mod func;
 mod literal;
 mod literal_check;
+mod member_order;
 mod stmt;
 
 use std::collections::{HashMap, HashSet};
@@ -275,6 +276,10 @@ fn parse_program_inner<'a>(
         }
     };
 
+    let mut class_problems = parser.deferred_order_problems;
+    class_problems.sort_by_key(|p| p.start);
+    class_problems.extend(parser.deferred_class_problems);
+
     Ok(Program {
         path: path.cloned(),
         is_single_expr,
@@ -291,7 +296,7 @@ fn parse_program_inner<'a>(
             None
         },
         ident_names: parser.ident_names,
-        deferred_class_problems: parser.deferred_class_problems,
+        deferred_class_problems: class_problems,
         deferred_unused_problems: parser.deferred_unused_problems,
     })
 }
@@ -1205,9 +1210,10 @@ struct Parser<'a> {
     prelude_declared: Vec<(FlanStringAtom, DeclKind)>,
     decl_scopes: DeclScopes,
     /// Code-point offsets where each name appeared as a `Var` or `GuardRef` (a
-    /// breaker's in an escape, such as a `break`, included), in ascending order
-    /// per name, used by `check_initializer_names` to skip walking nested
-    /// subtrees that cannot reference outer constructor arguments.
+    /// breaker's in an escape, such as a `break`, and that of `class` in
+    /// `class.<name>`, included) or as what is assigned, in ascending order per
+    /// name, used by `check_initializer_names` and `check_member_order` to skip
+    /// walking nested subtrees that cannot reference what they look for.
     var_ref_positions: HashMap<FlanStringAtom, Vec<usize>>,
     /// Whether any parsed class had static members (gating the single post-parse
     /// `rewrite_all_state_refs` pass).
@@ -1237,6 +1243,9 @@ struct Parser<'a> {
     class_scopes: Vec<ClassScope>,
     /// Parser-detected class rule violations.
     deferred_class_problems: Vec<ClassTextProblem>,
+    /// The uses of a class's members before they are in scope, which come
+    /// before those in the order of the text (`LanguageParser.#orderProblems`).
+    deferred_order_problems: Vec<ClassTextProblem>,
     /// Parser-detected `unused` constructor argument violations
     /// (each `(cp_offset, message)`).
     deferred_unused_problems: Vec<(usize, String)>,
@@ -1342,6 +1351,7 @@ impl<'a> Parser<'a> {
             run_starts: Vec::new(),
             class_scopes: Vec::new(),
             deferred_class_problems: Vec::new(),
+            deferred_order_problems: Vec::new(),
             deferred_unused_problems: Vec::new(),
             block_names: Vec::new(),
             imports_open: true,
@@ -1539,15 +1549,22 @@ impl<'a> Parser<'a> {
         start_cp: usize,
         end_cp: usize,
     ) -> bool {
-        for &name in names {
-            if let Some(positions) = self.var_ref_positions.get(name) {
-                let idx = positions.partition_point(|&p| p < start_cp);
-                if positions.get(idx).is_some_and(|&p| p < end_cp) {
-                    return true;
-                }
-            }
-        }
-        false
+        names
+            .iter()
+            .any(|name| !self.var_refs_in_cp_range(name, start_cp, end_cp).is_empty())
+    }
+
+    /// Gets those of the `var_ref_positions` of a name which are in a range.
+    pub(super) fn var_refs_in_cp_range(
+        &self,
+        name: &FlanStringAtom,
+        start_cp: usize,
+        end_cp: usize,
+    ) -> &[usize] {
+        let positions = self.var_ref_positions.get(name).map_or(&[][..], |v| v);
+        let from = positions.partition_point(|&p| p < start_cp);
+        let to = from + positions[from..].partition_point(|&p| p < end_cp);
+        &positions[from..to]
     }
 
     fn consume_format_prefix(&mut self, token: &FlanToken) -> Result<Option<String>, ParseError> {
@@ -1732,7 +1749,7 @@ impl<'a> Parser<'a> {
     fn note_class_problem(&mut self, class_start: usize, start: usize, message: String) {
         self.deferred_class_problems.push(ClassTextProblem {
             start,
-            class_start,
+            misread_class: Some(class_start),
             message,
         });
     }

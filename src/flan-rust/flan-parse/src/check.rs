@@ -200,7 +200,10 @@ fn check_core_syntax_each(
     on_problem: &mut OnProblem<'_, ParseError>,
 ) -> Result<(), ParseError> {
     let class_problems = &program.deferred_class_problems;
-    let of_parser: HashSet<usize> = class_problems.iter().map(|p| p.class_start).collect();
+    let misread: HashSet<usize> = class_problems
+        .iter()
+        .filter_map(|p| p.misread_class)
+        .collect();
     // Where in the text each problem so far is.
     let mut places: HashSet<usize> = HashSet::new();
     // Where each `break` is which is reported.
@@ -239,10 +242,9 @@ fn check_core_syntax_each(
         })
         .and_then(|()| {
             for found in check_core_classes(program, built_in_classes) {
-                // The tree of a class with one of the parser's own problems isn't what its text was
-                // meant to be, so it's not checked further.
+                // A class whose tree isn't what its text was meant to be isn't checked further.
                 let class_start = found.class_span.as_ref().and_then(|span| span.start);
-                if class_start.is_none_or(|start| !of_parser.contains(&start)) {
+                if class_start.is_none_or(|start| !misread.contains(&start)) {
                     note(found.problem)?;
                 }
             }
@@ -4118,7 +4120,7 @@ mod tests {
                 "Cannot use `class.<name>` outside a class's body.",
             ),
             (
-                "class A { static const K = J; static const J = 1 }",
+                "class A { static const J; static const K = J; static { J = 1 } }",
                 "Cannot use static variable `J` before it is assigned.",
             ),
             (
@@ -4129,6 +4131,129 @@ mod tests {
             let err = check_eval(src).unwrap_err().to_string();
             assert!(
                 err.contains(expected),
+                "for `{src}` expected `{expected}`, got `{err}`"
+            );
+        }
+    }
+
+    // The rows are in the tests of the JS's `MemberOrder` too.
+    #[test]
+    fn checks_the_order_of_the_members_of_a_class() {
+        for ok in [
+            "class { const x = 1; public m() => x }",
+            "class { const x; constructor(x) {}; public m() => x }",
+            "class { static const k; static { k = 1 }; public m() => class.k }",
+            "class { public m() => h(); constructor() { h() }; public n() => 1; fn h() => 2 }",
+            "class { public m() => [D, class.h(), class.E]; class D {}; static fn h() => 2; static class E {} }",
+            "class { fn h() => 1; const x = 1; public m() => [h(), x] }",
+            "class { public m() => this.n(); const x = 1; public n() => x }",
+            "class { public m() => class.n(); static const k = 1; static public n() => k }",
+            "class { public m() => class.k; static const k = 1; static public \"get k\"() => k }",
+            "class { public m(x) => x; public n() { const x = 1; => x }; const x = 1; public o() => x }",
+            "class { public m() => class { const x = 1; public n() => x }; const x = 1; public o() => x }",
+            "class C { public m() => fn (C) => C.k; static const k = 1; static public n() => k }",
+            "class { static const k = 1; const x = class.k; public m() => x }",
+        ] {
+            check_eval(&format!("({ok})"))
+                .unwrap_or_else(|e| panic!("expected ok for `{ok}`, got {e}"));
+        }
+
+        for (src, column, message) in [
+            (
+                "class { public m() => x; const x = 1 }",
+                23,
+                "Cannot use instance variable `x` before its declaration.",
+            ),
+            (
+                "class { public m() { x = 1 }; let x = 0 }",
+                22,
+                "Cannot assign instance variable `x` before its declaration.",
+            ),
+            (
+                "class { public m() { x += 1 }; let x = 0 }",
+                22,
+                "Cannot assign instance variable `x` before its declaration.",
+            ),
+            (
+                "class { constructor(x) {}; const x }",
+                21,
+                "Cannot assign instance variable `x` before its declaration.",
+            ),
+            (
+                "class { constructor() { x = 1 }; const x }",
+                25,
+                "Cannot assign instance variable `x` before its declaration.",
+            ),
+            (
+                "class { const y = x; const x = 1 }",
+                19,
+                "Cannot use instance variable `x` before its declaration.",
+            ),
+            (
+                "class { const y :: x = 1; const x = Int }",
+                20,
+                "Cannot use instance variable `x` before its declaration.",
+            ),
+            (
+                "class { static { k = 1 }; static const k }",
+                18,
+                "Cannot assign static variable `k` before its declaration.",
+            ),
+            (
+                "class { static public m(x :: k) => x; static const k = Int }",
+                30,
+                "Cannot use static variable `k` before its declaration.",
+            ),
+            (
+                "class { public m() => class.k; static const k = 1 }",
+                23,
+                "Cannot use static variable `k` before its declaration.",
+            ),
+            (
+                "class C { public m() => C.k; static const k = 1 }",
+                25,
+                "Cannot use static variable `k` before its declaration.",
+            ),
+            (
+                "class C { class D { public m() => C.k }; static const k = 1 }",
+                35,
+                "Cannot use static variable `k` before its declaration.",
+            ),
+            (
+                "class { class D { public m() => fn () => x }; const x = 1 }",
+                42,
+                "Cannot use instance variable `x` before its declaration.",
+            ),
+            (
+                "class { public m() => h(); const x = 1; fn h() => x }",
+                23,
+                "Cannot use helper function `h` before its declaration: instance variable `x` is declared in between.",
+            ),
+            (
+                "class { public m() => D; static const k = 1; class D {} }",
+                23,
+                "Cannot use member class `D` before its declaration: static variable `k` is declared in between.",
+            ),
+            (
+                "class { public m() => class.h(1); const x = 1; static fn h(-) => 1 }",
+                23,
+                "Cannot use static helper function `h` before its declaration: instance variable `x` is declared in between.",
+            ),
+            (
+                "class { public m() => class { public n() => x }; public n() => x; const x = 1 }",
+                45,
+                "Cannot use instance variable `x` before its declaration.",
+            ),
+            (
+                "class { public m() => k; static const k = 1 }",
+                23,
+                "Cannot use static variable `k` outside the class's static code.",
+            ),
+        ] {
+            let err = check_eval(&format!("({src})")).unwrap_err().to_string();
+            let expected = format!(":1:{}: {message}", column + 1);
+            assert!(
+                err.ends_with(&expected),
                 "for `{src}` expected `{expected}`, got `{err}`"
             );
         }
@@ -4456,13 +4581,25 @@ export class Box {
             // A class whose text breaks a rule isn't checked further, but those around it and in it
             // are.
             (
-                "class A {\nclass B {\nconst a = b\nconst b\nconstructor(b) {}\n\
+                "class A {\nclass B {\nconst b\nconst a = b\nconstructor(b) {}\n\
                  public m() => class { const c }\npublic n() => [a, b]\npublic n() => 1\n}\n\
                  public m() => B\npublic m() => 1\n}\nA",
                 vec![
-                    "3:11: Cannot use instance variable `b` in an initializer: only the constructor assigns it.",
+                    "4:11: Cannot use instance variable `b` in an initializer: only the constructor assigns it.",
                     "11:1: Cannot define method `m` twice.",
                     "6:23: Instance variable `c` has no initializer, and no constructor assigns it.",
+                ],
+            ),
+            // One which breaks only the rule of the order of its members is checked further.
+            (
+                "class C {\npublic m() => [a, b, h()]\nconst a = b\nconst b = 1\nfn h() => a\n\
+                 public m() => 1\n}\nC",
+                vec![
+                    "2:16: Cannot use instance variable `a` before its declaration.",
+                    "2:19: Cannot use instance variable `b` before its declaration.",
+                    "2:22: Cannot use helper function `h` before its declaration: instance variable `b` is declared in between.",
+                    "3:11: Cannot use instance variable `b` before its declaration.",
+                    "6:1: Cannot define method `m` twice.",
                 ],
             ),
             // One in a class which breaks a rule may be meant for something else.

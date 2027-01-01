@@ -174,7 +174,7 @@ exit 1
 $ flan --eval 'class P { static const A = P.B; static const B = 1 }'
 --
 stderr:
-(program):1:28: Cannot use static variable `B` before it is assigned.
+(program):1:28: Cannot use static variable `B` before its declaration.
 --
 exit 1
 
@@ -544,10 +544,6 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'class A { static { X = 1 }; static const X; static public x() => X }; => A.x()'
-1
---
-
 $ flan --eval 'class A { static { X = 1 }; static const Y }'
 --
 stderr:
@@ -657,7 +653,7 @@ exit 1
 $ flan --eval 'class A { static const S = T; static const T = 1 }'
 --
 stderr:
-(program):1:28: Cannot use static variable `T` before it is assigned.
+(program):1:28: Cannot use static variable `T` before its declaration.
 --
 exit 1
 

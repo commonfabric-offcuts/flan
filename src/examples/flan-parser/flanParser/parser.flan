@@ -14,6 +14,7 @@ import {
   BAD_HOLE_COUNT, charOf, checkIndex, checkItem, checkKey, checkNotVoid,
   checkPart, checkSpread, checkSpreadArgs, negativeIndex
 } from this:checks.literals
+import { orderProblemOf } from this:checks.order
 import { checkLoopEscapes, checkResults } from this:checks.results
 import { checkVoids } from this:checks.voids
 import {
@@ -461,6 +462,9 @@ export class Parser {
   let ?classProblem = void
   let ?useProblem = void
 
+  // The first problem in the text which `orderProblemOf()` has found.
+  let ?orderProblem = void
+
   constructor(tokens :: Records, text :: String) {}
 
   ---
@@ -571,7 +575,9 @@ export class Parser {
     checkResults(program)
     checkVoids(program)
 
-    if (classProblem?) {
+    if (orderProblem?) {
+      stopFor(orderProblem)
+    } else if (classProblem?) {
       stopFor(classProblem)
     }
 
@@ -3665,6 +3671,12 @@ export class Parser {
 
       parseMembers(fn (sides) {
         const ?problem = argumentProblemOf(sides[@instance])
+        const ?early   = orderProblemOf(sides, ?name)
+
+        if (early?
+            && (!orderProblem? || (early[@start] < orderProblem[@start]))) {
+          orderProblem = early
+        }
 
         if (problem?) {
           if (problem[@isUse]) {

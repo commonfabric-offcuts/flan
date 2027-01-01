@@ -2094,6 +2094,7 @@ impl<'a> Parser<'a> {
                 "Cannot use `class.<name>` outside a class's body.",
             ));
         }
+        self.record_var_ref(&FlanStringAtom::from(CLASS_NAME), keyword.pos);
 
         let next = self.lexer.next_token()?;
         if next.is_punct("(") {
