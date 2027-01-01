@@ -1,5 +1,5 @@
 import {
-  FlanRuntimeError, FlanSyntaxError, ProblemCatalog, SpanText,
+  FlanRuntimeError, FlanSyntaxError, LineLocator, ProblemCatalog, SpanText,
   StandardPayloadProblem
 } from '@this/error';
 
@@ -794,7 +794,9 @@ describe('SpanText', () => {
     ${'ab'}         | ${null} | ${{ path: '\u2028', start: 1 }}       | ${'\\u{2028}:1:2'}
   `('locates $span in $text at $path as $expected',
     ({ text, path, span, expected }) => {
-      expect(SpanText.locationOf(text, path, span)).toBe(expected);
+      const locator = (text === null) ? null : new LineLocator(text);
+
+      expect(SpanText.locationOf(locator, path, span)).toBe(expected);
     });
 
   test('lists its problems\' names in order', () => {

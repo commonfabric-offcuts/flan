@@ -12,7 +12,7 @@ export {
 } from '@this/data-model';
 export {
   FlanArgError, FlanAstError, FlanError, FlanInternalError, FlanRuntimeError,
-  FlanSyntaxError, SpanText
+  FlanSyntaxError, LineLocator, SpanText
 } from '@this/error';
 export {
   Arg, Block, Call, Class, ClassVar, FlanAst, Function, GuardCheck, If, Import,

@@ -2141,6 +2141,9 @@ the errors the manual specifies, to the character, for those who want them.
   the count at every 4096th character, and counts to the next location from the
   last of those before it. So the many errors which a check of a long program
   can have take time in proportion to its text, not to the text for each error.
+  An error which has a span in place of a location, such as that of an unbound
+  variable, is located by the host. It uses one `LineLocator` for all of the
+  errors in a text, which does the same with a span's indexes in code points.
 * **Errors are the same errors.** Since the same code finds a problem either
   way, the message is the same; the located error prefixes it with
   <code><i>path</i>:<i>line</i>:<i>column</i>: </code>, as the manual's errors

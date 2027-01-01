@@ -3,7 +3,7 @@ import {
   StandardStreams, StreamStyles, TtyOptions
 } from '@this/cli-common';
 import {
-  FlanArgError, FlanError, FlanRuntimeError, SourceName
+  FlanArgError, FlanError, FlanRuntimeError, LineLocator, SourceName
 } from '@this/error';
 import {
   ReplSession, StandardImports, Vat, VatMaker
@@ -317,7 +317,8 @@ export class FlanRepl {
     if (unbound !== null) {
       const location = (unbound.span === null)
         ? null
-        : SpanLocations.locationOf(text, path, unbound.span);
+        : SpanLocations.locationOf(
+          new LineLocator(text), path, unbound.span);
 
       this.#writeError((location === null)
         ? `flan: ${unbound.message}`
@@ -373,7 +374,8 @@ export class FlanRepl {
         ? (this.#sources.get(path) ?? null)
         : null;
 
-      return SpanLocations.messageOf(error, text, path);
+      return SpanLocations.messageOf(
+        error, (text === null) ? null : new LineLocator(text), path);
     }
 
     return error.message;

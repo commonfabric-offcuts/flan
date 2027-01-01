@@ -19,7 +19,8 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
 * Setup: `Flan`.
 * Errors: `FlanError`, and its subclasses `FlanSyntaxError`,
   `FlanRuntimeError`, `FlanAstError`, `FlanArgError`, and `FlanInternalError`;
-  `SpanText`, the text of where a span is, as error messages give it.
+  `SpanText`, the text of where a span is, as error messages give it, with
+  `LineLocator`, which finds the lines and columns for it in a text.
 * Values: `BaseFabricValue`, and the datatypes' classes, `FabricArray`,
   `FabricBlob`, `FabricBoolean`, `FabricChar`, `FabricFloat`, `FabricHash`, `FabricInt`,
   `FabricMessage`, `FabricNull`, `FabricPickle`, `FabricQuant`, `FabricRecord`,
