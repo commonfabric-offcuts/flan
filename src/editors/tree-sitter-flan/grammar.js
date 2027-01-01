@@ -272,7 +272,7 @@ module.exports = grammar({
       optional('final'),
       'class',
       field('name', $._name),
-      optional(seq('extends', field('superclass', $._postfixed))),
+      optional(seq('extends', field('superclass', $._class_operand))),
       field('body', $.class_body),
       $._semicolon,
     )),
@@ -387,7 +387,7 @@ module.exports = grammar({
       optional('final'),
       'class',
       field('name', $._name),
-      optional(seq('extends', field('superclass', $._postfixed))),
+      optional(seq('extends', field('superclass', $._class_operand))),
       field('body', $.class_body),
       $._semicolon,
     ),
@@ -578,7 +578,7 @@ module.exports = grammar({
       optional('final'),
       'class',
       optional(field('name', $._name)),
-      optional(seq('extends', field('superclass', $._postfixed))),
+      optional(seq('extends', field('superclass', $._class_operand))),
       field('body', $.class_body),
     ),
 
@@ -733,12 +733,15 @@ module.exports = grammar({
 
     new_expression: $ => seq(
       'new',
-      field('constructor', choice(
-        $._name,
-        $.namespace_ref,
-        $.parenthesized_expression,
-      )),
+      field('constructor', $._class_operand),
       field('arguments', $.arguments),
+    ),
+
+    // The class which a `new` or an `extends` is of.
+    _class_operand: $ => choice(
+      $._name,
+      $.namespace_ref,
+      $.parenthesized_expression,
     ),
 
     namespace_ref: $ => seq(

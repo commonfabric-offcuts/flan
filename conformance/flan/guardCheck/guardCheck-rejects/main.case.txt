@@ -366,13 +366,13 @@ line-break-before.flan:2:1: Unexpected token `::`; expected an expression.
 exit 1
 
 #
-# What `extends` takes is an operand, and not any expression.
+# What `extends` takes is a name or in parentheses, and not any expression.
 #
 
 $ flan --eval 'class C extends Object :: Class {}'
 --
 stderr:
-(program):1:24: Unexpected token `::`; expected `{`.
+(program):1:9: An `extends`'s class must be a name or be in parentheses: write `extends (<class>)`.
 --
 exit 1
 

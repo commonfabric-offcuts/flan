@@ -11,7 +11,7 @@ fn pick(unused x) => Object
     public m(x) :: K => x
   }
 
-  unused class B extends pick(new A(k).m(k)) {}
+  unused class B extends (pick(new A(k).m(k))) {}
 }
 
 let g = null
@@ -23,7 +23,7 @@ const ?T = void
 const r = try {
   {
     fn f(x :: T) => x
-    unused class A extends leak(f) {}
+    unused class A extends (leak(f)) {}
   }
   => @ok
 } catch (e) { => e.problem.tag }

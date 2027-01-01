@@ -28,9 +28,8 @@ import {
   madeCallNode, madeName, operatorNode, orVoid, unspanned, varRefNode
 } from this:nodes
 import {
-  BLOCK_STATEMENT, IN_ARGS, IN_ARRAY, IN_BLOCK, IN_BRACKETS,
-  IN_ENCLOSED_SUPERCLASS, IN_HOLE, IN_PARENTHESES, IN_PROGRAM, IN_RECORD,
-  IN_SUPERCLASS, placeOf, PROGRAM_STATEMENT
+  BLOCK_STATEMENT, IN_ARGS, IN_ARRAY, IN_BLOCK, IN_BRACKETS, IN_HOLE,
+  IN_PARENTHESES, IN_PROGRAM, IN_RECORD, placeOf, PROGRAM_STATEMENT
 } from this:places
 import {
   contentOf, listOf, LONG_SYMBOL, RESULT_REFUSALS, RETURN_REFUSALS, shownMember,
@@ -230,6 +229,12 @@ const BINARY_OPERATORS = {
   "|":        { group: @bitwise, level: 1 },
   "||":       { group: @logic, level: 1 }
 }
+
+---
+What may go on with a value, other than a binary operator, as the keys of a
+record: the class of an `extends` is in parentheses if one of them follows it.
+---
+const CLASS_OPERAND_FORMS = { "(": true, ".": true, "?": true, "[": true }
 
 ---
 The prefix operators, as the keys of a record.
@@ -3606,16 +3611,33 @@ export class Parser {
     }
 
     if (peek(place)[@text] == "extends") {
-      at += 1
-      go(fn (-) {
-        const inner = (place[@isLine]
-          ? IN_SUPERCLASS
-          : IN_ENCLOSED_SUPERCLASS)
+      const extendsStart = tokens[at][@start]
 
-        parseOperand(inner, fn (operand) {
-          parseBody(operand[@node])
-        })
-      }, null)
+      at += 1
+
+      const isClass = parseClassOperand(place, fn (superclass) {
+        const after = peek(place)[@text]
+
+        if (CLASS_OPERAND_FORMS[after]? || BINARY_OPERATORS[after]?) {
+          stop(
+            """
+              An `extends`'s class must be a name or be in parentheses: write \
+              `extends (<class>)`.
+              -""",
+            extendsStart)
+        }
+
+        parseBody(superclass)
+      })
+
+      if (!isClass) {
+        stop(
+          """
+            An `extends` must be followed by a class, as a name or in \
+            parentheses: `extends <class>`.
+            -""",
+          extendsStart)
+      }
     } else {
       noteUse("Object")
       parseBody(varRefNode("Object"))
@@ -4903,6 +4925,26 @@ export class Parser {
 
     at += 1
 
+    if (!parseClassOperand(place, parseRest)) {
+      stop(
+        """
+          A `new` must be followed by a class, as a name or in parentheses, \
+          and its arguments: `new <class>(<args>)`.
+          -""",
+        start)
+    }
+  }
+
+  ---
+  Parses the class which a `new` or an `extends` is of, if it is a name or is in
+  parentheses.
+
+  * args:
+    * place: Where the expression stands.
+    * then: What to do with its node.
+  * returns: Whether what is next begins either. If not, nothing is read.
+  ---
+  fn parseClassOperand(place :: Record, then :: Function) :: Boolean {
     const token = peek(place)
     const kind  = token[@kind]
     const text  = token[@text]
@@ -4911,19 +4953,16 @@ export class Parser {
     if (kind == @malformed) {
       fail(token, "")
     } else if (text == "(") {
-      parseParentheses(parseRest)
+      parseParentheses(then)
+      return true
     } else if (((kind == @word) && !isReserved(text)
         && !((after[@text] == ":") && (after[@start] == token[@end])))
         || ((kind != @end) && isIdentForm(at))) {
-      go(parseRest, readReference(place))
-    } else {
-      stop(
-        """
-          A `new` must be followed by a class, as a name or in parentheses, \
-          and its arguments: `new <class>(<args>)`.
-          -""",
-        start)
+      go(then, readReference(place))
+      return true
     }
+
+    return false
   }
 
   ---

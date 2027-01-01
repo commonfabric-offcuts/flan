@@ -430,6 +430,46 @@ class MutableTyped {
         body: (block)))))
 
 ==================
+Superclasses: a name, a namespace's binding, and in parentheses
+==================
+
+class A extends Base {}
+class B extends ns.Base {}
+class C extends (pick(1)) {}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    superclass: (identifier)
+    body: (class_body))
+  (class_declaration
+    name: (identifier)
+    superclass: (namespace_ref
+      namespace: (identifier)
+      name: (member_name
+        (member_identifier)))
+    body: (class_body))
+  (class_declaration
+    name: (identifier)
+    superclass: (parenthesized_expression
+      (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (int_literal))))
+    body: (class_body)))
+
+==================
+A superclass which goes on past a name
+:error
+==================
+
+class A extends pick(1) {}
+
+---
+
+==================
 Class expression over several lines, in parentheses
 ==================
 

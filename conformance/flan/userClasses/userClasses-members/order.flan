@@ -6,7 +6,7 @@ fn sup(tag) { note(tag); return Object }
 class O {
   unused const a = note(@a)
 
-  unused class I extends sup(@I) {
+  unused class I extends (sup(@I)) {
     unused static const S = note(@s)
 
     static { note(@block) }

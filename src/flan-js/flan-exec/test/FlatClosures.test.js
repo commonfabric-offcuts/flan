@@ -171,7 +171,7 @@ describe('flat closures', () => {
         }
         return Base
       }
-      unused class Sub extends helper() {}
+      unused class Sub extends (helper()) {}
       class Later {
         static public id() => 42
       }

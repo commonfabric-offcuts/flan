@@ -795,9 +795,9 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
   });
 
   test.each([
-    ['unused class B extends 5 {}', 'NotAClass'],
+    ['unused class B extends (5) {}', 'NotAClass'],
     ['final class A {}; unused class B extends A {}', 'NotExtendable'],
-    ['class A {}; unused class B extends A.class {}', 'NotExtendable'],
+    ['class A {}; unused class B extends (A.class) {}', 'NotExtendable'],
     ['unused class A extends B {}; class B {}', 'DefinitionNotEvaluated']
   ])('throw at run time for `%s`', (text, problem) => {
     expect(() => run(text)).toThrow(FlanRuntimeError);
@@ -811,9 +811,9 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
 
   test('a superclass with no span which is not a class is located at the class', () => {
     const block = FlanAst.withoutSpans(
-      FlanParser.parseBlock('unused class B extends 5 {}'));
-    const span  = { path: 'p', start: 7, length: 20 };
-    const node  = Block.of([], null, { path: 'p', start: 0, length: 27 }, null,
+      FlanParser.parseBlock('unused class B extends (5) {}'));
+    const span  = { path: 'p', start: 7, length: 22 };
+    const node  = Block.of([], null, { path: 'p', start: 0, length: 29 }, null,
       [], [FlanAst.withSpan(block.funcs[0], span)]);
 
     try {
@@ -886,10 +886,10 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
 
   test.each([
     // `Int`, `Value`, and `Any`, reached with no prelude.
-    ['unused class V extends (1).class.superclass {}', 'it is sealed'],
-    ['unused class V extends (1).class.superclass.superclass {}',
+    ['unused class V extends ((1).class.superclass) {}', 'it is sealed'],
+    ['unused class V extends ((1).class.superclass.superclass) {}',
       'it is sealed'],
-    ['unused class V extends (1).class {}', 'it is final'],
+    ['unused class V extends ((1).class) {}', 'it is final'],
     ['final class A {}; unused class B extends A {}', 'it is final']
   ])('`%s` throws: %s', (text, words) => {
     expect(() => run(text)).toThrow(words);
@@ -912,7 +912,20 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
       /twice/],
     ['super.x', /outside a class's body/],
     ['const super = 1', /reserved word/],
-    ['const extends = 1', /reserved word/]
+    ['const extends = 1', /reserved word/],
+    ['class B extends {}', /must be followed by a class/],
+    ['class B extends -Object {}', /must be followed by a class/],
+    ['class B extends this.m() {}', /must be followed by a class/],
+    ['class B extends f() {}', /class must be a name or be in parentheses/],
+    ['class B extends Object.class {}',
+      /class must be a name or be in parentheses/],
+    ['class B extends (Object)[1] {}',
+      /class must be a name or be in parentheses/],
+    ['class B extends Object + 1 {}',
+      /class must be a name or be in parentheses/],
+    ['class B extends Object ? 1 : 2 {}',
+      /class must be a name or be in parentheses/],
+    ['class B extends Object Int {}', /expected `\{`/]
   ])('throw for `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
@@ -1354,7 +1367,7 @@ describe('member classes', () => {
       fn sup(tag) { note(tag); return Object }
       class O {
         unused const a = note(1)
-        unused class I extends sup(2) {
+        unused class I extends (sup(2)) {
           unused static const s = note(3)
           static { note(4) }
         }
@@ -1391,7 +1404,7 @@ describe('member classes', () => {
     ['class O { const I; class I {} }', /Cannot declare `I` twice/],
     ['class O { class J extends I {}; class I {} }',
       /Cannot use member class `I` before it is made/],
-    ['class O { class I {}; class J extends I.k {}; const k = 1 }',
+    ['class O { class I {}; class J extends (I.k) {}; const k = 1 }',
       /Cannot use member class `I` before every instance variable is assigned/],
     ['class O { class I { static const s = k }; const k = 3 }',
       /Cannot use instance variable `k` before it is assigned/],

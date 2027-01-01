@@ -4772,10 +4772,39 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses a class statement's superclass, if it has one: `extends` and an
-   * operand (a name, a getter or method call, a call, or an expression in
-   * parentheses, as a binary operator's operand is), which the class's
-   * `{` follows. Evaluating it is part of evaluating the class statement.
+   * Parses the class which a `new` or an `extends` is of: a name (a variable's,
+   * or a namespace's binding, `ns.name`) or an expression in parentheses.
+   * Anything else, such as a member chain, is written in parentheses.
+   *
+   * @returns {?FlanExpression} The expression whose value is the class, or
+   *   `null` if what is next, which has then been read, begins neither.
+   */
+  #parseClassOperandElseNull() {
+    const token = this._prot_next();
+
+    if (((token.kind === 'word') && LanguageParser.#isIdentifier(token)
+          && !LanguageParser.#isReservedWord(token.text)
+          && (this._prot_consumeFormatPrefix(token) === null))
+        || (token.isPunctuation('#')
+          && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
+      return this.#referenceOf(
+        this.#nameFrom(token, false), token.position, token);
+    } else if (token.isPunctuation('(')) {
+      const result = this._impl_parseExpression();
+
+      this._prot_expectPunctuation(')');
+      this._prot_resumeAtLineBreaks(token.position);
+
+      return result;
+    }
+
+    return null;
+  }
+
+  /**
+   * Parses a class statement's superclass, if it has one: `extends` and a class
+   * (see {@link #parseClassOperandElseNull}), which the class's `{` follows.
+   * Evaluating it is part of evaluating the class statement.
    *
    * @param {boolean} inList Whether the class is in a list, where a line break
    *   ends it before its `{`.
@@ -4791,13 +4820,25 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_next();
 
-    const operand = this.#parseOperand(inList, '{', false);
+    const superclass = this.#parseClassOperandElseNull();
 
-    if (operand.operator !== null) {
-      throw this._prot_mismatch(this._prot_next(), '`{`');
+    if (superclass === null) {
+      throw FlanSyntaxError.extendsNoClass(next.location);
     }
 
-    return this.expressionOf(operand);
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const after = this._prot_peek();
+
+    if (after.isPunctuation('.') || after.isPunctuation('[')
+        || after.isPunctuation('(') || after.isPunctuation('?')
+        || LanguageParser.#isBinaryOperator(after)) {
+      throw FlanSyntaxError.extendsClassForm(next.location);
+    }
+
+    return superclass;
   }
 
   /**
@@ -5913,21 +5954,9 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call} The call of `op new`.
    */
   #parseNewRest(keyword) {
-    const token = this._prot_next();
-    let   target;
+    const target = this.#parseClassOperandElseNull();
 
-    if (((token.kind === 'word') && LanguageParser.#isIdentifier(token)
-          && !LanguageParser.#isReservedWord(token.text)
-          && (this._prot_consumeFormatPrefix(token) === null))
-        || (token.isPunctuation('#')
-          && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
-      target = this.#referenceOf(
-        this.#nameFrom(token, false), token.position, token);
-    } else if (token.isPunctuation('(')) {
-      target = this._impl_parseExpression();
-      this._prot_expectPunctuation(')');
-      this._prot_resumeAtLineBreaks(token.position);
-    } else {
+    if (target === null) {
       throw FlanSyntaxError.newNoClass(keyword.location);
     }
 
@@ -8111,10 +8140,6 @@ export class LanguageParser extends LanguageValueParser {
       return statementTop
         ? FlanSyntaxError.assignmentToExpression(location)
         : FlanSyntaxError.assignmentInExpression(text, location);
-    } else if (closer === '{') {
-      // A class's superclass, which a line break ends, but no `;` does.
-      return FlanSyntaxError.unexpectedToken(
-        text, LanguageParser.#expressionEnds(closer, commaEnds), location);
     } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
       // An array literal's element followed by a `:`: an indexed entry whose
       // index is neither an `int` literal nor in parentheses.

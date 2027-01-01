@@ -89,9 +89,9 @@ compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
 functionStmt   ::= "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
 result         ::= expression | "?" operand
-classStmt      ::= "final"? "class" name ("extends" postfixed)?
+classStmt      ::= "final"? "class" name ("extends" classOperand)?
                    "{" (member (";" member)* ";"?)? "}"
-classExpr      ::= "final"? "class" name? ("extends" postfixed)?
+classExpr      ::= "final"? "class" name? ("extends" classOperand)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= "const" boundName ("=" expression)?
                  | "let" boundName ("=" expression)?
@@ -99,7 +99,7 @@ member         ::= "const" boundName ("=" expression)?
                  | "final"? "public" memberName "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
                  | "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
-                 | "final"? "class" name ("extends" postfixed)?
+                 | "final"? "class" name ("extends" classOperand)?
                    "{" (member (";" member)* ";"?)? "}"
                  | "static" "const" boundName ("=" expression)?
                  | "static" "let" boundName ("=" expression)?
@@ -108,7 +108,7 @@ member         ::= "const" boundName ("=" expression)?
                  | "static" "fn" name "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
                  | "static" "final"? "class" name
-                   ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
+                   ("extends" classOperand)? "{" (member (";" member)* ";"?)? "}"
                  | "static" block
                  | "unused" member
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
@@ -171,8 +171,8 @@ postfixed      ::= primary
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
                  | postfixed "(" args? ")"
-newExpr        ::= "new" (name | namespaceRef | "(" expression ")")
-                   "(" args? ")"
+newExpr        ::= "new" classOperand "(" args? ")"
+classOperand   ::= name | namespaceRef | "(" expression ")"
 primary        ::= name | namespaceRef | literal | template
                  | "(" expression ")" | block
                  | "breaker" name | "this" | sideRef | superRef
@@ -404,9 +404,8 @@ A `primary` which is `this` is in a `classStmt`'s
 `constructor`, `public`, or `fn` member, or in any `static` member (a
 `functionExpr` in between included), and nowhere else; so is a `superRef`,
 whose `classStmt` has an `extends` (which of its code may make which
-`superRef` is among the rules checked of the parsed `classStmt`). A
-`classStmt`'s `extends` is followed by a `postfixed`, which its `{` ends.
-The `block` of a `constructor` or of a `static block` member ends with no `=>`.
+`superRef` is among the rules checked of the parsed `classStmt`). The `block`
+of a `constructor` or of a `static block` member ends with no `=>`.
 A `sideRef` is in a `classStmt`'s body, and a statement which begins with one is
 an expression statement, not a `classStmt`; it is the getter call or, with arguments,
 the method call that `postfixed "." memberName` (`"(" args? ")"`)
