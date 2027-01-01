@@ -1392,7 +1392,8 @@ thing with `Name` after it, as `className` is: `superclassName`,
 in order), and a data format's, `formatName` (`formatName: @fval1`). A
 field for something which exists only as a name is named for the thing
 itself: a pickle's or a hash's `tag`, a `quant`'s `unit`, a `key`, a hash
-`algorithm`. A host's error code is a `symbol`, `code`. The problems about one argument of a call share their first fields,
+`algorithm`. A host's error code is a `symbol`, `code`. The problems about
+one argument of a call share their first fields,
 `{ callee, name, index, ... }`: `callee` is `@method` for a method call and
 `@function` for a call of a built-in function (whose messages word the call
 as `` `<name>()` `` rather than `` `.<name>()` ``), `name` is the method's or
@@ -1458,14 +1459,14 @@ The errors of options (print options, `--tty`, and keyword arguments), of
 streams and files, and of reading share some fields. The field `subject` states
 which kind of options they are, as the message words it: `@print`
 (`Print option`), `@keyword` (`Keyword argument`), or another name (`@tty`,
-`The tty option`). Every failure of the host's with a file or a stream is the one problem
-[`IoFailed`](#iofailed), whose field `operation` states what failed.
+`The tty option`). Every failure of the host's with a file or a stream is the
+one problem [`IoFailed`](#iofailed), whose field `operation` states what failed.
 
 Its field `code` is the host's error code, a `symbol` (`@EIO`, `@ENOENT`). In
 `flan` and `fvi`, that is the error's usual Unix name, which is the same one on
 every system. An error which they have no name for is
-<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is no
-`code` for an error which has neither.
+<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is
+no `code` for an error which has neither.
 
 Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),

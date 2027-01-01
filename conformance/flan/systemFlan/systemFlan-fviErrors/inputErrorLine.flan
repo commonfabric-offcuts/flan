@@ -25,8 +25,8 @@ show(#core.problem.IoFailed@1 {
   path: "in.txt"
 })
 
-// An input which cannot be read: after the source's name, which the message does
-// not have too.
+// An input which cannot be read: after the source's name, which the message
+// does not have too.
 show(#core.problem.IoFailed@1 {
   code: @EIO,
   objectName: @stdin,

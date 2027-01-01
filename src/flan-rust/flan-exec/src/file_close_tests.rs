@@ -438,6 +438,28 @@ fn it_is_the_hosts_to_report_at_the_end_of_a_run_a_programs_own_first() {
 }
 
 #[test]
+fn it_does_not_matter_to_another_vat_whose_call_the_vat_ends_in() {
+    let (result, closes) = run(
+        r#"const a = vats.make(flanCode.parse("""
+             fileSystem.openWrite("bad")
+             => fn () { intrinsics.exit.break(3) }
+             """), grant: { :fileSystem })
+           const b = vats.make(flanCode.parse("""
+             => fn () {
+               try { f() } catch (e) { return e.problem.tag }
+             }
+             """), grant: { f: a.init() })
+           const g = b.init()
+           => `${[g(), a.endReason, b.ended, g()]}`"#,
+        &[],
+    );
+    let ended = "@core.problem.VatEnded@1";
+    let wanted = format!("[{ended},#core.problem.Exited@1{{status:3}},false,{ended}]");
+    assert_eq!(result, wanted);
+    assert_eq!(closes, ["bad"]);
+}
+
+#[test]
 fn it_keeps_a_vat_from_being_made_of_what_is_at_a_path() {
     for (path, file, text) in [
         ("bad.flan", "bad.flan", "=> 1"),

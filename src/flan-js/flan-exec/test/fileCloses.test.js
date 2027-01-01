@@ -278,6 +278,25 @@ describe('a file which can\'t be closed', () => {
     expect(left).toStrictEqual(expectedLeft);
   });
 
+  test('doesn\'t matter to another vat whose call the vat ends in', () => {
+    const { result, closes } = run(`
+      const a = vats.make(flanCode.parse("""
+        fileSystem.openWrite("bad")
+        => fn () { intrinsics.exit.break(3) }
+        """), grant: { :fileSystem })
+      const b = vats.make(flanCode.parse("""
+        => fn () {
+          try { f() } catch (e) { return e.problem.tag }
+        }
+        """), grant: { f: a.init() })
+      const g = b.init()
+      => \`\${[g(), a.endReason, b.ended, g()]}\``);
+
+    expect(result).toBe('[@core.problem.VatEnded@1,'
+      + '#core.problem.Exited@1{status:3},false,@core.problem.VatEnded@1]');
+    expect(closes).toStrictEqual(['bad']);
+  });
+
   test.each([
     ['the program', 'bad.flan', { 'bad.flan': '=> 1' }, ['bad.flan']],
     ['a project\'s file', 'bad', {
