@@ -1,0 +1,30 @@
+import { fval1, fvj1, json } from core:dataFormats
+import { messageOf } from core:errors
+const split = "\u{d83d, de00}"
+const name = split as Symbol
+fn attempt(format, value) {
+  try { format.write(stdout, value) } catch (e) { stdout.printStr(`${messageOf(e)}\n`) }
+}
+// A pickle's tag, and then its payload.
+attempt(fval1, #"x y"(stdout))
+attempt(fval1, [#a@1(stdout), #"x y"(1)])
+attempt(fval1, #"x y" { a: #"z"(stdout) })
+attempt(fvj1, #"x y"(stdout))
+attempt(fvj1, #KeyPair@1(stdout))
+attempt(fvj1, #"x y" { (split): 1 })
+// What is in a pickle, by its place.
+attempt(fval1, #a@1 [#quant("b b": 1), stdout])
+attempt(fval1, #a@1 [stdout, #quant("b b": 1)])
+// A record's entries, by key, and each key before its value.
+attempt(fvj1, { b: #char("x"), a: split })
+attempt(fvj1, { (split): #char("x") })
+attempt(json, { (split): 1 })
+attempt(json, { a: 1, (split): 1.5 })
+// A message's arguments, and then its name.
+attempt(fval1, #.m(k: #"x y"(1), j: stdout))
+attempt(fvj1, #.(name)(#char("x")))
+attempt(fvj1, #.(name)(1, k: #"x y"(1)))
+attempt(fvj1, #.(name)(1))
+// A hole.
+attempt(json, [hole, 1])
+attempt(json, [1, hole])

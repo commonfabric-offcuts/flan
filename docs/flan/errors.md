@@ -1462,6 +1462,21 @@ Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`StreamWriteFailed`](#streamwritefailed), [`FileOpenFailed`](#fileopenfailed),
 [`FileStatFailed`](#filestatfailed), and [`ReadFailed`](#readfailed).
 
+### The first of several encoding errors
+
+The sections below have the errors of a value which a format cannot write. Where
+there is more than one thing in the value which it cannot write, the error is of
+the one which comes first in the value's text in that format. So:
+
+* The tag of a pickle comes before its payload. That goes for each error which
+  the sections below give for a tag, those about what payload it takes included.
+* The entries of a record are in the order of their keys, and each key comes
+  before its value.
+* The arguments of a message come before its name in FVJ1, which has its parts in
+  the order of their names there: `args`, `keywords`, `name`.
+* A level past the [limit on nesting](../limits.md#nesting-depth) comes before
+  all that is in it, such as the tag of a pickle, which is a level itself.
+
 ### FVAL1 encoding errors
 
 Writing a value as FVAL1 is a runtime error for a value with a pickle tag

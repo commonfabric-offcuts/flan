@@ -870,19 +870,14 @@ pub fn format_name(name: &FlanStringAtom, spaced: bool) -> String {
     format_quoted_string(name, spaced)
 }
 
-/// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
-pub fn format_debug_tag(tag: &FlanStringAtom, is_pickle: bool, spaced: bool) -> String {
-    if let Some(utf8) = tag.as_ascii() {
-        let unquoted = if is_pickle {
-            is_unquoted_pickle_tag(utf8)
-        } else {
-            is_unquoted_tag(utf8)
-        };
-        if unquoted {
-            return utf8.to_string();
-        }
-    }
-    format_quoted_string(tag, spaced)
+/// Formats the tag of a pickle, which is an error for one that FVAL1 cannot write
+/// (`Fval1Writer.#pickleTagText`).
+pub fn format_pickle_tag(
+    tag: &FlanStringAtom,
+    spaced: bool,
+    mode: FormatMode,
+) -> Result<String, RuntimeError> {
+    format_tag(tag, TagKind::Pickle, spaced, mode)
 }
 
 fn format_tag(

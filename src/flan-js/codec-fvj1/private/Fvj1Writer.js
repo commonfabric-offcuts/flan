@@ -246,6 +246,8 @@ export class Fvj1Writer {
     const tag     = pickle.tag.string;
     const payload = pickle.payload;
 
+    Fvj1Writer.#checkLevels(levels);
+
     if (!TagSyntax.isTypeTag(tag)) {
       throw FlanRuntimeError.fvj1TagNotEncodable(tag);
     }
@@ -264,7 +266,6 @@ export class Fvj1Writer {
       }
     }
 
-    Fvj1Writer.#checkLevels(levels);
     this.#openTagged(tag);
     this.#encode(payload, levels - 1);
     out.emit(SpanKind.DELIMITER, '}');
@@ -288,8 +289,7 @@ export class Fvj1Writer {
 
   /**
    * Encodes a literal value (see {@link #isLiteral}) as plain JSON, with no
-   * key reserved and no tagged forms. Its depth is what {@link #isLiteral}
-   * checked in finding it literal, so it is not checked again here.
+   * key reserved and no tagged forms.
    *
    * @param {BaseFabricValue} value The value.
    * @param {number} levels How many more levels of nesting may open here.
@@ -299,6 +299,8 @@ export class Fvj1Writer {
 
     switch (value.typeName) {
       case 'array': {
+        Fvj1Writer.#checkLevels(levels);
+
         // A literal array has no holes (see `#isLiteral()`).
         const items = value.items();
         out.emit(SpanKind.DELIMITER, '[');
@@ -313,6 +315,7 @@ export class Fvj1Writer {
       }
 
       case 'record': {
+        Fvj1Writer.#checkLevels(levels);
         this.#object(value, true, levels);
         return;
       }
@@ -525,14 +528,13 @@ export class Fvj1Writer {
   /**
    * Indicates whether a value is literal: representable as plain JSON with
    * nothing needing a tagged form, so that a record containing it may be
-   * written under `/quote`. A literal array or record nested past the given
-   * number of levels makes this throw, as writing it would.
+   * written under `/quote`. This looks no deeper than the given number of
+   * levels. If there are more, writing the value is an error, by then or
+   * before.
    *
    * @param {BaseFabricValue} value The value.
    * @param {number} levels How many more levels of nesting may open here.
-   * @returns {boolean} `true` iff literal.
-   * @throws {FlanRuntimeError} Thrown if a literal container is nested
-   *   too deep.
+   * @returns {boolean} `true` iff literal, as far as this looks.
    */
   static #isLiteral(value, levels) {
     switch (value.typeName) {
@@ -549,9 +551,10 @@ export class Fvj1Writer {
       case 'array': {
         if (value.size !== value.length) {
           return false;
+        } else if (levels === 0) {
+          return true;
         }
 
-        Fvj1Writer.#checkLevels(levels);
         const items = value.items();
         while (items.next()) {
           if (!Fvj1Writer.#isLiteral(items.element, levels - 1)) {
@@ -562,7 +565,9 @@ export class Fvj1Writer {
       }
 
       case 'record': {
-        Fvj1Writer.#checkLevels(levels);
+        if (levels === 0) {
+          return true;
+        }
 
         for (const member of value.values()) {
           if (!Fvj1Writer.#isLiteral(member, levels - 1)) {

@@ -1,0 +1,26 @@
+// Writes a value in which a level past the limit is one of two things which the
+// format cannot write. An error past a limit ends the run, so each is a run of
+// its own.
+import { fval1, fvj1, json } from core:dataFormats
+const split = "\u{d83d, de00}"
+fn nest(count, value) {
+  let i = 0
+  let result = value
+  while (i < count) {
+    result = [result]
+    i += 1
+  }
+  return result
+}
+const cases = {
+  fval1Tag: fn () { fval1.write(stdout, nest(512, #"x y"(1))) },
+  fval1TagBefore: fn () { fval1.write(stdout, nest(511, #"x y" [1])) },
+  fvj1Tag: fn () { fvj1.write(stdout, nest(512, #"x y"(1))) },
+  fvj1TagBefore: fn () { fvj1.write(stdout, nest(511, #"x y" [1])) },
+  fvj1Key: fn () { fvj1.write(stdout, { a: nest(512, 1), (split): 1 }) },
+  fvj1KeyBefore: fn () { fvj1.write(stdout, { (split): nest(512, 1) }) },
+  fvj1Slash: fn () { fvj1.write(stdout, { "/a": nest(512, true), "/b": split }) },
+  fvj1SlashBefore: fn () { fvj1.write(stdout, { "/a": split, "/b": nest(512, true) }) },
+  jsonBefore: fn () { json.write(stdout, { a: split, b: nest(512, true) }) }
+}
+cases[args[0] as Symbol]()
