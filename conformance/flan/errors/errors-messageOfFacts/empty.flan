@@ -1,0 +1,12 @@
+import { messageOf } from core:errors
+
+const call = { callee: @method, name: @f, index: 1 }
+const classes = { className: @A, toClassName: @B }
+
+messageOf(#core.problem.ArgWrongValue@1 { ...call, expected: "", actual: "x" })
+messageOf(#core.problem.ArgWrongValue@1 { ...call, expected: "x", actual: "" })
+messageOf(#core.problem.MethodResult@1 { methodName: @f, expected: "", actual: "x" })
+messageOf(#core.problem.MethodResult@1 { methodName: @f, expected: "x", actual: "" })
+messageOf(#core.problem.NotConvertibleExactly@1 { ...classes, why: "" })
+messageOf(#core.problem.VatNotMade@1 { path: "p", why: "" })
+messageOf(#core.problem.VatNotMade@1 { path: "", why: "x" })
