@@ -12,8 +12,8 @@
 # * `--diff`: runs the programs and the values' texts of the conformance suite,
 #   and those which every generator of `scripts/dev-diff` makes, through both,
 #   and compares each run's exit status, stdout, and stderr, locations and all.
-#   Fails on any difference which `src/flan-rust/diff-expect.txt` does not
-#   allow, and shows a small input for each kind of difference.
+#   Fails on any difference, and shows a small input for each kind of
+#   difference.
 # * `--sessions`: gives the interactive sessions of both the same generated keys,
 #   and compares what their terminals show.
 # * `--growth`: checks that the time which the Rust `flan` takes grows no faster
@@ -98,7 +98,6 @@ function check-diff {
 
     "${projectDir}/scripts/dev-diff" --tool=flan \
         --baseline="${jsTree}" --tree="${rustFlan}" \
-        --expect="${srcDir}/flan-rust/diff-expect.txt" \
         --generate=all --seed="${seed}" --count="${count}" \
         --show=0 --minimize=20 "${diffArgs[@]}" \
     || {

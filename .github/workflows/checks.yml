@@ -54,10 +54,9 @@
 #   file.
 # * `rust-against-js` (full): `scripts/dev-check-rust --diff --sessions`,
 #   which runs the conformance suite's programs, and generated ones, through the
-#   Rust `flan` and the JS `flan`, and fails on a difference which
-#   `src/flan-rust/diff-expect.txt` does not allow; and compares the interactive
-#   sessions of the two over generated keys; after `scripts/dev-build --js
-#   --rust-native`. The seed of what it generates is the number of the workflow's
+#   Rust `flan` and the JS `flan`, and fails on any difference; and compares the
+#   interactive sessions of the two over generated keys; after
+#   `scripts/dev-build --js --rust-native`. The seed of what it generates is the number of the workflow's
 #   run, so each day tries other programs and keys, and running a failed job
 #   again tries the same ones.
 # * `rust-long-runs` (full): `scripts/dev-check-rust --growth --terminal`, which
