@@ -177,6 +177,8 @@ manual. They are in [`development`](./development/README.md).
   * [Deterministic per-vat metering](./future-directions/per-vat-metering.md)
   * [Capability attenuation and
     revocation](./future-directions/capability-attenuation.md)
+  * [Asynchronous calls between
+    vats](./future-directions/asynchronous-vat-calls.md)
   * [A threat model for vats](./future-directions/vat-threat-model.md)
   * [Replaying a vat](./future-directions/replaying-a-vat.md)
   * [Moving a vat's state to another

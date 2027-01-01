@@ -23,7 +23,7 @@ Decided so far:
   The list is expected to change as more is built on it.
 
 Open: what the one call takes and gives; whether the API is asynchronous, which
-depends on how calls between vats become messages, and on vats which run in
-threads of their own; which classes stay public; and whether the library offers
-its conversions between plain JavaScript values and Flan's, which only the
-implementation uses today.
+depends on the host's side of [asynchronous calls between
+vats](./asynchronous-vat-calls.md); which classes stay public; and whether the
+library offers its conversions between plain JavaScript values and Flan's, which
+only the implementation uses today.

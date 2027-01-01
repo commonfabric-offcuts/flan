@@ -58,14 +58,11 @@ These don't hold today in either:
 * **What a vat can learn.** By how deep its own calls can go, a child can tell
   something of how much of the stack its maker is using.
 
-The last two come of the vats sharing one stack, which they do because a call
-into a vat runs to its end before it returns. Calls between vats are to become
-[eventual sends](../flan/vats.md#runs-are-synchronous), for which no caller's
-stack has to be kept, and each vat is then to have a stack of its own. What one
-vat has in use won't matter to another, and both gaps close.
+The last two come of the vats sharing one stack. Each is to have a stack of its
+own once [calls between vats are asynchronous](./asynchronous-vat-calls.md), and
+both gaps then close.
 
-Decided so far: those two gaps are left to that change, and nothing else is done
-about them before it.
+Decided so far: those two gaps are left to that change.
 
 Open:
 

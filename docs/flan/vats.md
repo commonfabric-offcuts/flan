@@ -467,9 +467,10 @@ describes a vat which has ended.
 
 `vat.init(...)` and a call through a forwarder run the vat's program to the
 call's end before they return, in the same thread of control as their caller.
-Later, calls between vats are to be eventual sends, giving promises, as in E; a
-synchronous run is the first step there. It stands for a send whose sender then
-waits for the promise to be resolved, and does nothing else until it is.
+Later, [calls between vats are to be
+asynchronous](../future-directions/asynchronous-vat-calls.md), and a synchronous
+run is the first step there. It stands for a send whose sender then waits for
+its result, and does nothing else until it has it.
 
 So a vat which is waiting on a call which it made into another takes no call. A
 call into it, from any vat, is the error [`VatBlocked`](./errors.md#vatblocked)
