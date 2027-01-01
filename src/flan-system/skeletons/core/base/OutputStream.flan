@@ -149,13 +149,14 @@ If a call closes the file, the failure is an error of that call:
 [`.close()`](#close), the [`.end()`](./Vat.flan#end) of a vat which had the file
 open, or the [`vats.make()`](./Vats.flan#make) of a path which the file is at.
 
-`flan` and `fvi` report any other themselves, as its message alone. Each is on a
-line of its own on the standard error, in the order in which the files were
-closed, after the error which the run ended with, if it did. The exit status is
-then `1`, whatever the program gave. They are:
+Any other is told to the [supervisor](../../../../../docs/flan/vats.md#supervisors)
+of a vat, if one can be told, or else reported by `flan` or `fvi`. So are errors
+which a supervisor raises. Each has a line of its own on the standard error, in
+order, after the error which the run ended with, if it did. The exit status is
+then `1`, whatever the program gave. The failures which no call raises are:
 
 * Files which were still open when the program ended, and the file of `fvi`'s
-  `--write-to` or `--append-to`.
+  `--write-to` or `--append-to`. No supervisor is told of these.
 * Files of a vat which ended by itself, or for an error, and so not by a call of
   `.end()`, and those of the vats beneath it.
 * Files which `.end()` closed, after the first which it couldn't.

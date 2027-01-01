@@ -9,6 +9,7 @@ import { CallSite } from '#p/CallSite';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/VatMessages').VatMessages} VatMessages */
 /** @typedef {import('#p/VatSides').VatSide} VatSide */
 
 /**
@@ -75,7 +76,8 @@ export class Frames {
 
   /**
    * @type {{ top: ?Frame, callSite: ?CallSite, iotaFactory: ?IotaFactory,
-   *   isCheckingArg: boolean, vatCall: ?VatCall, unsettled: ?UnsettledThrow }}
+   *   isCheckingArg: boolean, vatCall: ?VatCall, unsettled: ?UnsettledThrow,
+   *   messages: ?VatMessages }}
    * The state: the innermost activation, or `null` at the top of the program;
    * the site of the call being made, which the callee takes as its call site,
    * or `null` while a call's own parts are evaluated, before it is made (until
@@ -84,12 +86,13 @@ export class Frames {
    * one; whether a built-in guard (or a forwarder for one of another vat's) is
    * checking an argument of that call, and has called none of a program's code
    * to do so (see {@link #noteCallback}); the innermost call into a vat, or
-   * `null` outside one; and the last throw out of a call into a vat which is
-   * yet to be settled, or `null` for none.
+   * `null` outside one; the last throw out of a call into a vat which is yet to
+   * be settled, or `null` for none; and the messages which wait for
+   * supervisors, or `null` while there are none.
    */
   static state = Object.seal({
     top: null, callSite: null, iotaFactory: null, isCheckingArg: false,
-    vatCall: null, unsettled: null
+    vatCall: null, unsettled: null, messages: null
   });
 
   /**

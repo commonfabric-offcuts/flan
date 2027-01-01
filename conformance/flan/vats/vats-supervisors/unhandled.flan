@@ -1,0 +1,107 @@
+const log  = loggerOf("log")
+const code = flanCode.parse(EXITS)
+
+// Makes a vat which `log` supervises. That makes one in turn, with a supervisor
+// of its own whose `vatEnded()` has the given body, and the inner one ends.
+fn test(about, ended) {
+  say(about)
+  const v = vatOf(```
+    class S {
+      public unhandledError(-, -) { stdout.printStr("never\\n") }
+      public vatEnded(-, -) { ${ended} }
+    }
+    const inner = vats.make(code, supervisor: new S())
+    fn run() { try { inner.init()() } catch {} }
+    => run
+    ```, grant: { :code, :stdout, :vats }, supervisor: log)
+  told(v.init())
+  return v
+}
+
+test("nothing is thrown", "")
+test("`vatEnded()` throws", "throw #my.Mistake@1 {}")
+test("it ends its own vat", "intrinsics.exit.break(1)")
+
+// Makes a vat with a supervisor whose `unhandledError()` has the given body, and
+// which `log` supervises, and has that be told of an error, one which a
+// `vatEnded()` beneath it throws.
+fn twoUp(about, handler) {
+  say(about)
+  const middle = vatOf(```
+    import { messageOf } from core:errors
+
+    class S {
+      public unhandledError(error, -) {
+        stdout.printStr("  first: unhandled: ")
+        stdout.printStr(messageOf(error))
+        stdout.printStr("\\n")
+        ${handler}
+      }
+      public vatEnded(-, -) {}
+    }
+    fn main(text) {
+      const v = vats.make(text, grant: { :code, :vats }, supervisor: new S())
+      const f = v.init()
+      => fn () => f()
+    }
+    ```, grant: { :code, :stdout, :vats }, supervisor: log)
+  const inner = flanCode.parse("""
+    class S {
+      public unhandledError(-, -) {}
+      public vatEnded(-, -) { throw #my.Mistake@1 {} }
+    }
+    const v = vats.make(code, supervisor: new S())
+    => fn () { try { v.init()() } catch {} }
+    """)
+  told(middle.init(inner))
+}
+
+twoUp("it is handled", "")
+twoUp("it is thrown again", "throw error")
+twoUp("another is thrown, of which it is the cause",
+  "throw { #my.Other@1 {}, cause: error }")
+twoUp("another is thrown", "throw #my.Other@1 {}")
+twoUp("its handler ends the vat", "intrinsics.exit.break(1)")
+
+// The supervisor is an object of the program's, which takes away the vat which
+// gave it, and then throws.
+say("the vat which gave it is gone")
+const outer = vatOf("""
+  fn main(supervisor) {
+    const grant = { :code, :throws, :vats }
+    => vats.make(giver, :grant).init(supervisor)
+  }
+  """, grant: {
+    :code,
+    :vats,
+    giver: flanCode.parse("""
+      fn main(supervisor) {
+        const f = vats.make(throws, grant: { :code, :vats }, :supervisor).init()
+        => fn () { f() }
+      }
+      """),
+    throws: flanCode.parse("""
+      class Throws {
+        public unhandledError(-, -) {}
+        public vatEnded(-, -) { throw #my.Mistake@1 {} }
+      }
+      => fn () {
+        try { vats.make(code, supervisor: new Throws()).init()() } catch {}
+      }
+      """)
+  }, supervisor: log)
+
+fn takeAway() {
+  const giver = outer.children[0]
+  giver.end()
+  outer.reap(giver)
+}
+
+class Takes {
+  public unhandledError(-, -) {
+    takeAway()
+    const texts = [1, 2, 3].map(fn (-, n) => `${n}`)
+    if (texts.length == 3) { throw #my.Gone@1 {} }
+  }
+}
+outer.init(new Takes())()

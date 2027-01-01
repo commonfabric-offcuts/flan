@@ -1,0 +1,18 @@
+// An object of the program's own is to be told of an error, and then of an
+// ending, when the program is done.
+class Never {
+  public unhandledError(-, -) { say("never") }
+  public vatEnded(-, -) { say("never") }
+}
+const made = vatOf("""
+  class Throws {
+    public unhandledError(-, -) {}
+    public vatEnded(-, -) { throw #my.Mistake@1 {} }
+  }
+  fn run() {
+    try { vats.make(code, supervisor: new Throws()).init()() } catch {}
+  }
+  => run
+  """, grant: { :vats, code: flanCode.parse(EXITS) }, supervisor: new Never())
+told(made.init())
+told(vatOf(EXITS, supervisor: new Never()).init())

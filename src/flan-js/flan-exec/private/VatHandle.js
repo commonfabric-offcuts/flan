@@ -7,13 +7,17 @@ import { FabricError, FabricFileSystem, FabricVats } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
+import { UnhandledError } from '#p/UnhandledError';
+import { VatMessages } from '#p/VatMessages';
 import { VatSides } from '#p/VatSides';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('@this/flan-ast').Program} Program */
+/** @typedef {import('@this/std-core').FabricVat} FabricVat */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/VatLoader').VatLoader} VatLoader */
@@ -32,6 +36,12 @@ import { VatSides } from '#p/VatSides';
  * }} Ending
  * Why a vat has ended: the problem which ended it, by name and facts, and,
  * for an error which ended it, the error's stack.
+ */
+
+/**
+ * @typedef {{ supervisor: FabricObject, vat: FabricVat }} Supervision
+ * A vat's supervisor, and the `Vat` which the making vat has for the vat, both
+ * as values of the making vat's.
  */
 
 /**
@@ -87,6 +97,12 @@ export class VatHandle {
   #endReason = null;
 
   /**
+   * @type {?Supervision} The vat's supervisor, or `null` if it has none, or
+   * once this vat has ended and there is nothing more to tell.
+   */
+  #supervision = null;
+
+  /**
    * @type {Array<() => void>} The functions to call once the vat ends (see
    * {@link #whenEnded}).
    */
@@ -128,6 +144,19 @@ export class VatHandle {
   }
 
   /**
+   * @returns {?Supervision} The vat's supervisor, or `null` if it has none
+   * which can still be told of anything.
+   */
+  get supervisionElseNull() {
+    return this.#supervision;
+  }
+
+  /** @returns {VatSide} The vat, or the host, which made this one. */
+  get makerSide() {
+    return VatSides.of(this.#callerIotas);
+  }
+
+  /**
    * Gets the vats this vat made, its children, in the order made, ended
    * ones included (listed after the vat ends, too).
    *
@@ -165,26 +194,45 @@ export class VatHandle {
   }
 
   /**
-   * Passes on failures to close files of this vat's, or of vats beneath it,
-   * which no call raises, as where the vat ended by itself. The host which made
-   * the first of the vats above this one is given them, to report (see
-   * {@link Vat#takeCloseFailures}).
+   * Ends the vat, as {@link #end} does, for a call of the making vat's. The
+   * failures after the first are passed on, and what there is to tell
+   * supervisors is delivered, as by the end of any call between vats.
    *
-   * @param {ReadonlyArray<FlanError>} failures The failures, in order.
+   * @throws {FlanError} The first failure to close a file, if there is one.
+   */
+  endByCall() {
+    const [failure, ...rest] = this.end();
+
+    this.passOn(rest);
+    Frames.state.messages?.deliverAfterCall(this.makerSide);
+
+    if (failure !== undefined) {
+      throw failure;
+    }
+  }
+
+  /**
+   * Passes on failures to close files, which no call raises, as where this vat
+   * ended by itself: to its supervisor, if that can be told, and otherwise on
+   * up (see {@link VatMessages.sendError}). If the vat has ended, this is
+   * called once that is done, with all such failures, or none. It sends on what
+   * the vat, or one beneath it, was yet to be told, and lets go of the
+   * supervisor.
+   *
+   * @param {ReadonlyArray<FlanError>} failures The failures, in the order the
+   *   files were closed.
    */
   passOn(failures) {
-    if (failures.length === 0) {
-      return;
+    Frames.state.messages?.takeOutDead();
+
+    for (const failure of failures) {
+      VatMessages.sendError(this.#side, new UnhandledError(
+        /** @type {FlanRuntimeError} */ (failure)));
     }
 
-    /** @type {VatSide} */
-    let side = this.#side;
-
-    while (side.handle !== null) {
-      side = VatSides.of(side.handle.#callerIotas);
+    if (this.#ending !== null) {
+      this.#supervision = null;
     }
-
-    side.closeFailures.push(...failures);
   }
 
   /**
@@ -299,6 +347,17 @@ export class VatHandle {
   }
 
   /**
+   * Gives the vat its supervisor, which is told of what becomes of it.
+   *
+   * @param {FabricObject} supervisor The supervisor, as a value of the making
+   *   vat.
+   * @param {FabricVat} vat The `Vat` which that vat has for this one.
+   */
+  supervise(supervisor, vat) {
+    this.#supervision = { supervisor, vat };
+  }
+
+  /**
    * Registers a function to call once the vat ends, or calls it now if the
    * vat has ended.
    *
@@ -344,10 +403,16 @@ export class VatHandle {
     // What is wrong with the call itself is an error of the calling vat's.
     loader.checkHasExports(name, allowPrivate);
 
-    return isOwn
-      ? loader.exportsOf(name)
-      : /** @type {BaseFabricValue} */ (
+    if (isOwn) {
+      return loader.exportsOf(name);
+    }
+
+    try {
+      return /** @type {BaseFabricValue} */ (
         this.#callInto(callerSide, () => loader.exportsOf(name)));
+    } finally {
+      Frames.state.messages?.deliverAfterCall(callerSide);
+    }
   }
 
   /**
@@ -397,10 +462,13 @@ export class VatHandle {
       // A vat whose initialization did not finish can't run:
       // it ends, and the error reaches the caller.
       if (this.#ending === null) {
-        this.#end({ name: 'VatInitFailed', facts: {} });
+        this.passOn(this.#end({ name: 'VatInitFailed', facts: {} }));
       }
 
       throw e;
+    } finally {
+      // Only now is it settled whether the vat has ended.
+      Frames.state.messages?.deliverAfterCall(VatSides.of(callerIotas));
     }
   }
 
@@ -529,6 +597,7 @@ export class VatHandle {
         releases.pop();
       } else if (child instanceof VatHandle) {
         child.#ending ??= VatHandle.#BY_CONTROLLER;
+        child.#supervision = null;
         releases.push(child.#release(failures));
       } else {
         // One which a host's own facility made.
@@ -581,6 +650,14 @@ export class VatHandle {
     this.#vat      = null;
     this.#loader   = null;
     this.#side.vat = null;
+
+
+    // Nothing more is told of a vat which its controller ended, but for the
+    // failures which `passOn()` may be given.
+    if (this.#ending !== VatHandle.#BY_CONTROLLER) {
+      VatMessages.sendEnding(
+        this.#side, /** @type {FabricPickle} */ (this.endReasonElseNull()));
+    }
 
     const listeners = this.#endListeners;
 

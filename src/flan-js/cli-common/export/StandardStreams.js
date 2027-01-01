@@ -87,10 +87,10 @@ export class StandardStreams {
   #written = new Set();
 
   /**
-   * @type {Array<FlanError>} The failures to close files which are to be
-   * reported at the end, in order.
+   * @type {Array<string>} The messages of the errors which no call raised, to
+   * be reported at the end, in order.
    */
-  #closeFailures = [];
+  #unhandled = [];
 
   /**
    * Constructs an instance.
@@ -143,8 +143,8 @@ export class StandardStreams {
   }
 
   /**
-   * Ends the process's output, once all else is done: reports the failures to
-   * close files ({@link #noteCloseFailures}), each on a line of its own on
+   * Ends the process's output, once all else is done: reports the errors which
+   * no call raised ({@link #noteUnhandled}), each on a line of its own on
    * stderr, and then closes stdout and stderr. What cannot be written of that
    * is left unwritten. Nothing is to be written after this.
    *
@@ -153,16 +153,15 @@ export class StandardStreams {
    * written to it.
    *
    * @param {number} status The exit status so far.
-   * @returns {number} The exit status: `1` if anything couldn't be closed, and
-   *   otherwise `status`.
+   * @returns {number} The exit status: `1` if there was such an error, or a
+   *   stream couldn't be closed, and otherwise `status`.
    */
   end(status) {
-    const failures = this.#closeFailures.splice(0);
+    const messages = this.#unhandled.splice(0);
 
     // These come first, since stdout may have a line to end before them.
-    for (const failure of failures) {
-      this.#tryToReport(() => this.writeMessage(
-        `${/** @type {*} */ (failure).catalogMessage}\n`));
+    for (const message of messages) {
+      this.#tryToReport(() => this.writeMessage(`${message}\n`));
     }
 
     const ofStdout = this.#closeElseFailure(1);
@@ -173,7 +172,7 @@ export class StandardStreams {
 
     const ofStderr = this.#closeElseFailure(2);
 
-    return ((failures.length === 0) && (ofStdout === null)
+    return ((messages.length === 0) && (ofStdout === null)
         && (ofStderr === null))
       ? status
       : StandardStreams.CLOSE_FAILED_STATUS;
@@ -204,13 +203,13 @@ export class StandardStreams {
   }
 
   /**
-   * Notes failures to close files which no call of the program's raised, for
-   * {@link #end} to report.
+   * Notes the messages of errors which no call of the program's raised, such as
+   * failures to close files, for {@link #end} to report.
    *
-   * @param {ReadonlyArray<FlanError>} failures The failures, in order.
+   * @param {ReadonlyArray<string>} messages The messages, in order.
    */
-  noteCloseFailures(failures) {
-    this.#closeFailures.push(...failures);
+  noteUnhandled(messages) {
+    this.#unhandled.push(...messages);
   }
 
   /**
