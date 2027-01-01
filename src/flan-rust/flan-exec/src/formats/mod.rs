@@ -230,7 +230,7 @@ fn method_arg_class(
         name: method_name.clone(),
         index: BigInt::from(index),
         expected: expected.iter().map(|&s| FlanStringAtom::from(s)).collect(),
-        class_name: FlanStringAtom::from(actual.class_name().as_ref()),
+        class_name: actual.class_name(),
     })
 }
 
@@ -253,7 +253,7 @@ fn eval_reader(
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                     key: FlanStringAtom::from("split"),
                     expected: vec![FlanStringAtom::from("Symbol")],
-                    class_name: FlanStringAtom::from(split_val.class_name().as_ref()),
+                    class_name: split_val.class_name(),
                     subject: FlanStringAtom::from("keyword"),
                 })));
             };
@@ -391,7 +391,7 @@ fn eval_parse(
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: FlanStringAtom::from("path"),
                 expected: vec![FlanStringAtom::from("String")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
                 subject: FlanStringAtom::from("keyword"),
             })));
         }
@@ -539,7 +539,7 @@ fn eval_flan_code_parse(
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: FlanStringAtom::from("form"),
                 expected: vec![FlanStringAtom::from("Symbol")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
                 subject: FlanStringAtom::from("keyword"),
             })));
         }
@@ -552,7 +552,7 @@ fn eval_flan_code_parse(
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: FlanStringAtom::from("itemName"),
                 expected: vec![FlanStringAtom::from("Symbol")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
                 subject: FlanStringAtom::from("keyword"),
             })));
         }
@@ -565,7 +565,7 @@ fn eval_flan_code_parse(
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: FlanStringAtom::from("path"),
                 expected: vec![FlanStringAtom::from("String")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
                 subject: FlanStringAtom::from("keyword"),
             })));
         }
@@ -582,7 +582,7 @@ fn eval_flan_code_parse(
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: FlanStringAtom::from("prelude"),
                 expected: vec![FlanStringAtom::from("String")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
                 subject: FlanStringAtom::from("keyword"),
             })));
         }
@@ -735,7 +735,7 @@ fn parse_limit_option(
         _ => Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
             key: key.clone(),
             expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("Symbol")],
-            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+            class_name: value.class_name(),
             subject: subject.clone(),
         }))),
     }
@@ -766,7 +766,7 @@ fn parse_write_options<'a>(
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
                         expected: vec![FlanStringAtom::from("Symbol")],
-                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
+                        class_name: value.class_name(),
                         subject,
                     })));
                 };
@@ -784,7 +784,7 @@ fn parse_write_options<'a>(
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
                         expected: vec![FlanStringAtom::from("Boolean")],
-                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
+                        class_name: value.class_name(),
                         subject,
                     })));
                 };
@@ -795,7 +795,7 @@ fn parse_write_options<'a>(
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
                         expected: vec![FlanStringAtom::from("Int")],
-                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
+                        class_name: value.class_name(),
                         subject,
                     })));
                 };
@@ -817,7 +817,7 @@ fn parse_write_options<'a>(
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
                         expected: vec![FlanStringAtom::from("Boolean")],
-                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
+                        class_name: value.class_name(),
                         subject,
                     })));
                 };
@@ -831,7 +831,7 @@ fn parse_write_options<'a>(
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
                         expected: vec![FlanStringAtom::from("Record")],
-                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
+                        class_name: value.class_name(),
                         subject,
                     })));
                 }
@@ -854,7 +854,7 @@ fn parse_write_options<'a>(
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
                         expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("Symbol")],
-                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
+                        class_name: value.class_name(),
                         subject,
                     })));
                 }
@@ -1281,7 +1281,7 @@ pub(crate) fn render_styled_print_str(
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
             key: FlanStringAtom::from("style"),
             expected: vec![FlanStringAtom::from("Record")],
-            class_name: FlanStringAtom::from(style_val.class_name().as_ref()),
+            class_name: style_val.class_name(),
             subject: FlanStringAtom::from("keyword"),
         })));
     }
@@ -1358,7 +1358,7 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
                         other => {
                             return Err(format!(
                                 "Invalid color: must be one color, as a string; got a value of class `{}`.",
-                                other.class_name()
+                                content_of_string(&other.class_name())
                             ));
                         }
                     },

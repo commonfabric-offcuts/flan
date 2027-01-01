@@ -46,7 +46,7 @@ fn hash_sha256(
 ) -> Result<Value, EvalError> {
     let RuntimeValue::Data(Value::Blob(bytes)) = target else {
         return Err(EvalError::Runtime(problem_err(Problem::NotHashable {
-            class_name: target.class_name_atom(),
+            class_name: target.class_name(),
             algorithm: FlanStringAtom::from("sha256"),
         })));
     };
@@ -285,7 +285,7 @@ fn hash_fid1_or_flan(
                     | RuntimeValue::Forwarder(_) => {
                         if !identity {
                             return Err(EvalError::Runtime(problem_err(Problem::NotHashable {
-                                class_name: rv.class_name_atom(),
+                                class_name: rv.class_name(),
                                 algorithm: FlanStringAtom::from("fid1"),
                             })));
                         }

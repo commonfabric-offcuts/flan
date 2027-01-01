@@ -447,7 +447,7 @@ pub(super) fn write_json_value(
                     ValRef::Runtime(other) => {
                         return Err(problem_err(Problem::ClassNotWritable {
                             format_name: FlanStringAtom::from("json"),
-                            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                            class_name: other.class_name(),
                         }));
                     }
                 }
