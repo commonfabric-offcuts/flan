@@ -1470,7 +1470,7 @@ every system. An error which they have no name for is
 <code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is
 no `code` for an error which has neither.
 
-Those problems are [`OptionWrongClass`](#optionwrongclass),
+The problems of this section are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),
 [`OptionNotWellFormed`](#optionnotwellformed),
 [`OptionNegative`](#optionnegative), [`OptionNotForFormat`](#optionnotforformat),
@@ -1482,6 +1482,17 @@ Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`BorderWithoutWidth`](#borderwithoutwidth),
 [`UnpairedSurrogateNotPrintable`](#unpairedsurrogatenotprintable), and
 [`IoFailed`](#iofailed).
+
+A failure of the host's with a file or a stream, as a program runs, is an error
+of the call which finds it, and a `catch` can catch it: none of these [ends the
+run](#errors-which-end-the-run). One which no call raises, such as a failure to
+close a file which the program left open, is reported by `flan` or `fvi` as it
+ends (see [writes which
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+and [closes which
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)).
+The one exception is a write to `stdout` or `stderr` which finds that the reader
+has gone away. That is not an error, and it ends the run at once.
 
 ### The first of several encoding errors
 
