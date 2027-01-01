@@ -11,7 +11,7 @@ fn show() {
     const text = dataFormats.string.readToEnd(files.openRead(`${args[0]}/file.txt`))
     stdout.printStr(`${text}\n`)
   } catch (e) {
-    stdout.printStr(`${e.problem.payload[@why]}\n`)
+    stdout.printStr(`${e.problem.payload[@code].string}\n`)
   }
 }
 

@@ -1,7 +1,7 @@
 import {
   OutputBuffer, PartialLine, StandardStreams, StreamStyles
 } from '@this/cli-common';
-import { FlanError, FlanInternalError, FlanRuntimeError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValueFormatter, ValuePrinter } from '@this/std-print';
 import { ColorLuma, Palette } from '@this/std-tty';
 import { Utf8 } from '@this/util';
@@ -344,7 +344,7 @@ export class RunOutput {
 
   /**
    * Writes to the result file, if it is a file, making a failure the runtime
-   * error `StreamWriteFailed`, named for it.
+   * error `IoFailed`, which has its path.
    *
    * @param {(file: *) => void} write Function which writes to the open file.
    * @throws {FlanRuntimeError} Thrown if it fails.
@@ -353,7 +353,7 @@ export class RunOutput {
     try {
       write(this.#file);
     } catch (e) {
-      throw StandardStreams.writeFailureOf(this.#path, e);
+      throw FlanRuntimeError.ioFailureOf('write', e, { path: this.#path });
     }
   }
 
@@ -388,14 +388,7 @@ export class RunOutput {
     try {
       return io.openOutput(path, append);
     } catch (e) {
-      if ((e instanceof FlanError) || FlanRuntimeError.isEngineError(e)) {
-        throw e;
-      }
-
-      const code = /** @type {*} */ (e)?.code;
-
-      throw FlanRuntimeError.cannotOpenFile(
-        (typeof code === 'string') ? code : null);
+      throw FlanRuntimeError.ioFailureOf('open', e, { path });
     }
   }
 

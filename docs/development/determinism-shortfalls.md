@@ -121,7 +121,7 @@ states; and otherwise, as the manual leaves to the implementation, once it
 reaches a size. That is 65,536 bytes of UTF-8 in both the JS (the limit of the
 `OutputBuffer` which each tool makes with its `OUTPUT_BUFFER_SIZE`, `FlanCmd`'s
 and `Fvi`'s) and the Rust (`STDOUT_BATCH_LIMIT`, in `flan-host`). A write which
-fails, other than by finding the reader gone, is `StreamWriteFailed`, which a
+fails, other than by finding the reader gone, is `IoFailed`, which a
 `catch` catches, at the call which wrote out what was held, so code observes
 when that is. With `stdout` open only to read, a loop of one-character prints
 catches the failure at the 65,536th print in both, after 65,535 have returned,

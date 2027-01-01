@@ -536,31 +536,6 @@ export class ProblemDocs {
           + 'export in the program or module which has it.'
       }],
 
-      ['FileOpenFailed', {
-        doc:
-          'A file the [file '
-          + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan) '
-          + 'cannot open. '
-          + '_why_ is the host\'s error code (`ENOENT`, say), absent when the '
-          + 'host gave none; it is `EILSEQ` for a path with an unpaired '
-          + 'surrogate, `EINVAL` for any other with a NUL in it, `ENOENT` for '
-          + 'an empty one, '
-          + '`EACCES` for one past the limit of a [limited file '
-          + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems), '
-          + 'and `EROFS` for one to write by a file system which is '
-          + 'read-only.',
-        forms: [{}, { why: null }]
-      }],
-
-      ['FileStatFailed', {
-        doc:
-          'A path of which the [file '
-          + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan) '
-          + 'cannot tell what is there, or at which it finds no directory. '
-          + '_why_ is as for [`FileOpenFailed`](#fileopenfailed).',
-        forms: [{}, { why: null }]
-      }],
-
       ['Fvj1PayloadInvalid', {
         doc:
           'Writing as FVJ1 a pickle whose tag is one of the [standard pickle '
@@ -695,6 +670,36 @@ export class ProblemDocs {
           + 'has more bits than an `int` can (see '
           + '[limits](../limits.md#arrays-blobs-and-integers)), as a literal too '
           + 'large is a syntax error with the same text.'
+      }],
+
+      ['IoFailed', {
+        doc:
+          'An operation of the host\'s which failed, on a file or on one of the '
+          + 'standard streams. _operation_ is what failed: `open`, `stat`, '
+          + '`read`, or `write`. It isn\'t always the method which was called: '
+          + '[`.subDirectory()`](../../src/flan-system/skeletons/core/base/FileSystem.flan#subdirectory) '
+          + 'fails at a `stat`, and a read may be what finds a failure to '
+          + '`write` output from before it (see [writes which '
+          + 'fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)). '
+          + '_code_ is the host\'s [error '
+          + 'code](#the-problems-of-options-and-io), absent when the host gave '
+          + 'none. _path_ is the path of the file, as the program gave it, and '
+          + '_objectName_ the name of any other stream (`stdin`, say). Both are '
+          + 'absent where something else names it, as `VatNotMade` does. A '
+          + 'failure in writing out what a tool held back of `stdout` at the '
+          + 'end of a run has no location. A write which finds that the reader '
+          + 'of a tool\'s `stdout` or `stderr` has gone away is not this error: '
+          + 'it ends the run.',
+        forms: ['open', 'stat', 'read', 'write'].flatMap((operation) =>
+          ['code', null].flatMap((code) => {
+            const form = (code === null) ? { operation, code } : { operation };
+
+            return ((operation === 'open') || (operation === 'stat'))
+              ? [form]
+              : [form, { ...form, path: null }, {
+                ...form, path: null, objectName: null
+              }];
+          }))
       }],
 
       ['JsonFloatNotWritable', {
@@ -1153,12 +1158,6 @@ export class ProblemDocs {
           + 'encoding errors](#fval1-encoding-errors)).'
       }],
 
-      ['ReadFailed', {
-        doc:
-          'A tool\'s own input failing, which the tool names before the '
-          + 'message (see [In `fvi`](#in-fvi)). _why_ is what went wrong.'
-      }],
-
       ['ReadSplitUnknown', {
         doc:
           'A read split name which names none.'
@@ -1236,15 +1235,6 @@ export class ProblemDocs {
           + 'the call.'
       }],
 
-      ['StreamReadFailed', {
-        doc:
-          'A read from an [input '
-          + 'stream](../../src/flan-system/skeletons/core/base/InputStream.flan) '
-          + 'which failed in the host. _objectName_ is the stream\'s name, '
-          + 'absent for one with none; _why_ is the host\'s error code.',
-        forms: [{}, { objectName: null }]
-      }],
-
       ['StreamReadStopped', {
         doc:
           'A read of a '
@@ -1265,20 +1255,6 @@ export class ProblemDocs {
           { kind: 'stream' },
           { kind: 'stream', objectName: null }
         ]
-      }],
-
-      ['StreamWriteFailed', {
-        doc:
-          'A print or write to an output stream which failed where the output '
-          + 'goes, as a write does to a full disk (see [writes which '
-          + 'fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)). '
-          + '_objectName_ is the stream\'s name, absent for one with none; '
-          + '_why_ is the host\'s error code. Located at the call which found '
-          + 'it; one in writing out what a tool held back of `stdout` at the '
-          + 'end of a run has no location. A write which finds that the '
-          + 'reader of a tool\'s `stdout` or `stderr` has gone away is not '
-          + 'this error: it ends the run.',
-        forms: [{}, { objectName: null }]
       }],
 
       ['SuperLacksMethod', {

@@ -1,6 +1,7 @@
 import { FabricBlob } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 import { InputStreamState } from '#p/InputStreamState';
 import { RewindableState } from '#p/RewindableState';
@@ -371,7 +372,7 @@ describe('RewindableState', () => {
   test('propagates host I/O errors with stream path', () => {
     const wrapped = new InputStreamState({
       read: () => {
-        throw new Error('EIO');
+        throw hostError('EIO');
       }
     });
     const state = new RewindableState(wrapped, 'disk.dat');

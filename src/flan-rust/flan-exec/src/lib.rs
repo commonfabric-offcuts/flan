@@ -12,6 +12,7 @@ mod guards;
 mod hash;
 mod heap;
 mod higher_order;
+mod io_failure;
 mod methods;
 mod program_modules;
 mod runtime_array;
@@ -36,6 +37,7 @@ mod vm;
 
 pub use formats::reader::FormatReaderHandle;
 pub use heap::{BreakerHandle, FuncHandle};
+pub use io_failure::{IoTarget, errno_code_of, io_failed, io_failure_message};
 pub use program_modules::{
     FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
 };
@@ -57,7 +59,7 @@ pub use stack::{EVALUATOR_STACK_BYTES, declare_stack, spawn_evaluator};
 pub use streams::{
     ByteSource, EmptyByteSource, FileKind, FileOpenError, FileOpener, FileSystemHandle,
     InputStreamHandle, IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation,
-    StreamMarkHandle, StreamReadError, io_error_code,
+    StreamMarkHandle, StreamReadError,
 };
 pub use vats::{ForwarderHandle, LoaderHandle, VatId, VatObjHandle, VatsHandle};
 

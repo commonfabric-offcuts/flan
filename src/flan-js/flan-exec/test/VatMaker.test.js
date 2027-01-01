@@ -18,6 +18,7 @@ import {
   FabricTerminal, FabricVat, FabricVats
 } from '@this/std-core';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
@@ -1654,7 +1655,7 @@ describe('makeOfPath()', () => {
       openOutput:   () => { throw new Error('unexpected'); },
       openSource:   (at) => {
         if (texts[at] === 'not opened') {
-          throw Object.assign(new Error('no'), { code: 'EACCES' });
+          throw hostError('EACCES');
         }
 
         let bytes = Utf8.encode(texts[at]);
@@ -1668,7 +1669,7 @@ describe('makeOfPath()', () => {
             if (texts[at] === 'too deep') {
               throw new RangeError('Maximum call stack size exceeded');
             } else if (texts[at] === 'not read') {
-              throw new Error('EIO');
+              throw hostError('EIO');
             }
 
             const count = Math.min(bytes.length, buffer.length);

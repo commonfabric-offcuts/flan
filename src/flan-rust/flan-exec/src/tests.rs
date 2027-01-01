@@ -590,7 +590,7 @@ fn output_stream_surfaces_write_flush_and_broken_pipe_errors() {
             Ok(buf.len())
         }
         fn flush(&mut self) -> io::Result<()> {
-            Err(io::Error::other("ENOSPC"))
+            Err(io::Error::from_raw_os_error(28)) // ENOSPC
         }
     }
 
@@ -4397,7 +4397,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
     );
 
     // `core:errors.messageOf` uses shared runtime-pickle projection and
-    // complete catalog (including `ReadFailed`).
+    // complete catalog (including `IoFailed`).
     let (msg_div, _) = eval_debug(
         "errors.messageOf(#core.problem.DivisionByZero@1 { extra: Int })",
         ParseMode::Eval,
@@ -4405,7 +4405,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
     assert_eq!(msg_div.as_deref(), Some("\"Division by zero.\""));
 
     let (msg_read, _) = eval_debug(
-        r#"errors.messageOf(#core.problem.ReadFailed@1 { why: "EIO" })"#,
+        r#"errors.messageOf(#core.problem.IoFailed@1 { code: @EIO, operation: @read })"#,
         ParseMode::Eval,
     );
     assert_eq!(msg_read.as_deref(), Some("\"Cannot read: EIO.\""));
@@ -5972,7 +5972,7 @@ fn input_stream_and_rewindable_multi_block_limits_and_errors() {
     );
     assert!(closed.load(std::sync::atomic::Ordering::SeqCst));
 
-    // Read error propagates as catchable StreamReadFailed and mark limit leaves cursor intact.
+    // Read error propagates as catchable `IoFailed` and mark limit leaves cursor intact.
     let (mut sess2, _, _) = session_with_stdin(
         vec![
             Ok(b"ab".to_vec()),
@@ -6001,7 +6001,7 @@ fn input_stream_and_rewindable_multi_block_limits_and_errors() {
         .unwrap();
     assert_eq!(
         stringify_runtime_debug(&val2, Layout::Compact).unwrap(),
-        "[#core.problem.MarkLimitExceeded@1{limit:1},{byte:0,column:1,line:1},#0x[61],98,#core.problem.StreamReadFailed@1{objectName:@stdin,why:\"EIO\"}]"
+        "[#core.problem.MarkLimitExceeded@1{limit:1},{byte:0,column:1,line:1},#0x[61],98,#core.problem.IoFailed@1{code:@EIO,objectName:@stdin,operation:@read}]"
     );
 }
 

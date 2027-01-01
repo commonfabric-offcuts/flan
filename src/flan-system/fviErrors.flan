@@ -11,6 +11,7 @@ messages](../../docs/flan/errors.md#quoting-in-messages)).
 ---
 
 import { locationOf, messageOf } from core:errors
+import { messageOfNamed } from sys:moduleErrors
 
 ---
 The tag of the problem of a syntax error raised at run time, whose message is
@@ -19,14 +20,9 @@ located already.
 const NOT_WELL_FORMED = @"core.problem.NotWellFormed@1"
 
 ---
-The tag of the problem of a file which cannot be opened.
+The tag of the problem of a failure of the host's with a file or a stream.
 ---
-const FILE_OPEN_FAILED = @"core.problem.FileOpenFailed@1"
-
----
-The tag of the problem of a stream which cannot be read.
----
-const STREAM_READ_FAILED = @"core.problem.StreamReadFailed@1"
+const IO_FAILED = @"core.problem.IoFailed@1"
 
 ---
 The hint an unbound variable's message gives for the name of the value
@@ -162,16 +158,11 @@ export fn inputErrorLine(problem :: Pickle, sourceName :: String) :: String {
 
   if (tag == NOT_WELL_FORMED) {
     return messageOf(problem)
-  } else if (tag == FILE_OPEN_FAILED) {
+  } else if ((tag == IO_FAILED) && (problem.payload[@operation] == @open)) {
     return `fvi: ${name}: ${messageOf(problem)}`
-  } else if (tag == STREAM_READ_FAILED) {
-    const why     = problem.payload[@why]
-    const message = messageOf(#core.problem.ReadFailed@1({ why: why }))
-
-    return `${name}: ${message}`
   }
 
-  return `${name}: ${messageOf(problem)}`
+  return `${name}: ${messageOfNamed(problem)}`
 }
 
 ---

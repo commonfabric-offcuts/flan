@@ -10,7 +10,7 @@ fn orCode(act) {
   try {
     return act()
   } catch (e) {
-    return e.problem.payload[@why]
+    return e.problem.payload[@code].string
   }
 }
 

@@ -1,6 +1,6 @@
 #
 # A write to stdout or stderr which fails other than by finding the reader
-# gone is the runtime error `StreamWriteFailed`, with the host's error code,
+# gone is the runtime error `IoFailed`, with the host's error code,
 # and ends the run with status 1: here, a write to a stream opened only to
 # read, `/dev/null`, which fails with `EBADF`. One which a call of the
 # program's finds is located at the call, and a program can catch it; one in
@@ -40,7 +40,7 @@ caught
 
 #
 # Writing out held `stdout` fails before a read of `stdin`: the read raises
-# `StreamWriteFailed`, located at its call, and is not done.
+# `IoFailed`, located at its call, and is not done.
 #
 $ printf 'x' | flan --eval 'stdout.printStr("a"); stdin.readByte()' 1< /dev/null
 --
@@ -56,12 +56,12 @@ $ printf 'x' | flan --eval \
     1< /dev/null
 --
 stderr:
-@core.problem.StreamWriteFailed@1 120
+@core.problem.IoFailed@1 120
 --
 
 #
 # Writing out held `stdout` fails before a read of a file: the read raises
-# `StreamWriteFailed`, located at its call, and is not done.
+# `IoFailed`, located at its call, and is not done.
 #
 $ flan --eval \
     'const w = fileSystem.openWrite("in.txt"); w.printStr("x"); w.close(); '\
@@ -81,21 +81,21 @@ $ flan --eval \
     1< /dev/null
 --
 stderr:
-@core.problem.StreamWriteFailed@1 120
+@core.problem.IoFailed@1 120
 --
 
 #
 # Writing out held `stdout` fails before a write to `stderr`: the write raises
-# `StreamWriteFailed` naming `stdout`, located at its call, and is not done.
+# `IoFailed` naming `stdout`, located at its call, and is not done.
 #
 $ flan --eval \
     'stdout.printStr("a"); '\
 'try { stderr.printStr("nope\n") } catch (e) { '\
-'stderr.printStr(`${e.problem.payload[@objectName]}:${e.problem.payload[@why]}\n`) }' \
+'stderr.printStr(`${e.problem.payload[@objectName]}:${e.problem.payload[@code]}\n`) }' \
     1< /dev/null
 --
 stderr:
-@stdout:EBADF
+@stdout:@EBADF
 --
 
 #

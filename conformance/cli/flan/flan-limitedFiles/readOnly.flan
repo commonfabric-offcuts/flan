@@ -12,6 +12,6 @@ stdout.printStr(`${files.stat("in")}\n`)
   try {
     files.openWrite(path, append: true)
   } catch (e) {
-    stdout.printStr(`${path}: ${e.problem.payload[@why]}\n`)
+    stdout.printStr(`${path}: ${e.problem.payload[@code].string}\n`)
   }
 })

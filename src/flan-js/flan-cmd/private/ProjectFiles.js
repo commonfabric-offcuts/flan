@@ -278,7 +278,7 @@ export class ProjectFiles {
    */
   static #codeOf(error) {
     const code = (error instanceof FlanError)
-      ? /** @type {*} */ (error).problem?.facts.why
+      ? /** @type {*} */ (error).problem?.facts.code
       : error?.code;
 
     return (typeof code === 'string') ? code : null;
@@ -311,7 +311,7 @@ export class ProjectFiles {
       }
     }
 
-    const failure = FlanRuntimeError.cannotOpenFile(code);
+    const failure = FlanRuntimeError.ioFailed('open', code);
 
     throw new Unusable(ProjectFiles.#failureAt(path, failure), failure.message);
   }

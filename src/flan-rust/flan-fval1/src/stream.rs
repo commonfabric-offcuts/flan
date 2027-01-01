@@ -48,7 +48,7 @@ impl Default for StreamOrigin {
 pub trait ByteChunkSource {
     /// Pulls the next chunk of raw bytes starting `offset` bytes from the start
     /// of this read, returning `Ok(None)` at EOF or `Err(RuntimeError)` on a
-    /// stream error (`StreamClosed`, `StreamReadFailed`, `MarkLimitExceeded`).
+    /// stream error (`StreamClosed`, `IoFailed`, `MarkLimitExceeded`).
     fn next_chunk(
         &mut self,
         offset: usize,

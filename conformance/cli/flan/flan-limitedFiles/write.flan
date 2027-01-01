@@ -7,7 +7,7 @@ fn write(files, path, ?append) {
     file.close()
     stdout.printStr(`${path}: ok\n`)
   } catch (e) {
-    stdout.printStr(`${path}: ${e.problem.payload[@why]}\n`)
+    stdout.printStr(`${path}: ${e.problem.payload[@code].string}\n`)
   }
 }
 

@@ -6,13 +6,13 @@ import { Exit } from '#x/Exit';
  * How a command-line tool writes to stdout and stderr in one run, and what a
  * write which fails means, as the manual's page on `OutputStream` states
  * ("Writes which fail"). An instance is over the host's I/O environment, whose
- * `write()` and `writeBytes()` throw an `Error` whose message is the host's
- * error code when they fail (`EPIPE` for a pipe whose reader has gone away):
+ * `write()` and `writeBytes()` throw an error whose `code` is the host's error
+ * code when they fail (`EPIPE` for a pipe whose reader has gone away):
  *
  * * A write which finds the reader of stdout or stderr gone ends the run at
  *   once, quietly, through the host's `exit()`, with the status
  *   {@link StandardStreams.READER_GONE_STATUS}.
- * * Any other failure is the runtime error `StreamWriteFailed`, named for the
+ * * Any other failure is the runtime error `IoFailed`, named for the
  *   stream; so is the reader's going away, where the host has no `exit()`.
  *
  * A tool holds back its output, to write it in batches ({@link #holdBack}),
@@ -354,22 +354,17 @@ export class StandardStreams {
    * @param {number} fd The stream: `1` for stdout, `2` for stderr.
    * @param {*} error What the host's write threw.
    * @returns {*} What to throw: the error as it is, if it is a `FlanError`
-   *   or the engine's own; and otherwise `StreamWriteFailed`.
+   *   or the engine's own; and otherwise `IoFailed`.
    */
   #failureOf(fd, error) {
-    if (StandardStreams.#isGivenAsIs(error)) {
-      return error;
-    }
-
-    const why = StandardStreams.#whyOf(error);
-
-    if ((why === StandardStreams.#READER_GONE_CODE) && !this.#ending
-        && (typeof this.#io.exit === 'function')) {
+    if (!(error instanceof FlanError)
+        && (error?.code === StandardStreams.#READER_GONE_CODE)
+        && !this.#ending && (typeof this.#io.exit === 'function')) {
       this.#endForReaderGone(fd);
     }
 
-    return FlanRuntimeError.outputWriteFailed(
-      (fd === 1) ? 'stdout' : 'stderr', why);
+    return FlanRuntimeError.ioFailureOf(
+      'write', error, { objectName: (fd === 1) ? 'stdout' : 'stderr' });
   }
 
   /**
@@ -420,57 +415,15 @@ export class StandardStreams {
   static #READER_GONE_CODE = 'EPIPE';
 
   /**
-   * Gets the error a write to an output which failed is reported as: the
-   * runtime error `StreamWriteFailed`, named for the output and with what
-   * the host's error said (its code alone, as the host's I/O environment
-   * gives it), unless the error is a `FlanError` or the engine's own, which
-   * is given as it is. For an output which is not stdout or stderr, such as
-   * a file, this is all there is to it: a reader gone is a failure like any
-   * other.
-   *
-   * @param {string} name The output's name, as the stream's message names it
-   *   (`stdout`, or a file's path).
-   * @param {*} error What the write threw.
-   * @returns {*} What to throw.
-   */
-  static writeFailureOf(name, error) {
-    return StandardStreams.#isGivenAsIs(error)
-      ? error
-      : FlanRuntimeError.outputWriteFailed(name, StandardStreams.#whyOf(error));
-  }
-
-  /**
-   * Indicates whether an error which a write threw is given as it is, rather
-   * than as the write's failure: a `FlanError`, or the engine's own.
-   *
-   * @param {*} error What the write threw.
-   * @returns {boolean} `true` if it is given as it is.
-   */
-  static #isGivenAsIs(error) {
-    return (error instanceof FlanError)
-      || FlanRuntimeError.isEngineError(error);
-  }
-
-  /**
    * Indicates whether a thrown value is a write which failed.
    *
    * @param {*} thrown What was thrown.
-   * @returns {boolean} `true` if it is the runtime error `StreamWriteFailed`.
+   * @returns {boolean} `true` if it is the runtime error `IoFailed` of a write.
    */
   static #isWriteFailure(thrown) {
     return (thrown instanceof FlanRuntimeError)
-      && (thrown.problem?.name === 'StreamWriteFailed');
-  }
-
-  /**
-   * Gets the reason for a write's failure: for the host's error, its message,
-   * which is only the host's error code.
-   *
-   * @param {*} error What the write threw.
-   * @returns {string} What went wrong.
-   */
-  static #whyOf(error) {
-    return (error instanceof Error) ? error.message : String(error);
+      && (thrown.problem?.name === 'IoFailed')
+      && (/** @type {*} */ (thrown.problem.facts).operation === 'write');
   }
 
   static {

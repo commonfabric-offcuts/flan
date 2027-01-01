@@ -29,13 +29,14 @@ use crate::heap::{
     BreakerHandle, BreakerId, FuncHandle, FuncId, GuardHandle, GuardId, SessionHeap,
     UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
+use crate::io_failure::{IoTarget, errno_code_of, io_failed};
 use crate::problem_err;
 use crate::runtime_array::{ArrayElements, ArrayView, RuntimeArrayBuilder, RuntimeArrayObject};
 use crate::session::EvalError;
 use crate::source::SourceEntry;
 use crate::streams::{
     FileSystemHandle, InputStreamHandle, RewindableInputStreamHandle, StreamMarkHandle,
-    stream_object_name,
+    stream_object_name, target_of,
 };
 use crate::system_iotas;
 use crate::vats::{ForwarderHandle, LoaderHandle, VatId, VatObjHandle, VatsHandle};
@@ -525,36 +526,51 @@ pub enum StreamWriteError {
     /// Writing was interrupted by the host (for example, `Ctrl-C` in an
     /// interactive session).
     Interrupted,
-    /// Any other host write or flush failure, reported as catchable
-    /// `core.problem.StreamWriteFailed@1 { objectName?, why }`.
-    ///
-    /// When `stream` is `Some(name)` (for example, `"stdout"` when flushing
-    /// held-back stdout fails during a write to `stderr`), it overrides the
-    /// target handle's own name so the error blames the failing stream.
+    /// Any other host write or flush failure, reported as `IoFailed`, which a
+    /// program can catch.
     Failed {
-        /// Optional name of the stream whose write or flush failed.
-        stream: Option<String>,
-        /// Host error code or reason string (e.g., `"EBADF"`).
-        why: String,
+        /// What the write was to, if that isn't the stream which was written to (for
+        /// example, `stdout`, when writing out what was held back of it fails during a
+        /// write to `stderr`).
+        target: Option<IoTarget>,
+        /// The host's error code (e.g., `"EBADF"`), if it gave one.
+        code: Option<String>,
     },
 }
 
 impl StreamWriteError {
-    /// Creates a [`StreamWriteError::Failed`] without overriding the stream
-    /// name.
-    pub fn failed(why: impl Into<String>) -> Self {
+    /// Creates a [`StreamWriteError::Failed`] with the given error code, on the
+    /// stream which was written to.
+    pub fn failed(code: impl Into<String>) -> Self {
         Self::Failed {
-            stream: None,
-            why: why.into(),
+            target: None,
+            code: Some(code.into()),
         }
     }
 
-    /// Creates a [`StreamWriteError::Failed`] attributed to a specific stream
-    /// name (such as `"stdout"` or `"stderr"`).
-    pub fn failed_on(stream: impl Into<String>, why: impl Into<String>) -> Self {
+    /// Creates a [`StreamWriteError::Failed`] on something else.
+    pub fn failed_on(target: IoTarget, code: impl Into<String>) -> Self {
+        Self::failed(code).on(target)
+    }
+
+    /// Converts an [`io::Error`] into a [`StreamWriteError::Failed`], on the stream
+    /// which was written to.
+    pub fn from_io(err: &io::Error) -> Self {
         Self::Failed {
-            stream: Some(stream.into()),
-            why: why.into(),
+            target: None,
+            code: errno_code_of(err),
+        }
+    }
+
+    /// Gives a [`StreamWriteError::Failed`] with no target the given one. Any other
+    /// error is given as it is.
+    pub fn on(self, given: IoTarget) -> Self {
+        match self {
+            Self::Failed { target, code } => Self::Failed {
+                target: target.or(Some(given)),
+                code,
+            },
+            other => other,
         }
     }
 }
@@ -597,50 +613,13 @@ pub trait StreamWriter: Send {
     }
 }
 
-/// Maps a standard POSIX errno number to its symbolic code name when known.
-fn posix_errno_name(code: i32) -> Option<&'static str> {
-    match code {
-        1 => Some("EPERM"),
-        5 => Some("EIO"),
-        6 => Some("ENXIO"),
-        9 => Some("EBADF"),
-        11 => Some("EAGAIN"),
-        12 => Some("ENOMEM"),
-        13 => Some("EACCES"),
-        22 => Some("EINVAL"),
-        27 => Some("EFBIG"),
-        28 => Some("ENOSPC"),
-        30 => Some("EROFS"),
-        32 => Some("EPIPE"),
-        #[cfg(target_os = "macos")]
-        35 => Some("EAGAIN"),
-        #[cfg(target_os = "macos")]
-        69 => Some("EDQUOT"),
-        #[cfg(not(target_os = "macos"))]
-        122 => Some("EDQUOT"),
-        _ => None,
-    }
-}
-
 /// Converts a [`std::io::Error`] from a host write or flush into a
 /// [`StreamWriteError`].
 pub fn io_error_to_stream_error(err: io::Error) -> StreamWriteError {
-    if err.kind() == io::ErrorKind::BrokenPipe || err.raw_os_error() == Some(32) {
+    if err.kind() == io::ErrorKind::BrokenPipe {
         return StreamWriteError::ReaderGone;
     }
-    if let Some(code) = err.raw_os_error() {
-        if let Some(name) = posix_errno_name(code) {
-            return StreamWriteError::failed(name);
-        }
-        return StreamWriteError::failed(format!("ERRNO_{code}"));
-    }
-    let msg = err.to_string();
-    let why = if msg.is_empty() {
-        "write failed".to_string()
-    } else {
-        msg
-    };
-    StreamWriteError::failed(why)
+    StreamWriteError::from_io(&err)
 }
 
 /// Adapts any [`Write`] + [`Send`] sink into a [`StreamWriter`], surfacing
@@ -672,6 +651,8 @@ impl<W: Write + Send> StreamWriter for IoStreamWriter<W> {
 
 struct OutputStreamState {
     closed: bool,
+    /// Whether it's of a file which a program opened, and so is named by its path.
+    is_file: bool,
     is_terminal: bool,
     columns: Option<usize>,
     writer: Box<dyn StreamWriter>,
@@ -743,6 +724,7 @@ impl OutputStreamHandle {
             name: name.into(),
             state: Arc::new(Mutex::new(OutputStreamState {
                 closed: false,
+                is_file: false,
                 is_terminal,
                 columns,
                 writer,
@@ -845,25 +827,23 @@ impl OutputStreamHandle {
         Ok(())
     }
 
-    fn map_write_error(&self, err: StreamWriteError) -> EvalError {
+    fn map_write_error(&self, is_file: bool, err: StreamWriteError) -> EvalError {
         match err {
             StreamWriteError::ReaderGone => EvalError::ReaderGone,
             StreamWriteError::Interrupted => EvalError::Interrupted,
-            StreamWriteError::Failed { stream, why } => {
-                let why = if why.is_empty() {
-                    "write failed".to_string()
-                } else {
-                    why
-                };
-                let raw_name = stream
-                    .map(FlanStringAtom::from)
-                    .unwrap_or_else(|| self.name.clone());
-                EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
-                    object_name: stream_object_name(&raw_name),
-                    why: FlanStringAtom::from(why),
-                }))
+            StreamWriteError::Failed { target, code } => {
+                let target = target.unwrap_or_else(|| target_of(&self.name, is_file));
+                EvalError::Runtime(io_failed("write", code, Some(target)))
             }
         }
+    }
+
+    /// Notes that the stream is of a file which a program opened, by its name.
+    pub(crate) fn mark_as_file(&self) {
+        self.state
+            .lock()
+            .expect("stream mutex not poisoned")
+            .is_file = true;
     }
 
     /// Writes text from `printStr` / `printValue` to this stream, failing if
@@ -876,10 +856,11 @@ impl OutputStreamHandle {
                 kind: FlanStringAtom::from("output"),
             })));
         }
+        let is_file = guard.is_file;
         guard
             .writer
             .write_text(bytes)
-            .map_err(|e| self.map_write_error(e))
+            .map_err(|e| self.map_write_error(is_file, e))
     }
 
     /// Writes raw bytes from `writeBytes` to this stream, failing if closed or
@@ -892,16 +873,21 @@ impl OutputStreamHandle {
                 kind: FlanStringAtom::from("output"),
             })));
         }
+        let is_file = guard.is_file;
         guard
             .writer
             .write_bytes(bytes)
-            .map_err(|e| self.map_write_error(e))
+            .map_err(|e| self.map_write_error(is_file, e))
     }
 
     /// Flushes any buffered bytes on this stream.
     pub fn flush(&self) -> Result<(), EvalError> {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
-        guard.writer.flush().map_err(|e| self.map_write_error(e))
+        let is_file = guard.is_file;
+        guard
+            .writer
+            .flush()
+            .map_err(|e| self.map_write_error(is_file, e))
     }
 }
 

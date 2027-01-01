@@ -15,7 +15,7 @@ const systems = {
 fn resultOf(f) => try {
   => f() ?? @none
 } catch (e) {
-  => e.problem.payload[@why]
+  => e.problem.payload[@code].string
 }
 
 systems.forEach(fn (name, files) {

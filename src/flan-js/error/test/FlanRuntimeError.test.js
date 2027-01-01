@@ -2,6 +2,7 @@ import { FabricInt } from '@this/data-model';
 import { FlanError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
@@ -106,13 +107,62 @@ describe('FlanRuntimeError', () => {
       .toBe('Record key must be a `Symbol` or a `String`; got a value of class `Int`.');
   });
 
-  test('`cannotOpenFile()` gives the host\'s code, or none', () => {
-    expect(FlanRuntimeError.cannotOpenFile('ENOENT').message)
-      .toBe('Cannot open file: ENOENT.');
-    expect(FlanRuntimeError.cannotOpenFile(null).message)
-      .toBe('Cannot open file.');
-    expect(FlanRuntimeError.cannotOpenFile().message)
-      .toBe('Cannot open file.');
+  test('`ioFailed()` gives the operation, what it was on, and the host\'s code, or none', () => {
+    /** @type {(operation: string, code?: ?string, what?: object) => string} */
+    const messageOf = (operation, code, what) =>
+      FlanRuntimeError.ioFailed(operation, code, what).message;
+
+    expect([
+      messageOf('open', 'ENOENT', { path: 'x' }),
+      messageOf('open'),
+      messageOf('stat', 'EACCES', { path: 'x' }),
+      messageOf('stat', null),
+      messageOf('read', 'EIO', { path: 'x' }),
+      messageOf('read', 'EIO'),
+      messageOf('write', 'ENOSPC', { objectName: 'stdout' }),
+      messageOf('write', null, { objectName: 'stdout' })
+    ]).toStrictEqual([
+      'Cannot open file: ENOENT.', 'Cannot open file.',
+      'Cannot get file status: EACCES.', 'Cannot get file status.',
+      'Cannot read from `x`: EIO.', 'Cannot read: EIO.',
+      'Cannot write to `stdout`: ENOSPC.', 'Cannot write to `stdout`.'
+    ]);
+  });
+
+  test('`ioFailureOf()` gives a host\'s error as `IoFailed`, with its `code` if that is one', () => {
+    for (const [thrown, code] of [
+      [hostError('EIO'), 'EIO'], [new Error('EIO'), null], ['EIO', null],
+      [null, null], [{ code: 5 }, null], [{ code: '' }, null]
+    ]) {
+      expect(FlanRuntimeError.ioFailureOf('read', thrown, { path: 'x' }).problem)
+        .toStrictEqual({
+          name:  'IoFailed',
+          facts: { operation: 'read', code, path: 'x', objectName: null }
+        });
+    }
+  });
+
+  test('`ioFailureOf()` gives an `IoFailed` which has no name what the operation was on', () => {
+    const unnamed = FlanRuntimeError.ioFailed('open', 'EACCES');
+    const named   = FlanRuntimeError.ioFailureOf('open', unnamed, { path: 'x' });
+
+    expect(named.problem.facts.path).toBe('x');
+
+    // One of something else is as it was.
+    expect(FlanRuntimeError.ioFailureOf('read', unnamed, { path: 'x' }))
+      .toBe(unnamed);
+    expect(FlanRuntimeError.ioFailureOf('open', named, { path: 'y' }))
+      .toBe(named);
+  });
+
+  test('`ioFailureOf()` gives any other `FlanError`, or the engine\'s own error, as it is', () => {
+    for (const thrown of [
+      FlanRuntimeError.streamClosed('x', true),
+      new RangeError('Maximum call stack size exceeded')
+    ]) {
+      expect(FlanRuntimeError.ioFailureOf('read', thrown, { path: 'x' }))
+        .toBe(thrown);
+    }
   });
 
   test('the message of `methodArgRange()` gives the argument\'s position, and the range', () => {
