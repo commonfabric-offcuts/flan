@@ -3,7 +3,7 @@ Flan AST types: `ArgAst`
 
 ```ts
 type ArgAst = #core.flan.ast.Arg@1 {
-  id :: ?Symbol,
+  id :: ?IdAst,
   kind :: @required | @opt | @rest | @keyword | @optKeyword | @keywordRest,
   key :: ?Symbol, doc :: ?String, unused :: ?true, guard :: ?VarRefAst
 }
@@ -15,7 +15,9 @@ type ArgAst = #core.flan.ast.Arg@1 {
 which is a `required` one. What a call binds it to, by its `kind`, is on
 the `Function`'s page.
 
-* `id`: the name the argument binds. Absent for a
+* `id`: the name the argument binds; or, for the first argument of a [top-level
+  program](../programs.md#top-level-programs)'s function, the
+  [`VarId`](./VarIdAst.md) of the `role` `@emit`. Absent for a
   [placeholder](../functions.md#placeholder-arguments), `-`, which binds
   nothing: a `Function`'s argument of any kind, with no `doc` and no
   `unused` (it may still have a `guard`). A `Try`'s `catchArg` always has

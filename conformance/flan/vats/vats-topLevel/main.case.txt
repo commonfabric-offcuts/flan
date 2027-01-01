@@ -29,9 +29,9 @@ $ flan --eval "$(cat face.flan runs.flan)"
 @void
 --
 
-# The emit function, `#ident("emit result")`, writes a result from anywhere,
-# such as a nested function or a loop, at once: results and what the
-# program writes itself come out in the order they are made.
+# The emit function, `emit`, writes a result from anywhere, such as a nested
+# function or a loop, at once: results and what the program writes itself come
+# out in the order they are made.
 
 $ flan --eval "$(cat face.flan emit.flan)"
 1
@@ -169,4 +169,22 @@ $ flan --eval "$(cat face.flan defs.flan)"
 $ flan --eval "$(cat placeholderItem.flan)"
 7
 "Function `run` takes 1 argument; got 0."
+--
+
+# In an AST given as data, only the function of a top-level program has an emit
+# function, as its first argument.
+
+$ flan refusedEmit.flan
+"It was made."
+"It was made."
+"At `body.args[1]`: Cannot declare an emit function except as the first argument of a top-level program's function."
+"At `body.args[1]`: Cannot declare `emit` twice."
+"At `body.statements[0].args[0]`: Cannot declare an emit function except as the first argument of a top-level program's function."
+"At `body.catchArg`: Cannot declare an emit function except as the first argument of a top-level program's function."
+"At `body.args[0].id.role`: Expected one of `@emit`; got a value of class `Symbol`."
+"At `body`: A top-level program's function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`."
+"At `body`: A top-level program's function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`."
+"At `body`: A top-level program's function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`."
+"At `body`: A top-level program's function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`."
+"At `body`: A top-level program's function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`."
 --

@@ -55,6 +55,7 @@ const ref   = (name) => node('VarRef', { id: `@${name}` });
 const varId = (role, name = /** @type {?string} */ (null)) => node('VarId',
   (name === null) ? { role } : { role, name });
 const refTo = (id) => node('VarRef', { id });
+const emitArg = () => node('Arg', { id: varId('@emit'), kind: '@required' });
 const intr  = () => new FabricPickle(
   new FabricSymbol('core.flan.ast.Intrinsics@1'), FabricNull.INSTANCE);
 
@@ -222,12 +223,17 @@ describe('FlanAst.fromValue()', () => {
     ['a statement where an expression must be', null, () => node('If', { test: node('VarSet', { id: '@x', expr: lit(1) }), then: lit(1) }), 'At `test`: Expected an expression; got a `VarSet`.'],
     ['an id which is another pickle', null, () => refTo(lit(1)), 'At `id`: Expected a `symbol` or a `VarId`; got a value of class `Pickle`.'],
     ['a `VarId` with no role', null, () => refTo(node('VarId', { name: '@k' })), 'At `id`: Missing field `role` of a `VarId`.'],
-    ['a `VarId` of no such role', null, () => refTo(varId('@nope')), 'At `id.role`: Expected one of `@breaker`, `@break`, `@continue`, `@return`, `@this`, `@class`; got a value of class `Symbol`.'],
+    ['a `VarId` of no such role', null, () => refTo(varId('@nope')), 'At `id.role`: Expected one of `@breaker`, `@break`, `@continue`, `@return`, `@this`, `@class`, `@emit`; got a value of class `Symbol`.'],
     ['a `block`\'s breaker with no name', null, () => refTo(varId('@breaker')), 'At `id`: Missing field `name` of a `VarId`.'],
     ['another breaker with a name', null, () => refTo(varId('@return', '@k')), 'At `id.name`: Expected no `name` (only a `@breaker` has one); got a value of class `Symbol`.'],
     ['a `VarId` with a span', null, () => refTo(node('VarId', { role: '@break', span: {} })), 'At `id`: Unexpected field `span` in a `VarId`.'],
     ['a `VarId` where a node must be', null, () => varId('@break'), 'At the root: Expected a Flan AST node; got a `VarId`.'],
     ['the id of what `this` is as a breaker\'s', null, () => node('Block', { breakerId: varId('@this'), statements: [] }), 'At `breakerId.role`: Expected one of `@breaker`, `@break`, `@continue`, `@return`; got a value of class `Symbol`.'],
+    ['an argument with the id of another variable', null, () => node('Function', { args: [node('Arg', { id: varId('@this'), kind: '@required' })], expr: lit(1) }), 'At `args[0].id.role`: Expected one of `@emit`; got a value of class `Symbol`.'],
+    ['an emit function of a function which is not a program\'s', null, () => node('Program', { body: node('Block', { statements: [node('Function', { args: [emitArg()], expr: node('Block', { statements: [] }), resultOpt: true })] }) }), 'At `body.statements[0].args[0]`: Cannot declare an emit function except as the first argument of a top-level program\'s function.'],
+    ['an emit function after another argument', null, () => node('Program', { body: node('Function', { args: [node('Arg', { id: '@it', kind: '@required', unused: true }), emitArg()], expr: node('Block', { statements: [] }), resultOpt: true }) }), 'At `body.args[1]`: Cannot declare an emit function except as the first argument of a top-level program\'s function.'],
+    ['a top-level program\'s function of another form', null, () => node('Program', { body: node('Function', { args: [emitArg()], expr: lit(1) }) }), 'At `body`: A top-level program\'s function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`.'],
+    ['a top-level program\'s function with a result guard', null, () => node('Program', { body: node('Function', { args: [emitArg()], resultGuard: ref('Int'), expr: node('Block', { statements: [] }) }) }), 'At `body`: A top-level program\'s function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`.'],
     ['a symbol as a breaker\'s id', null, () => node('Block', { breakerId: '@k', statements: [] }), 'At `breakerId`: Expected a `VarId`; got a value of class `Symbol`.'],
     ['a deep path', null, () => node('Block', { statements: [lit(1), call(ref('f'), '@m', [lit(1), node('VarRef', { id: 1 })])] }), 'At `statements[1].message.args[1].id`: Expected a `symbol` or a `VarId`; got a value of class `Int`.'],
     ['a hole in a node array', null, () => node('Block', { statements: withHole() }), 'At `statements[1]`: Expected an element (no hole); got a hole.'],

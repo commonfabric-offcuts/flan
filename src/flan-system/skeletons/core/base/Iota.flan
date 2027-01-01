@@ -234,7 +234,7 @@ $ flan
 > intrinsics.iota().sequence
 11
 
-$ fvi --no-read '#ident("emit result").iota.sequence'
+$ fvi --no-read 'emit.iota.sequence'
 -4
 ```
 

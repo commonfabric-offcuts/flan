@@ -170,7 +170,7 @@ $ flan --eval 'import { arrayOf, exact, from, oneOf, union } from core:guards; i
 ]
 --
 
-$ fvi --no-read '#ident("emit result").iota.sequence'
+$ fvi --no-read 'emit.iota.sequence'
 -4
 --
 

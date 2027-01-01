@@ -125,14 +125,14 @@ export class DocSection {
       return null;
     }
 
-    const named = args.filter((a) => a.id !== null);
+    const named = args.filter((a) => a.name !== null);
 
     if (named.length === 0) {
       throw FlanSyntaxError.docSectionNoArgs(this.#locate(this.#argsLine, 2));
     }
 
     const names = named.map((a) => VarRef.referenceTextOf(
-      /** @type {string} */ (a.id)));
+      /** @type {string} */ (a.name)));
     /** @type {Array<string>} */
     const texts = [];
 

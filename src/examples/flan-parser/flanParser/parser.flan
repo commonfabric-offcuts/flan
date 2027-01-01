@@ -39,8 +39,8 @@ import {
   shownMember, shownName, shownVariable, stop, tagProblem, visible
 } from this:problems
 import {
-  projectKeyProblemOf, projectProblemOf, topLevelNode, UNIVERSAL_PRELUDE,
-  withBindings, withExit, writtenKeysOf
+  projectKeyProblemOf, projectProblemOf, TOP_LEVEL_PRELUDE, topLevelNode,
+  UNIVERSAL_PRELUDE, withBindings, withPrelude, writtenKeysOf
 } from this:programs
 import { freeNamesOf } from this:scopes
 import { cover, spanOf, spanOfAll } from this:spans
@@ -387,9 +387,9 @@ export class Parser {
   let usedNames = {}
   let hidesPrelude = false
 
-  // Whether the program has `exit` from its vat, as a top-level one does unless a
-  // prelude binds the name.
-  let hasVatExit = false
+  // What a top-level program has of `TOP_LEVEL_PRELUDE`, which is all of it but
+  // for the names which another prelude binds.
+  let topLevelPrelude = {}
 
   // The namespaces which the text imports or has from a prelude, each with the
   // bindings of its import so far.
@@ -507,10 +507,11 @@ export class Parser {
       }
     })
 
-    hasVatExit = (form == @topLevel) && !names[@exit]?
-
-    if (hasVatExit) {
-      preludeNames = { ...preludeNames, exit: true }
+    if (form == @topLevel) {
+      topLevelPrelude = TOP_LEVEL_PRELUDE.filter(fn (key, -) => !names[key]?)
+      preludeNames    = {
+        ...preludeNames, ...topLevelPrelude.map(fn (-, -) => true)
+      }
     }
 
     if (itemName?) {
@@ -687,11 +688,13 @@ export class Parser {
       return blockNode(parsed, ?span)
     }
 
-    // A program which uses the vat's `exit`, and not one of its own, needs it
-    // bound around it.
-    const body = topLevelNode(statements, optName(), :?span, :?itemName)
+    // What of its prelude the program uses, and not one of its own, is declared
+    // around it.
+    const body    = topLevelNode(statements, optName(), :?span, :?itemName)
+    const used    = usedIn(body)
+    const prelude = topLevelPrelude.filter(fn (key, -) => used[key]?)
 
-    return (hasVatExit && usedIn(body)[@exit]?) ? withExit(body) : body
+    return (prelude.keys().length == 0) ? body : withPrelude(body, prelude)
   }
 
   ---

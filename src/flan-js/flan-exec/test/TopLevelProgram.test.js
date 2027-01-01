@@ -4,7 +4,7 @@ import {
 } from '@this/error';
 import {
   Arg, Call, FlanAst, FreeVariables, Function as FunctionNode, Program,
-  VarDef
+  VarDef, VarId
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -178,9 +178,8 @@ describe('a top-level program', () => {
     expect(parsed.imports).toStrictEqual([]);
     expect(program).toBeInstanceOf(FunctionNode);
     expect(program.name).toBeNull();
-    expect(emit.id).toBe(FunctionNode.EMIT_NAME);
+    expect(emit.id).toBe(VarId.EMIT);
     expect(emit.argKind).toBe('required');
-    expect(FunctionNode.EMIT_NAME).toBe('emit result');
     expect(program.args[1].id).toBe('it');
     expect(program.args[1].argKind).toBe('required');
     expect(noItem.args).toHaveLength(1);
@@ -192,7 +191,7 @@ describe('a top-level program', () => {
 
     expect(statement).toBeInstanceOf(Call);
     expect(statement.staticMessage).toBeNull();
-    expect(statement.target.id).toBe(FunctionNode.EMIT_NAME);
+    expect(statement.target.id).toBe(VarId.EMIT);
     expect(statement.name).toBe('op ()');
   });
 
@@ -215,9 +214,14 @@ describe('a top-level program', () => {
       .toStrictEqual([1n, 2n, 3n, 4n]);
   });
 
-  test('can reach its emit function by `#ident()`', () => {
-    expect(run('1; #ident("emit result")(2); 3')).toStrictEqual([1n, 2n, 3n]);
-    expect(run('#ident("emit result")()')).toStrictEqual([]);
+  test('can reach its emit function as `emit`', () => {
+    expect(run('1; emit(2); 3')).toStrictEqual([1n, 2n, 3n]);
+    expect(run('emit()')).toStrictEqual([]);
+  });
+
+  test('emits its results whatever names it has', () => {
+    expect(run('const emit = 2; emit; fn #ident("emit result")() => 3\n'
+      + '#ident("emit result")()')).toStrictEqual([2n, 3n]);
   });
 
   test('passes on what the result handler throws, as it was thrown', () => {

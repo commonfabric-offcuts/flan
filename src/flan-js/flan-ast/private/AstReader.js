@@ -7,8 +7,8 @@ import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstWalk } from '#p/AstWalk';
-import { EscapeTargets } from '#p/EscapeTargets';
 import { FlanAstErrors } from '#p/FlanAstErrors';
+import { VarIdUses } from '#p/VarIdUses';
 import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
@@ -217,9 +217,9 @@ export class AstReader {
   /**
    * Gets the names a program's body declares at the program's top: a
    * block's own declarations (its `vars` and `funcs`); and for a top-level
-   * program's function (whose first argument is the emit function,
-   * `Function.EMIT_NAME`), its arguments and its body block's. Any other
-   * function's arguments and body are a scope inside the program's.
+   * program's function, its arguments but for the emit function, which has no
+   * name, and its body block's. Any other function's arguments and body are a
+   * scope inside the program's.
    *
    * @param {FlanNode} body The program's body.
    * @returns {Array<string>} The names.
@@ -229,11 +229,10 @@ export class AstReader {
     const result = [];
     let   block  = body;
 
-    if ((body instanceof Function)
-        && (body.args[0]?.id === Function.EMIT_NAME)) {
-      for (const { id: name } of body.args) {
-        if (name !== null) {
-          result.push(name);
+    if ((body instanceof Function) && body.isTopLevelProgram) {
+      for (const { id } of body.args) {
+        if (typeof id === 'string') {
+          result.push(id);
         }
       }
       block = body.expr;
@@ -251,7 +250,8 @@ export class AstReader {
    * Checks a tree read whole, as a program's text is checked when parsed: that
    * every unnamed `break` and `continue` in it has a loop in its function to
    * refer to (see {@link LoopBreaks}), that it refers to their breakers, and to
-   * a `return`'s, only as those do (see {@link EscapeTargets}), that no stated
+   * a `return`'s, only as those do, and has an emit function only for a
+   * top-level program (see {@link VarIdUses}), that no stated
    * result in it is unused (see {@link IgnoredResults}), that its classes keep
    * their rules (see {@link ClassChecks}), that no declaration in it uses its
    * own name in its expression (see {@link OwnDeclarationUses}), and that every
@@ -270,11 +270,11 @@ export class AstReader {
         LoopBreaks.messageOf(loopProblem));
     }
 
-    const escapeProblem = EscapeTargets.firstOf(root);
+    const idProblem = VarIdUses.firstOf(root);
 
-    if (escapeProblem !== null) {
-      throw FlanAstErrors.escapeTarget(
-        FlanAstErrors.pathText(escapeProblem.path), escapeProblem.message);
+    if (idProblem !== null) {
+      throw FlanAstErrors.varIdUse(
+        FlanAstErrors.pathText(idProblem.path), idProblem.message);
     }
 
     const found = IgnoredResults.firstOf(root);
@@ -1152,7 +1152,14 @@ export class AstReader {
         // An `Arg` with no id is a placeholder, which takes an argument
         // and binds nothing: none documented or marked unused (it may still
         // carry a `guard`).
-        const id    = (get('id') === null) ? null : symbol('id');
+        const name  = ((get('id') === null)
+            || (get('id') instanceof FabricPickle))
+          ? null
+          : symbol('id');
+        const id    = (get('id') instanceof FabricPickle)
+          ? AstReader.#varId(req('id'), at('id'), 'a `symbol` or a `VarId`',
+            [VarId.EMIT.role])
+          : name;
         const guard = (get('guard') === null)
           ? null
           : /** @type {VarRef} */ (AstReader.#node(req('guard'), at('guard'),

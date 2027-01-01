@@ -8,9 +8,8 @@ import { stop } from module:problems
 import {
   CHECK_ORDER, membersOf, partsOf, startOf, walk
 } from module:scopes
-import { EMIT_NAME } from module:specialNames
 import { Steps } from module:steps
-import { LOOP_CONTINUE, nameOf, NO_BREAKERS } from module:varIds
+import { EMIT_ID, LOOP_CONTINUE, nameOf, NO_BREAKERS } from module:varIds
 
 ---
 Tells whether a function's body never comes to its end, as a `throw` which
@@ -384,7 +383,7 @@ export class Completion {
 
     if ((node.tag != @core.flan.ast.Call@1)
         || (payload[@target].tag != @core.flan.ast.VarRef@1)
-        || ((nameOf(payload[@target]) ?? @"") != (EMIT_NAME as Symbol))
+        || (payload[@target].payload[@id] :!=: EMIT_ID)
         || (payload[@message].tag != @core.flan.ast.Call@1)) {
       return
     }

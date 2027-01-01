@@ -827,7 +827,7 @@ export class ClassChecks {
     };
 
     for (const [i, a] of ctor.args.entries()) {
-      const { id: name, guard } = a;
+      const { name, guard } = a;
 
       if (guard !== null) {
         const guardFound = ClassChecks.#uses(guard,
@@ -1013,7 +1013,7 @@ export class ClassChecks {
     const guardContext        = { ...context, shadow: new Set() };
     const ctorArgNames        = isStatic
       ? null
-      : new Set(ctor.args.flatMap((a) => (a.id === null) ? [] : [a.id]));
+      : new Set(ctor.args.flatMap((a) => (a.name === null) ? [] : [a.name]));
     const hasInitPhase        = ClassRefs.hasInitPhase(expr, ivars, isStatic);
 
     if (!hasInitPhase) {

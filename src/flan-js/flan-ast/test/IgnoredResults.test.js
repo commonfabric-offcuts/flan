@@ -63,7 +63,7 @@ describe('firstOf()', () => {
       ${'a `while` ending in a nested block'}      | ${block([whileOf(block([ref('a'), block([ref('v')], null, null, [VarDef.of('v', ref('a'))])]))])}
       ${'an `if` statement ending in one'}         | ${block([If.of(ref('c'), block([ref('a'), block([], null, null, [VarDef.of('v', ref('a'))])]))])}
       ${'a `Program` whose body is an `if`'}       | ${Program.of([], If.of(ref('c'), block([], ref('a'))))}
-      ${'a top-level program\'s emitted `if`'}     | ${Program.of([], fn(block([Call.of(ref('emit result'), 'call', [If.of(ref('c'), block([], ref('a')))])])))}
+      ${'a top-level program\'s emitted `if`'}     | ${Program.of([], fn(block([Call.of(ref(VarId.EMIT), 'call', [If.of(ref('c'), block([], ref('a')))])])))}
     `('$label', ({ node }) => {
       expect(find(node)).toBeNull();
     });

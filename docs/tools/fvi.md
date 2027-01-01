@@ -521,7 +521,7 @@ the face's `run` with the value, and the program writes each result
 itself, as it is made. With `--no-read`, `fvi` calls `run` once, with
 nothing. So the results, and what the program writes directly (to
 `stdout`, say), come out in the order they are made, the emit function's
-(`#ident("emit result")`) included. The exit status and the text and
+(`emit`) included. The exit status and the text and
 location of an error are as for a program run directly: an error which
 the program raises and does not catch ends that run, reaching `fvi` from
 its call of `run`, and its `exit.break(...)` ends its vat; either way, `fvi`

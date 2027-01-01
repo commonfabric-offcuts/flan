@@ -4,12 +4,6 @@ an identifier, so a program's own names are others.
 ---
 
 ---
-The name of the argument which a top-level program is given the function which
-writes a result as. The text cannot write it.
----
-export const EMIT_NAME = "emit result"
-
----
 The base of the name which an optional argument's value is bound to in the block
 it is made into. The text can write it only with `#ident(...)`.
 ---

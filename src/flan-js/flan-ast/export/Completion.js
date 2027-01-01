@@ -4,7 +4,6 @@ import { FlanArgError } from '@this/error';
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
-import { Function as FunctionNode } from '#x/Function';
 import { VarId } from '#x/VarId';
 
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
@@ -542,7 +541,7 @@ export class Completion {
    */
   static #emittedOf(call) {
     if ((call.target.kind !== 'varRef')
-        || (call.target.id !== FunctionNode.EMIT_NAME)
+        || (call.target.id !== VarId.EMIT)
         || (call.name !== Call.CALL_METHOD) || (call.args !== null)) {
       return null;
     }

@@ -1,10 +1,11 @@
 import { FabricInt } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import {
-  Block, Call, FreeVariables, Function as FunctionNode, OptionalGuard, Program,
-  VarRef
+  Block, Call, FreeVariables, Function as FunctionNode
 } from '@this/flan-ast';
 import { FlanParser, VatMains } from '@this/flan-parse';
+
+/** @typedef {import('@this/flan-ast').VarRef} VarRef */
 
 describe('VatMains.programOf()', () => {
   test('a program without `main` gives an init function of no arguments, its names left free', () => {
@@ -94,20 +95,6 @@ describe('VatMains.programOf()', () => {
       const { init } = partsOf('vatResultFile', 'vatResultFile');
 
       expect(init.args[0].id).toBe('vatResultFile2');
-    });
-
-    test.each([
-      ['a `VarRef`', VarRef.of('Int')],
-      ['an `OptionalGuard`', OptionalGuard.of(VarRef.of('Int'))]
-    ])('does not treat a top-level `Function` with a `resultGuard` as top-level: %s', (label_unused, guard) => {
-      const parsed  = FlanParser.parseTopLevelProgram('1');
-      const func    = /** @type {FunctionNode} */ (parsed.body);
-      const guarded = Program.of([], FunctionNode.of(null, func.args, func.expr,
-        null, null, true, false, guard));
-      const out     = VatMains.programOf(guarded);
-
-      // Not wrapped as a top-level `VatFace` program: no `Object` import added.
-      expect(out.imports).toStrictEqual([]);
     });
 
     test('puts the program\'s own function in the face\'s block as it is', () => {

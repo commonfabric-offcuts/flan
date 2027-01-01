@@ -5,9 +5,9 @@ top-level program, and the declaration of a project.
 
 import { blockNode, optItem } from this:desugaring
 import { Records } from this:lists
-import { callNode, isLiteral, madeCallNode, orVoid, varRefNode } from this:nodes
+import { callNode, isLiteral, madeCallNode, orVoid } from this:nodes
 import { contentOf, listOf, shownMember } from this:problems
-import { EMIT_NAME } from this:specialNames
+import { EMIT_ID } from this:varIds
 
 ---
 The import which every program has without writing it, of the classes which it
@@ -69,13 +69,14 @@ export fn topLevelNode(
     return {
       kind: @other,
       node: madeCallNode(
-        varRefNode(EMIT_NAME, ownSpan), @"op ()", item[@args], ownSpan)
+        #core.flan.ast.VarRef@1 { id: EMIT_ID, span: ownSpan }, @"op ()",
+        item[@args], ownSpan)
     }
   })
 
   return #core.flan.ast.Function@1 {
-    args:      [EMIT_NAME as Symbol, ?itemName].map(fn (-, name) => (
-      #core.flan.ast.Arg@1 { id: name, kind: @required })),
+    args:      [EMIT_ID, ?itemName].map(fn (-, id) => (
+      #core.flan.ast.Arg@1 { :id, kind: @required })),
     expr:      blockNode({ isOpt: false, statements: emitting }, ?span),
     resultOpt: true,
     :?span
@@ -83,33 +84,45 @@ export fn topLevelNode(
 }
 
 ---
-Gives a top-level program the name `exit` of its vat's own breaker, by a
-declaration which its text does not have.
+The declarations which a top-level program has without writing them, where it
+uses their names: `emit`, of what writes a result, and `exit`, of its vat's own
+breaker.
+---
+export const TOP_LEVEL_PRELUDE = {
+  emit: #core.flan.ast.VarDef@1 {
+    expr: #core.flan.ast.VarRef@1 { id: EMIT_ID }, id: @emit
+  },
+  exit: #core.flan.ast.VarDef@1 {
+    expr: callNode(
+      #core.flan.ast.VarRef@1 { id: @intrinsics }, @"get exit", []),
+    id:   @exit
+  }
+}
+
+---
+Gives a top-level program some of the declarations of `TOP_LEVEL_PRELUDE`.
 
 * args:
   * body: The program's body, as `topLevelNode()` makes it.
-* returns: The body with the declaration first. If the program declares the name
-  too, in the same block, that block is nested in one of just the declaration,
-  as what is before the program's own refers to this one.
+  * prelude: The declarations, of which there is at least one.
+* returns: The body with the declarations first. If the program declares one of
+  their names too, in the same block, that block is nested in one of just those
+  declarations, as what is before the program's own refers to one of these.
 ---
-export fn withExit(body :: Pickle) :: Pickle {
+export fn withPrelude(body :: Pickle, prelude :: Record) :: Pickle {
   const inner   = body.payload[@expr]
   const payload = inner.payload
   const vars    = payload[@vars] ?? []
   const own     = [...vars, ...(payload[@funcs] ?? [])].filter(
-    fn (-, node) => node.payload[@id] == @exit)
-  const exit    = #core.flan.ast.VarDef@1 {
-    expr: callNode(
-      #core.flan.ast.VarRef@1 { id: @intrinsics }, @"get exit", []),
-    id: @exit
-  }
+    fn (-, node) => prelude[node.payload[@id]]?)
+  const added   = [...prelude].map(fn (-, entry) => entry[@value])
 
   return #core.flan.ast.Function@1 {
     ...body.payload,
     expr: ((own.length == 0)
-      ? #core.flan.ast.Block@1 { ...payload, vars: [exit, ...vars] }
+      ? #core.flan.ast.Block@1 { ...payload, vars: [...added, ...vars] }
       : #core.flan.ast.Block@1 {
-        span: payload[@span], statements: [inner], vars: [exit]
+        span: payload[@span], statements: [inner], vars: added
       })
   }
 }

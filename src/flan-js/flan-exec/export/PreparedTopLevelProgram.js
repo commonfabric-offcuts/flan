@@ -1,6 +1,5 @@
 import { FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { Function as FunctionNode } from '@this/flan-ast';
 
 import { Environment } from '#p/Environment';
 import { ExecFrame } from '#p/ExecFrame';
@@ -97,8 +96,8 @@ export class PreparedTopLevelProgram {
    * calling this directly.
    *
    * @param {Program} program The program: a `Program` whose body is a
-   *   `Function` declaring one or two `required` arguments, the first named
-   *   `Function.EMIT_NAME`.
+   *   `Function` declaring one or two `required` arguments, the first with the
+   *   id `VarId.EMIT`.
    * @param {Translator} translator What translates it, with the options of
    *   evaluation it is prepared with.
    */
@@ -107,7 +106,7 @@ export class PreparedTopLevelProgram {
     const argDecls = (func?.kind === 'function') ? func.args : [];
 
     if ((argDecls.length < 1) || (argDecls.length > 2)
-        || (argDecls[0].id !== FunctionNode.EMIT_NAME)
+        || !(/** @type {FlanFunction} */ (func).isTopLevelProgram)
         || (/** @type {FlanFunction} */ (func).resultGuard !== null)
         || argDecls.some((a) => (a.argKind !== 'required')
           || (a.guard !== null))) {
@@ -123,9 +122,9 @@ export class PreparedTopLevelProgram {
     this.#emitSlot      = translated.emitSlot;
     this.#itemSlot      = translated.itemSlot;
     this.#frameSize     = translated.frameSize;
-    this.#externalIds = translated.externalIds;
+    this.#externalIds   = translated.externalIds;
     this.#takesItem     = (argDecls.length === 2);
-    this.#item          = this.#takesItem ? argDecls[1].id : null;
+    this.#item          = this.#takesItem ? argDecls[1].name : null;
     Object.freeze(this);
   }
 

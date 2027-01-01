@@ -107,9 +107,9 @@ export class MemberOrder {
 
       if (part === construct) {
         for (const arg of construct.args) {
-          if ((arg.id !== null)
-              && (scoped.get(arg.id)?.member.isVariable)) {
-            noteByName('assign', arg.id, arg.span);
+          if ((arg.name !== null)
+              && (scoped.get(arg.name)?.member.isVariable)) {
+            noteByName('assign', arg.name, arg.span);
           }
         }
       }

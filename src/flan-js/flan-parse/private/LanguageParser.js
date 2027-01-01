@@ -905,7 +905,7 @@ export class LanguageParser extends LanguageValueParser {
    * Makes the function a top-level program is, per the manual's page on
    * programs, from its statements as parsed one by one
    * ({@link #parseStatement}): a function whose arguments are the function to
-   * call with each result to emit (bound under `Function.EMIT_NAME`), and then,
+   * call with each result to emit (whose id is `VarId.EMIT`), and then,
    * if there is one, the value the program runs against (bound under the given
    * name, `it` for `fvi`); and whose body is the block of the statements (see
    * {@link #blockOf}), each expression statement `<expr>` made the call of the
@@ -914,21 +914,20 @@ export class LanguageParser extends LanguageValueParser {
    * nothing. Each node made for a statement has the statement's span; the
    * function and its block have the given one.
    *
-   * A declaration of the form's prelude, if there is one, comes first in the
-   * block. If the statements' own block declares the same name, then that block
-   * is nested whole in one of the prelude's declaration, so that a reference
-   * before the program's declaration is to the prelude's.
+   * The declarations of the form's prelude, if there are any, come first in the
+   * block. If the statements' own block declares a name of one of them, then
+   * that block is nested whole in one of the prelude's declarations, so that a
+   * reference before the program's declaration is to the prelude's.
    *
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?TextSpan} span The program's span, or `null` for none.
    * @param {?string} itemName The name of the argument for the value the
    *   program runs against, or `null` for none.
-   * @param {?VarDef} [prelude] The declaration of the form's prelude, or
-   *   `null` (the default) if the program uses none.
+   * @param {ReadonlyArray<VarDef>} [prelude] The declarations of the form's
+   *   prelude which the program uses; none by default.
    * @returns {FlanFunction} The function.
    */
-  topLevelProgramOf(statements, span, itemName, prelude = null) {
-    const emit = FunctionNode.EMIT_NAME;
+  topLevelProgramOf(statements, span, itemName, prelude = []) {
     const body = statements.map((statement) => {
       if ((statement.kind === 'varDef') || (statement.kind === 'varSet')
           || this.isFunctionStatement(statement)) {
@@ -937,13 +936,13 @@ export class LanguageParser extends LanguageValueParser {
 
       const itemSpan = /** @type {?TextSpan} */ (statement.span);
 
-      return Call.applyOf(VarRef.of(emit, itemSpan), Call.CALL_METHOD,
+      return Call.applyOf(VarRef.of(VarId.EMIT, itemSpan), Call.CALL_METHOD,
         this.#optArrayOf(new OptItem(
           /** @type {FlanExpression} */ (statement), itemSpan)),
         itemSpan);
     });
 
-    const argDecls = [Arg.of(emit, 'required')];
+    const argDecls = [Arg.of(VarId.EMIT, 'required')];
 
     if (itemName !== null) {
       argDecls.push(Arg.of(itemName, 'required'));
@@ -951,14 +950,14 @@ export class LanguageParser extends LanguageValueParser {
 
     let block = this.blockOf(body, null, span);
 
-    if (prelude !== null) {
-      const { id } = prelude;
-      const isNested =
-        [...block.vars, ...block.funcs].some((d) => d.id === id);
+    if (prelude.length !== 0) {
+      const ids      = new Set(prelude.map(({ id }) => id));
+      const isNested = [...block.vars, ...block.funcs].some(
+        (d) => ids.has(/** @type {string} */ (d.id)));
 
       block = isNested
-        ? Block.of([block], null, span, null, [prelude])
-        : this.blockOf([prelude, ...body], null, span);
+        ? Block.of([block], null, span, null, [...prelude])
+        : this.blockOf([...prelude, ...body], null, span);
     }
 
     return FunctionNode.of(null, argDecls, block, span, null, true);
@@ -4167,9 +4166,9 @@ export class LanguageParser extends LanguageValueParser {
     // and the function's own name, if it has one and binds it, are in scope in
     // the body (and none of them is a variable an assignment may change).
     this.#outerScopes.push(this.#declared);
-    this.#declared = new Map(argDecls.flatMap((a) => ((a.id === null)
+    this.#declared = new Map(argDecls.flatMap((a) => ((a.name === null)
       ? []
-      : [[a.id, LanguageParser.#ARG_DECLARATION]])));
+      : [[a.name, LanguageParser.#ARG_DECLARATION]])));
 
     if (bindsName && (name !== null) && !this.#declared.has(name)) {
       this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
@@ -4650,7 +4649,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if ((implicitInits.size !== 0) && (construct !== null)) {
       const argNames = new Set(construct.args.flatMap((a) =>
-        (a.id === null) ? [] : [a.id]));
+        (a.name === null) ? [] : [a.name]));
       const filtered = varInit.filter((st) =>
         !(implicitInits.has(st.id) && argNames.has(st.id)));
 
@@ -4780,12 +4779,14 @@ export class LanguageParser extends LanguageValueParser {
     /** @type {Array<VarSet>} */
     const sets     = [];
     const argDecls = construct.args.map((a) => {
-      if (a.id === null) {
+      const { name } = a;
+
+      if (name === null) {
         // A placeholder, which binds nothing.
         return a;
       }
 
-      const v = ivars.get(a.id);
+      const v = ivars.get(name);
 
       if (v === undefined) {
         return a;
@@ -4795,34 +4796,34 @@ export class LanguageParser extends LanguageValueParser {
 
       if (opt && !v.opt) {
         const kw      = v.mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD;
-        const ref     = VarRef.referenceTextOf(a.id);
+        const ref     = VarRef.referenceTextOf(name);
         const optForm = (v.guard === undefined)
           ? `?${ref}`
           : `${ref} :: ?${VarRef.referenceTextOf(v.guard.id)}`;
 
         this.#noteClassProblem(`Cannot bind instance variable `
-          + `\`${VarRef.variableTextOf(a.id)}\` to an optional argument: declare it `
+          + `\`${VarRef.variableTextOf(name)}\` to an optional argument: declare it `
           + `\`${kw} ${optForm}\`.`, a.span ?? construct.span);
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
         this.#unusedProblems.push(FlanSyntaxError.unusedBinding(
           UnusedBindings.messageOf({
-            kind: 'markedUsed', what: 'argument', name: a.id, path: [],
+            kind: 'markedUsed', what: 'argument', name, path: [],
             span: null
           }),
           this.locationOfSpan(/** @type {*} */ (a.span ?? construct.span))));
-      } else if (v.mutable && initByName.has(a.id)) {
-        const init = /** @type {VarSet} */ (initByName.get(a.id));
+      } else if (v.mutable && initByName.has(name)) {
+        const init = /** @type {VarSet} */ (initByName.get(name));
 
         this.#noteClassProblem(
-          `Cannot assign instance variable \`${VarRef.variableTextOf(a.id)}\` twice.`,
+          `Cannot assign instance variable \`${VarRef.variableTextOf(name)}\` twice.`,
           init.span ?? construct.span);
       }
 
       const renamed = LanguageParser.#freshName(
-        `${LanguageParser.#ARG_PREFIX}${a.id}`, this.#identNames);
+        `${LanguageParser.#ARG_PREFIX}${name}`, this.#identNames);
 
-      sets.push(VarSet.of(a.id, VarRef.of(renamed, null), null, opt));
+      sets.push(VarSet.of(name, VarRef.of(renamed, null), null, opt));
 
       return Arg.of(renamed, a.argKind,
         { key: a.key, guard: a.guard, doc: a.doc, span: a.span });
@@ -5169,9 +5170,9 @@ export class LanguageParser extends LanguageValueParser {
     // `ClassChecks` finds the error of an argument named like an instance
     // variable with an initializer (an assignment of it twice).
     const argDecls  = new Set(construct.args
-      .flatMap((a) => (((a.id === null) || initNames.has(a.id))
+      .flatMap((a) => (((a.name === null) || initNames.has(a.name))
         ? []
-        : [a.id])));
+        : [a.name])));
 
     if (argDecls.size === 0) {
       return;

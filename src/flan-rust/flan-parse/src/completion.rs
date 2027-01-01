@@ -4,16 +4,15 @@
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
-use flan_ast::VarId;
 use flan_ast::core_ast::{
     CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreExpr, CoreFunction, CoreIf,
     CoreLoop, CoreProgram, CoreTry, CoreVarRef,
 };
+use flan_ast::{Id, VarId};
 use flan_data_model::Value;
-use flan_util::{FlanStringAtom, Span};
+use flan_util::Span;
 
 use crate::check::{UndoScopeMap, push_core_expr_children};
-use crate::vat_mains::EMIT_NAME;
 
 /// The breakers which something can call, to escape to the ends of their blocks; and those of them
 /// which it can hold on to and call later.
@@ -497,9 +496,7 @@ fn emitted_of(call: &CoreCall) -> Option<&CoreExpr> {
     let CoreExpr::VarRef(target) = call.target.as_ref() else {
         return None;
     };
-    if target.id.name().and_then(FlanStringAtom::as_ascii) != Some(EMIT_NAME)
-        || call.method_name()?.as_ascii() != Some("op ()")
-    {
+    if target.id != Id::Var(VarId::Emit) || call.method_name()?.as_ascii() != Some("op ()") {
         return None;
     }
     // The arguments are an array which is made of the statement's value, by a block which declares a

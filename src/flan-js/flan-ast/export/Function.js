@@ -4,6 +4,7 @@ import { FlanArgError } from '@this/error';
 import { AstPayload } from '#p/AstPayload';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
 import { Arg } from '#x/Arg';
+import { VarId } from '#x/VarId';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -298,6 +299,15 @@ export class Function extends FabricPickle {
   }
 
   /**
+   * @returns {boolean} Whether it is the function which a top-level program is
+   * (see `FlanParser.parseTopLevelProgram()`): one whose first argument is the
+   * function which it calls with each result to emit, whose id is `VarId.EMIT`.
+   */
+  get isTopLevelProgram() {
+    return this.#args[0]?.id === VarId.EMIT;
+  }
+
+  /**
    * @returns {?string} What the function is called where something says which
    * it is, as a stack does: its id, or for a method, its name; or `null` if it
    * has neither.
@@ -314,14 +324,6 @@ export class Function extends FabricPickle {
   //
   // Static members
   //
-
-  /**
-   * @type {string} The name of a top-level program's first argument, the
-   * function it calls with each result to emit (see
-   * `FlanParser.parseTopLevelProgram()`): no identifier, so a program can
-   * refer to it only by `#ident()`.
-   */
-  static EMIT_NAME = 'emit result';
 
   /** @type {string} The word which begins a function. */
   static KEYWORD = 'fn';

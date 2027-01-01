@@ -124,17 +124,23 @@ export class VarId extends FabricPickle {
    */
   static CLASS = new VarId(VarId.#KEY, 'class', null);
 
+  /**
+   * @type {VarId} The id of a top-level program's emit function, which its
+   * statements are given to: the first argument of the program's function.
+   */
+  static EMIT = new VarId(VarId.#KEY, 'emit', null);
+
   /** @type {ReadonlyArray<string>} The roles of blocks' breakers. */
   static BREAKER_ROLES = Object.freeze([VarId.BREAKER_ROLE,
     VarId.BREAK.role, VarId.CONTINUE.role, VarId.RETURN.role]);
 
   /** @type {ReadonlyArray<string>} All of the roles. */
   static ROLES = Object.freeze([...VarId.BREAKER_ROLES,
-    VarId.THIS.role, VarId.CLASS.role]);
+    VarId.THIS.role, VarId.CLASS.role, VarId.EMIT.role]);
 
   /** @type {ReadonlyMap<string, VarId>} The ids with no name, by role. */
   static #UNNAMED = new Map([VarId.BREAK, VarId.CONTINUE, VarId.RETURN,
-    VarId.THIS, VarId.CLASS].map((id) => [id.role, id]));
+    VarId.THIS, VarId.CLASS, VarId.EMIT].map((id) => [id.role, id]));
 
   /**
    * @type {Map<string, WeakRef<VarId>>} The ids of `block`s' breakers, by the

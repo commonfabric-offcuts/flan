@@ -143,7 +143,7 @@ pub struct LoweredRepl {
 ///   `--eval`, or imports parsed from `flanCode.parse(..., prelude: ...)`).
 /// * `top_level_item`: `None` for normal (`@program`, `--eval`, module) forms;
 ///   `Some(item_name)` for `@topLevel` programs (wrapping the body in the emit
-///   function and binding `exit = intrinsics.exit` when `exit` is used free).
+///   function and declaring those of `emit` and `exit` which are used free).
 pub fn lower_program(
     program: &Program,
     extra_prelude: &[ImportDecl],
@@ -480,7 +480,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     stack.extend(f.id.clone().map(Work::Bind));
                 }
                 for a in &f.args {
-                    if let Some(ref n) = a.id {
+                    if let Some(n) = a.name() {
                         stack.push(Work::Bind(n.clone()));
                     }
                 }
@@ -590,7 +590,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     }
                     if let Some(ref h) = t.handler {
                         if let Some(ref ca) = t.catch_arg
-                            && let Some(ref cn) = ca.id
+                            && let Some(cn) = ca.name()
                         {
                             stack.push(Work::PopScope);
                             stack.push(Work::Expr(h));
@@ -965,7 +965,6 @@ impl Lowerer {
         written_imports: &[CoreImport],
         extra_prelude: &[ImportDecl],
     ) -> CoreExpr {
-        let emit_name = FlanStringAtom::from("emit result");
         let wrapped: Vec<LoweredStmt> = stmts
             .into_iter()
             .map(|st| match st {
@@ -973,7 +972,7 @@ impl Lowerer {
                     let item_span = e.span().cloned();
                     let opt_arr = self.opt_array_of(e, item_span.clone());
                     let call = call_apply_of(
-                        CoreExpr::var_ref(emit_name.clone(), item_span.clone()),
+                        CoreExpr::var_ref(VarId::Emit, item_span.clone()),
                         FlanStringAtom::from("op ()"),
                         opt_arr,
                         item_span,
@@ -986,7 +985,7 @@ impl Lowerer {
             .collect();
 
         let mut args = vec![CoreArg {
-            id: Some(emit_name),
+            id: Some(Id::Var(VarId::Emit)),
             kind: CoreArgKind::Required,
             key: None,
             guard: None,
@@ -996,7 +995,7 @@ impl Lowerer {
         }];
         if let Some(in_name) = item_name {
             args.push(CoreArg {
-                id: Some(in_name.clone()),
+                id: Some(Id::Name(in_name.clone())),
                 kind: CoreArgKind::Required,
                 key: None,
                 guard: None,
@@ -1020,50 +1019,64 @@ impl Lowerer {
             span: body_span,
         }));
 
-        let exit_name = FlanStringAtom::from("exit");
-        let import_binds_exit = extra_prelude.iter().any(|imp| {
-            imp.namespace.as_ref() == Some(&exit_name)
-                || imp.bindings.iter().any(|b| b.name == exit_name)
-        }) || written_imports.iter().any(|imp| {
-            imp.namespace.as_ref() == Some(&exit_name)
-                || imp.bindings.iter().any(|b| b.id == exit_name)
-        });
-        if !import_binds_exit && free_vars_of_expr(&func_expr, true).contains(&exit_name) {
-            let exit_def = CoreVarDef {
-                id: exit_name,
-                expr: Box::new(call_of(
-                    CoreExpr::var_ref("intrinsics", None),
-                    FlanStringAtom::from("get exit"),
-                    Vec::new(),
-                    None,
-                )),
-                opt: false,
-                mutable: false,
-                guard: None,
-                doc: None,
-                unused: false,
-                span: None,
-            };
-            if let CoreExpr::Function(ref mut f) = func_expr
-                && let CoreExpr::Block(ref mut b) = *f.expr
-            {
-                let declares_exit = b.vars.iter().any(|v| v.id == exit_def.id)
-                    || b.funcs.iter().any(|d| d.id() == Some(&exit_def.id));
-                if declares_exit {
-                    let outer_span = b.span.clone();
-                    let inner = std::mem::replace(&mut f.expr, Box::new(CoreExpr::Intrinsics));
-                    *f.expr = CoreExpr::Block(Box::new(CoreBlock {
-                        breaker_id: None,
-                        vars: vec![exit_def],
-                        funcs: Vec::new(),
-                        statements: vec![CoreBlockStmt::Expr(inner)],
-                        result: None,
-                        result_opt: false,
-                        span: outer_span,
-                    }));
-                } else {
-                    b.vars.insert(0, exit_def);
-                }
+        // The top-level form's prelude: the declarations of the names in it which the program uses
+        // without binding them. They have no spans, since the program doesn't write them.
+        let is_imported = |name: &FlanStringAtom| {
+            extra_prelude.iter().any(|imp| {
+                imp.namespace.as_ref() == Some(name) || imp.bindings.iter().any(|b| b.name == *name)
+            }) || written_imports.iter().any(|imp| {
+                imp.namespace.as_ref() == Some(name) || imp.bindings.iter().any(|b| b.id == *name)
+            })
+        };
+        let free = free_vars_of_expr(&func_expr, true);
+        let exit = call_of(
+            CoreExpr::var_ref("intrinsics", None),
+            FlanStringAtom::from("get exit"),
+            Vec::new(),
+            None,
+        );
+        let prelude: Vec<CoreVarDef> = [
+            ("emit", CoreExpr::var_ref(VarId::Emit, None)),
+            ("exit", exit),
+        ]
+        .into_iter()
+        .map(|(name, expr)| (FlanStringAtom::from(name), expr))
+        .filter(|(name, _)| free.contains(name) && !is_imported(name))
+        .map(|(id, expr)| CoreVarDef {
+            id,
+            expr: Box::new(expr),
+            opt: false,
+            mutable: false,
+            guard: None,
+            doc: None,
+            unused: false,
+            span: None,
+        })
+        .collect();
+        if !prelude.is_empty()
+            && let CoreExpr::Function(ref mut f) = func_expr
+            && let CoreExpr::Block(ref mut b) = *f.expr
+        {
+            let is_of_prelude = |id: &FlanStringAtom| prelude.iter().any(|def| def.id == *id);
+            let is_nested = b.vars.iter().any(|v| is_of_prelude(&v.id))
+                || b.funcs
+                    .iter()
+                    .filter_map(CoreBlockDef::id)
+                    .any(is_of_prelude);
+            if is_nested {
+                let outer_span = b.span.clone();
+                let inner = std::mem::replace(&mut f.expr, Box::new(CoreExpr::Intrinsics));
+                *f.expr = CoreExpr::Block(Box::new(CoreBlock {
+                    breaker_id: None,
+                    vars: prelude,
+                    funcs: Vec::new(),
+                    statements: vec![CoreBlockStmt::Expr(inner)],
+                    result: None,
+                    result_opt: false,
+                    span: outer_span,
+                }));
+            } else {
+                b.vars.splice(0..0, prelude);
             }
         }
         func_expr
@@ -2206,7 +2219,7 @@ impl Lowerer {
             }
             Expr::Try(t) => {
                 let catch_arg = t.catch_binding.as_ref().map(|cb| CoreArg {
-                    id: Some(cb.name.clone()),
+                    id: Some(Id::Name(cb.name.clone())),
                     kind: CoreArgKind::Required,
                     key: None,
                     guard: None,
@@ -3773,7 +3786,7 @@ fn lower_param(p: &ParamDecl) -> CoreArg {
         ParamKind::KeywordRest => (CoreArgKind::KeywordRest, None),
     };
     CoreArg {
-        id: p.name.clone(),
+        id: p.name.clone().map(Id::Name),
         kind,
         key,
         guard: p.guard.as_ref().map(lower_guard_ref),
@@ -4012,11 +4025,8 @@ mod tests {
             panic!("expected topLevel body to be Function");
         };
         assert_eq!(f.args.len(), 2);
-        assert_eq!(
-            f.args[0].id.as_ref().and_then(|s| s.as_ascii()),
-            Some("emit result")
-        );
-        assert_eq!(f.args[1].id.as_ref().and_then(|s| s.as_ascii()), Some("it"));
+        assert_eq!(f.args[0].id, Some(Id::Var(VarId::Emit)));
+        assert_eq!(f.args[1].name().and_then(|s| s.as_ascii()), Some("it"));
 
         let core_without = parse_and_lower("1; 2", ParseMode::TopLevel, false, &[], Some(None))
             .expect("topLevel without itemName lowers");
@@ -4024,10 +4034,7 @@ mod tests {
             panic!("expected topLevel body to be Function");
         };
         assert_eq!(f2.args.len(), 1);
-        assert_eq!(
-            f2.args[0].id.as_ref().and_then(|s| s.as_ascii()),
-            Some("emit result")
-        );
+        assert_eq!(f2.args[0].id, Some(Id::Var(VarId::Emit)));
 
         // `=>` is forbidden at top level of `@topLevel`.
         let err = parse_and_lower("=> 1", ParseMode::TopLevel, false, &[], Some(None))

@@ -25,7 +25,8 @@ program](../programs.md#top-level-programs), as `fvi` runs one, it is a
 [`Function`](./FunctionAst.md), which is called with each value that the program
 runs against. So the program's imports are around the function, and are found
 once for all of the values. That function binds its arguments (each a `required`
-`Arg` with no `guard`), has no `resultGuard`, and binds no name of its own. A
+`Arg` with no `guard`, the first of them the emit function), has no
+`resultGuard`, and binds no name of its own. A
 [module](../imports.md#modules) is a program too, whose body is a `Block` with
 no result at its top level, and which has `exports`.
 

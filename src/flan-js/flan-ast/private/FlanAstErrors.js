@@ -23,16 +23,16 @@ export class FlanAstErrors {
   //
 
   /**
-   * A node definition which repeats a name its scope already has: a
-   * `Block`'s `vars` and `funcs`, or a `Function`'s argument declarations.
+   * A node definition which repeats an id its scope already has: a `Block`'s
+   * `vars` and `funcs`, or a `Function`'s argument declarations.
    *
    * @param {string} path Where.
-   * @param {string} name The name.
+   * @param {import('#x/VarId').Id} id The id.
    * @returns {FlanAstError} The error.
    */
-  static declaredTwice(path, name) {
+  static declaredTwice(path, id) {
     return FlanAstErrors.#error(path,
-      `Cannot declare \`${VarRef.variableTextOf(name)}\` twice.`);
+      `Cannot declare \`${VarRef.variableTextOf(id)}\` twice.`);
   }
 
   /**
@@ -188,14 +188,14 @@ export class FlanAstErrors {
   }
 
   /**
-   * A reference to the breaker of a `return`, a `break`, or a `continue` which
-   * the text of none has (see `EscapeTargets`).
+   * An id of what the language makes where no text is parsed to one (see
+   * `VarIdUses`).
    *
-   * @param {string} path Where: the reference.
-   * @param {string} message What, as `EscapeTargets` words it.
+   * @param {string} path Where: the node.
+   * @param {string} message What, as `VarIdUses` words it.
    * @returns {FlanAstError} The error.
    */
-  static escapeTarget(path, message) {
+  static varIdUse(path, message) {
     return FlanAstErrors.#error(path, message);
   }
 

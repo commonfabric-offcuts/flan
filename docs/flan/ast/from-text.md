@@ -42,24 +42,27 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   `resultDoc`, without the section in its `doc`. The text is kept only when
   the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
-  `Function` with no `id`, whose `args` are the `required` argument
-  `emit result`, the function it emits its results with, and, when it runs
-  against a value (`fvi`'s `it`), a `required` argument of that value's name;
-  and whose `expr` is the `Block` of its statements, made as a block's are
-  (below), but with each expression statement _expr_ made the call of the emit
-  function with the optional argument <code>?<i>expr</i></code>: a `Call` of
-  `op ()` on the `VarRef` of `emit result` whose message is made at run time,
-  with the positional arguments <code>f(?<i>expr</i>)</code> gives (see optional
-  arguments, below), so that a statement which produces `void` emits nothing.
-  Each node made for a statement has the statement's span; the `Function` and
-  its `Block` have the span of the statements. When the program refers to `exit`
-  free (and imports no `exit`), the `Block` begins with the top-level form's
-  [`exit`](../programs.md#top-level-programs): a `VarDef` of `exit`, with no
-  span, whose `expr` is the `Call` of `get exit` on the `VarRef` of
-  `intrinsics`. If the `Block` has a definition of `exit` of its own, among its
-  `vars` or `funcs`, it is instead the one statement of another `Block`, with
-  the same span, whose `vars` are just the prelude's `VarDef`. An expression
-  parsed by itself, not as a statement, is that expression's node.
+  `Function` with no `id`, whose `args` are a `required` argument whose `id` is
+  the [`VarId`](./VarIdAst.md) of the `role` `@emit`, the function it emits its
+  results with, and, when it runs against a value (`fvi`'s `it`), a `required`
+  argument of that value's name; and whose `expr` is the `Block` of its
+  statements, made as a block's are (below), but with each expression statement
+  _expr_ made the call of the emit function with the optional argument
+  <code>?<i>expr</i></code>: a `Call` of `op ()` on a `VarRef` with that `id`
+  whose message is made at run time, with the positional arguments
+  <code>f(?<i>expr</i>)</code> gives (see optional arguments, below), so that a
+  statement which produces `void` emits nothing. Each node made for a statement
+  has the statement's span; the `Function` and its `Block` have the span of the
+  statements. When the program refers to `emit` or `exit` free (and imports
+  nothing of that name), the `Block` begins with the [top-level form's
+  prelude](../programs.md#top-level-programs): a `VarDef` of each of those which
+  it refers to so, `emit` first, with no span. The `expr` of `emit`'s is a
+  `VarRef` of the emit function, and that of `exit`'s is the `Call` of `get
+  exit` on the `VarRef` of `intrinsics`. If the `Block` has a definition of its
+  own of one of those names, among its `vars` or `funcs`, it is instead the one
+  statement of another `Block`, with the same span, whose `vars` are just the
+  prelude's `VarDef`s. An expression parsed by itself, not as a statement, is
+  that expression's node.
 * A program's [imports](../imports.md#imports) are its `Program`'s
   `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
   <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`
