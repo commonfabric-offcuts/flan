@@ -376,8 +376,8 @@ nodeVersionLabel='26 or later'
 # ("Prerequisites" in the doc gives the reason for each.)
 npmMinVersion='11'
 pythonMinVersion='3.6'
-rustMinVersion='1.99'
-wasmtimeMinVersion='50'
+rustMinVersion='1.100'
+wasmtimeMinVersion='51'
 
 # Prints the oldest supported version of `wasm-tools`, which is the one that CI
 # runs, and is written where the checksums of its release are. Node may be what

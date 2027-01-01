@@ -560,13 +560,13 @@ rustup default stable
 rustup target add wasm32-wasip2
 ```
 
-Rust 1.99 or later. Rust supports only its current stable release, which is
-1.100 as of November 2026; the project also takes the release before it,
+Rust 1.100 or later. Rust supports only its current stable release, which is
+1.101 as of January 2027; the project also takes the release before it,
 since a `stable` toolchain stays at the release it was installed at until
 `rustup update` is run. That is what sets the oldest supported version:
 nothing the crates use needs it (the 2024 edition arrived in 1.85, and the
 newest release any dependency asks for is 1.88). The checks have been run
-on 1.99.1.
+on 1.100.1.
 
 ### WASM tooling
 
@@ -575,10 +575,11 @@ on 1.99.1.
   support period and has a new release every few weeks; 1.262 (October
   2026) is the oldest the checks have been run on.
 * `wasmtime`: runs the `wasip2` build of the `fvi` CLI, in
-  `scripts/dev-conformance --wasm`. Version 50 or later. Wasmtime supports
-  its two newest releases and its long-term-support releases (36 and 48, as
-  of November 2026); 50, the current release, is the oldest the checks have
-  been run on.
+  `scripts/dev-conformance --wasm`. Version 51 or later. Wasmtime has a release
+  each month, and [supports
+  it](https://docs.wasmtime.dev/stability-release.html) for two months, or for
+  24 if its number is a multiple of 12. As of January 2027, that is 51, 52, 36,
+  and 48; 51 is the oldest the checks have been run on.
 
 The component is built with `wit-bindgen` for the plain `wasm32-wasip2`
 target, so it needs no tool beyond these and the target.
