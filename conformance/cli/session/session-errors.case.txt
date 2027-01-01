@@ -31,6 +31,30 @@ $ session flan --tty=none -- \
 >
 --
 
+# An `Error` is located in the entry which made it, however much later another one
+# throws it.
+
+$ session flan --tty=none -- 'const e = new Error(#No@1 {})' Enter '1' Enter \
+  'throw e' Enter Ctrl-D
+> const e = new Error(#No@1 {})
+> 1
+1
+> throw e
+(entry #1):1:11-29: #No@1{}
+>
+--
+
+$ session flan --tty=none -- \
+  'const e = try { [1][@x] } catch (e) { => e }' Enter '1' Enter 'throw e' \
+  Enter Ctrl-D
+> const e = try { [1][@x] } catch (e) { => e }
+> 1
+1
+> throw e
+(entry #1):1:17-23: Index must be an `Int`; got a value of class `Symbol`.
+>
+--
+
 # An error whose span has no path is not in an entry: here it is in the program of
 # another vat, which is made of a part of what is parsed.
 

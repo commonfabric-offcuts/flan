@@ -4,8 +4,8 @@
 //! one line break, and columns are 1-based counts of Unicode code points.
 
 use std::borrow::Cow;
-use std::cell::RefCell;
 use std::fmt;
+use std::sync::Mutex;
 
 use crate::flan_string::FlanStringAtom;
 use crate::message_text::visible_of_string;
@@ -135,12 +135,13 @@ impl Default for LineTally {
 /// keeps the count at regular places on the way. So however many it is asked for, it
 /// goes through the text about once. If it's asked for none, it doesn't go through the
 /// text at all.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct LineLocator<'a> {
     text: Cow<'a, str>,
     /// The byte offset and the count at each multiple of [`Self::MARK_SPACING`] code
-    /// points after the start, as far as it has gone.
-    marks: RefCell<Vec<(usize, LineTally)>>,
+    /// points after the start, as far as it has gone. They're in a `Mutex`, and not a
+    /// `RefCell`, so that what holds a locator can be in an `Arc`, as an `Error` is.
+    marks: Mutex<Vec<(usize, LineTally)>>,
 }
 
 impl<'a> LineLocator<'a> {
@@ -160,7 +161,7 @@ impl<'a> LineLocator<'a> {
     const fn of(text: Cow<'a, str>) -> Self {
         Self {
             text,
-            marks: RefCell::new(Vec::new()),
+            marks: Mutex::new(Vec::new()),
         }
     }
 
@@ -186,7 +187,10 @@ impl<'a> LineLocator<'a> {
 
     /// Returns the byte offset of a code point, and the count of what is before it.
     fn go_to(&self, index: usize) -> (usize, LineTally) {
-        let mut marks = self.marks.borrow_mut();
+        let mut marks = self
+            .marks
+            .lock()
+            .expect("nothing panics with the marks locked");
         let count = (index / Self::MARK_SPACING).min(marks.len());
         let (mut offset, mut tally) = match count {
             0 => (0, LineTally::new()),

@@ -924,7 +924,7 @@ impl Session {
         };
         let driver_code = compile_core_program(
             &driver_core,
-            std::rc::Rc::new(SourceEntry {
+            Arc::new(SourceEntry {
                 path: None,
                 text: None,
             }),

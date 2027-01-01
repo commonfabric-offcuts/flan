@@ -2,7 +2,7 @@
 //! errors in.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::core_ast::CoreProgram;
 use flan_data_model::RuntimeError;
@@ -19,7 +19,7 @@ pub struct SourceTexts {
     pub(crate) entries: SourceStore,
     /// The sources of a program's modules, and of a project's program as it runs, by
     /// path, which keep them among the `entries`.
-    pub(crate) modules: HashMap<FlanStringAtom, Rc<SourceEntry>>,
+    pub(crate) modules: HashMap<FlanStringAtom, Arc<SourceEntry>>,
     /// The path which the spans of a project's program have as it runs, once it's
     /// loaded. The one which the host has for it is that of its file.
     pub(crate) run_path: Option<FlanStringAtom>,
@@ -105,14 +105,14 @@ impl SourceTexts {
         program: &mut CoreProgram,
         path: &FlanStringAtom,
         source: &SourceEntry,
-    ) -> Rc<SourceEntry> {
+    ) -> Arc<SourceEntry> {
         program.span.get_or_insert_default().path = Some(path.clone());
         let entry = self.entries.record(
             Some(path),
             source.text.as_ref().map(LineLocator::text),
             true,
         );
-        self.modules.insert(path.clone(), Rc::clone(&entry));
+        self.modules.insert(path.clone(), Arc::clone(&entry));
         entry
     }
 }

@@ -12,6 +12,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
@@ -892,7 +893,7 @@ impl CompiledExpr {
 
 /// Shared immutable compiled unit for one Flan program, module, or REPL entry.
 pub(crate) struct CodeUnit {
-    pub(crate) source: Rc<SourceEntry>,
+    pub(crate) source: Arc<SourceEntry>,
     /// `true` for system Flan modules (`src/flan-system/`), whose non-exported
     /// allocations take internal iotas rather than consuming the vat's sequence.
     pub(crate) is_internal: bool,
@@ -983,7 +984,7 @@ fn stated_result_of(block: &CoreBlock) -> Option<&CoreExpr> {
 /// Compiles canonical `program` once into a shared immutable `Rc<CodeUnit>`.
 pub(crate) fn compile_core_program(
     program: &CoreProgram,
-    source: Rc<SourceEntry>,
+    source: Arc<SourceEntry>,
     env: &CompileEnv<'_>,
 ) -> Rc<CodeUnit> {
     let mut compiler = Compiler::new(source, env);
@@ -1545,7 +1546,7 @@ enum CompileWork<'a> {
 }
 
 struct Compiler<'a> {
-    source: Rc<SourceEntry>,
+    source: Arc<SourceEntry>,
     env: &'a CompileEnv<'a>,
     const_pool: Vec<RuntimeValue>,
     gc_const_indices: Vec<u32>,
@@ -1579,7 +1580,7 @@ struct Compiler<'a> {
 }
 
 impl<'a> Compiler<'a> {
-    fn new(source: Rc<SourceEntry>, env: &'a CompileEnv<'a>) -> Self {
+    fn new(source: Arc<SourceEntry>, env: &'a CompileEnv<'a>) -> Self {
         Self {
             source,
             env,

@@ -50,6 +50,8 @@ export class SessionCase {
     new SessionCase('values', (i) => `${i} + 1`),
     new SessionCase('text', (i) => `"${'x'.repeat(60)}${i}".length`),
     new SessionCase('runtime errors', (i) => `[1][@x${i}]`),
+    new SessionCase('errors as values', (i) => `new Error(#a@1 [${i}])`),
+    new SessionCase('thrown errors', (i) => `throw #a@1 [${i}]`),
     new SessionCase('syntax errors', (i) => `[${i}`),
     new SessionCase('functions declared again', (i) => `fn f${i % 50}() => ${i}`),
     new SessionCase('closures over themselves',

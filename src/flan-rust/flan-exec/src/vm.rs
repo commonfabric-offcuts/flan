@@ -190,6 +190,7 @@ impl BuiltInFrame {
                 BuiltInName::Given(name) => name.clone(),
             }),
             built_in: true,
+            source: None,
         }
     }
 }
@@ -1093,6 +1094,7 @@ impl<'a> Vm<'a> {
                     span,
                     name: None,
                     built_in: false,
+                    source: None,
                 });
             }
             return frames;
@@ -1107,6 +1109,7 @@ impl<'a> Vm<'a> {
                     .and_then(|fid| self.heap.func(fid).name.clone())
                     .or_else(|| frame.method_name.clone()),
                 built_in: frame.code.is_internal,
+                source: Some(Arc::clone(&frame.code.source)),
             }
         };
         let mut frames: Vec<RawStackFrame> = built_ins.to_raw().collect();
@@ -2291,7 +2294,7 @@ impl<'a> Vm<'a> {
         &self,
         slot: &Option<CaptureSlot>,
         g: &CompiledGuardRef,
-        src: &Rc<SourceEntry>,
+        src: &Arc<SourceEntry>,
     ) -> Result<RuntimeValue, EvalError> {
         let val = match slot {
             Some(CaptureSlot::Value(v)) => v.clone(),

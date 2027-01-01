@@ -32,6 +32,7 @@ use crate::heap::{
 use crate::problem_err;
 use crate::runtime_array::{ArrayElements, ArrayView, RuntimeArrayBuilder, RuntimeArrayObject};
 use crate::session::EvalError;
+use crate::source::SourceEntry;
 use crate::streams::{
     FileSystemHandle, InputStreamHandle, RewindableInputStreamHandle, StreamMarkHandle,
     stream_object_name,
@@ -1146,6 +1147,11 @@ pub struct RawStackFrame {
     /// Whether this frame is of a built-in method, built-in function, or
     /// system Flan function.
     pub built_in: bool,
+    /// The source of the frame's code, if it has one. A session keeps the text of an
+    /// entry for only as long as something has its source, and this has it for an `Error`
+    /// which outlives the code that made it.
+    #[allow(dead_code, reason = "it's here to be kept, and not to be read")]
+    pub(crate) source: Option<Arc<SourceEntry>>,
 }
 
 /// Representation of an [`ErrorObject`]'s stack: either raw captured frames

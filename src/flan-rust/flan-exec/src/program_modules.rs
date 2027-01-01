@@ -19,6 +19,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::core_ast::{CoreImport, CoreProgram, is_import_source, is_module_scheme};
 use flan_ast::{ModuleForm, PROJECT_FILE_MODULE_NAME, Project, WHICH_PROGRAMS, reference_text_of};
@@ -189,7 +190,7 @@ pub(crate) struct LoadedModule {
     /// The module's program, with the record of its exports as its result.
     pub(crate) program: CoreProgram,
     pub(crate) top_block_depth: usize,
-    pub(crate) source_entry: Rc<SourceEntry>,
+    pub(crate) source_entry: Arc<SourceEntry>,
     pub(crate) imports: ModuleImports,
 }
 
@@ -680,7 +681,7 @@ struct ParsedModule {
     path: Option<FlanStringAtom>,
     program: CoreProgram,
     top_block_depth: usize,
-    source_entry: Rc<SourceEntry>,
+    source_entry: Arc<SourceEntry>,
     pending_guards: Vec<ParseError>,
 }
 
@@ -1656,7 +1657,7 @@ impl ModuleLoader<'_> {
         let path = program.span.as_ref().and_then(|span| span.path.clone());
         self.note_unbound(check.unbound, path.as_ref())?;
         Ok(ParsedModule {
-            source_entry: Rc::new(SourceEntry {
+            source_entry: Arc::new(SourceEntry {
                 path: path.clone(),
                 text: None,
             }),
@@ -1684,7 +1685,7 @@ impl ModuleLoader<'_> {
         let source_entry = self.texts.entries.record(Some(&path), text_here, true);
         self.texts
             .modules
-            .insert(path.clone(), Rc::clone(&source_entry));
+            .insert(path.clone(), Arc::clone(&source_entry));
 
         let empty = HashMap::new();
         let (program, top_block_depth, check) = match form {
