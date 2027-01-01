@@ -102,6 +102,11 @@ The tag of the problem of a use of a stream which is closed.
 const STREAM_CLOSED = @"core.problem.StreamClosed@1"
 
 ---
+The tag of the problem of a write which fails.
+---
+const STREAM_WRITE_FAILED = @"core.problem.StreamWriteFailed@1"
+
+---
 The tag of the problem of a variable which the program does not bind.
 ---
 const UNBOUND_VARIABLE = @"core.problem.UnboundVariable@1"
@@ -124,17 +129,32 @@ fn main(grant :: Record) :: Object {
   program has closed `stderr`, which is this program's too, the message is not
   written.
 
+  Output which was held back is written out before the message. If that fails,
+  the message is written all the same, and then that of the failure, and the
+  status is `1`.
+
   * args:
     * line: The message's line, or lines, without the last newline.
     * status: The status.
   ---
   fn fail(line :: String, status :: Int) :: void {
-    grant[@endPartialLine]()
+    fn write() :: void {
+      grant[@endPartialLine]()
+      stderr.printStr(`${line}\n`)
+    }
 
     try {
-      stderr.printStr(`${line}\n`)
+      write()
     } catch (e) {
-      if (e.problem.tag != STREAM_CLOSED) {
+      const tag = e.problem.tag
+
+      if (tag == STREAM_WRITE_FAILED) {
+        // What was held back is dropped once it fails, so nothing is written
+        // before the message now. If it's `stderr` which fails, so does this.
+        write()
+        stderr.printStr(`${messageOf(e)}\n`)
+        exit.break(1)
+      } else if (tag != STREAM_CLOSED) {
         throw e
       }
     }

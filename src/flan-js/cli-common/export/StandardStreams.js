@@ -25,6 +25,9 @@ import { Exit } from '#x/Exit';
  * reader gone. Before the run ends, that is written, so that nothing sent to
  * a stream which is still there is lost.
  *
+ * A message of the tool's own ({@link #writeMessage}) is written even where
+ * writing out the output held back fails otherwise, which is reported after it.
+ *
  * Once the program has closed `stderr` ({@link #closeStderr}), stderr is closed
  * for the tool too: what the tool would write there is dropped.
  *
@@ -85,7 +88,8 @@ export class StandardStreams {
       writeBytes: (typeof io.writeBytes === 'function')
         ? (/** @type {number} */ fd, /** @type {Uint8Array} */ bytes) =>
           this.writeBytesAfterHeld(fd, bytes)
-        : undefined
+        : undefined,
+      writeMessage: this.writeMessage.bind(this)
     });
     Object.freeze(this);
   }
@@ -97,8 +101,8 @@ export class StandardStreams {
   /**
    * @returns {object} The host's I/O environment, with its `write()` and
    * `writeBytes()` (if it has one) those of {@link #writeAfterHeld} and
-   * {@link #writeBytesAfterHeld}: the I/O environment the tool's run does
-   * its I/O through.
+   * {@link #writeBytesAfterHeld}, and with {@link #writeMessage}: the I/O
+   * environment the tool's run does its I/O through.
    */
   get io() {
     return this.#heldFirstIo;
@@ -253,6 +257,47 @@ export class StandardStreams {
   writeBytesAfterHeld(fd, bytes) {
     this.#flushHeldBefore(fd, bytes);
     this.writeBytes(fd, bytes);
+  }
+
+  /**
+   * Writes a message of the tool's own to stderr, such as that of the error
+   * which ends the run, after writing out the output held back. If that fails,
+   * other than for a reader gone, the message is still written, and then the
+   * failure is thrown, for {@link #endingStatusOf} to report after the message.
+   *
+   * @param {string} text The message, with a newline at its end.
+   * @param {() => void} [endLine] Function which ends the line that the run's
+   *   output left partway through at a terminal, if it did; by default, one
+   *   which does nothing.
+   * @throws {FlanRuntimeError} Thrown if a write fails, as for {@link #write}.
+   */
+  writeMessage(text, endLine = () => { /* Nothing to end. */ }) {
+    /** @type {?FlanRuntimeError} */
+    let failure = null;
+
+    const attempt = (/** @type {() => void} */ work) => {
+      try {
+        work();
+      } catch (e) {
+        if (!StandardStreams.#isWriteFailure(e)) {
+          throw e;
+        }
+
+        failure ??= /** @type {FlanRuntimeError} */ (e);
+      }
+    };
+
+    attempt(() => this.#flushHeldBefore(2, text));
+    attempt(() => {
+      // Where the line is one of stdout's, its end is held back too.
+      endLine();
+      this.#flushHeldBefore(2, text);
+    });
+    this.write(2, text);
+
+    if (failure !== null) {
+      throw failure;
+    }
   }
 
   /**

@@ -181,11 +181,11 @@ export class FviHost {
     const { subject } = this.#context;
     const message     = FviHost.#messageOf(error);
 
-    this.#output.endPartialLine();
-    this.#io.write(2,
+    this.#io.writeMessage(
       ((subject === '') || FviHost.#isLocated(error))
         ? `${message}\n`
-        : `${subject}: ${message}\n`);
+        : `${subject}: ${message}\n`,
+      () => this.#output.endPartialLine());
   }
 
   //

@@ -310,7 +310,8 @@ terminal, or to a file which `fileSystem` opened. If what it remembers does not
 end with a newline (`U+000A`), this writes one to the same place, and otherwise
 nothing. If `openResultFile` was given `true` for `notTerminal`, or has not been
 called, or if the program has closed `stderr`, so that there is to be no
-message, this does nothing.
+message, this does nothing. If the writing fails, the host goes on remembering
+what it did, so that another call tries again.
 
 ### The output
 
@@ -354,7 +355,9 @@ piece.
   text: a read, or a write to another output, whose writing out of what was held
   fails. That read or write is then not done. A program can catch the error, and
   go on.
-* Held text whose writing failed is dropped, and not tried again.
+* Held text whose writing failed is dropped, and not tried again. So if
+  `fviMain` can't write an error message for that reason, it writes the message
+  again, and then one for the failure, and exits with the status `1`.
 
 #### A reader which has gone
 
@@ -428,6 +431,10 @@ that the vat ended.
   subject and `: ` if the subject is not empty: ``in.txt: Text too long: more
   than <n> UTF-16 code units.``, or `The engine failed: the stack overflowed.`
   There is no location, since it would be one in system Flan.
+
+If writing out what is held before that line fails, other than by finding the
+reader gone, the host still writes the line. Then it reports the failure, as at
+the end of the run, and the status is `1`.
 
 ### What `fviMain` does with these
 

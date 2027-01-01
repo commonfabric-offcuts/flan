@@ -1162,6 +1162,11 @@ is reported at the input, as <code><i>source</i>: Cannot read:
 alone, such as `EIO`; a file an option names, as that option's usage error
 (<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
 
+A value error is reported even if results from before it can't be written, to
+stdout or to the file of `--write-to`. The failure of that
+[write](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+is then reported on a line of its own, after the error.
+
 Four of the usage errors above have a location: an argument that does not parse,
 a variable `fvi` does not bind, an import of what is not there, and an
 expression that cannot be parsed. Each is reported as one line on stderr, which

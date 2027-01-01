@@ -47,4 +47,25 @@ describe('end()', () => {
 
     expect(written).toStrictEqual(['\n']);
   });
+
+  test('ends a line again if the write which was to end it failed', () => {
+    const partialLine = new PartialLine();
+    const written     = [];
+    let   fails       = true;
+
+    partialLine.note(true, 'a', (text) => {
+      if (fails) {
+        throw new Error('EIO');
+      }
+
+      written.push(text);
+    });
+
+    expect(() => partialLine.end()).toThrow('EIO');
+    fails = false;
+    partialLine.end();
+    partialLine.end();
+
+    expect(written).toStrictEqual(['\n']);
+  });
 });

@@ -211,6 +211,76 @@ describe('writeAfterHeld() and writeBytesAfterHeld()', () => {
   });
 });
 
+describe('writeMessage()', () => {
+  /**
+   * Writes a message after text held back for stdout.
+   *
+   * @param {{ [fd: number]: string }} failing The error code each write to a
+   *   stream fails with, by the stream.
+   * @param {(streams: StandardStreams) => void} [endLine] What ends the line
+   *   before the message.
+   * @returns {{ written: Array<string>, thrown: ?string }} What was written, as
+   *   `<fd>: <text>`, and the message of what was thrown, or `null` for
+   *   nothing.
+   */
+  function messageAfterHeld(failing, endLine = () => { /* Nothing. */ }) {
+    /** @type {Array<string>} */
+    const written = [];
+    let   held    = 'held';
+    let   thrown  = null;
+    const streams = new StandardStreams({
+      write: (/** @type {number} */ fd, /** @type {string} */ text) => {
+        if (failing[fd] !== undefined) {
+          throw new Error(failing[fd]);
+        }
+
+        written.push(`${fd}: ${text}`);
+      }
+    });
+
+    streams.holdBack(() => {
+      const text = held;
+
+      held = '';
+
+      if (text !== '') {
+        streams.write(1, text);
+      }
+    });
+
+    try {
+      streams.io.writeMessage('message\n', () => endLine(streams));
+    } catch (e) {
+      thrown = /** @type {Error} */ (e).message;
+    }
+
+    return { written, thrown };
+  }
+
+  test('writes out the output held back, ends the line, and writes the message', () => {
+    expect(messageAfterHeld({}, (streams) => streams.write(2, '\n')))
+      .toStrictEqual({
+        written: ['1: held', '2: \n', '2: message\n'], thrown: null
+      });
+  });
+
+  test('writes the message, and then throws the failure, where the output held back can\'t be written', () => {
+    expect(messageAfterHeld({ 1: 'ENOSPC' },
+      (streams) => streams.write(2, '\n')))
+      .toStrictEqual({
+        written: ['2: \n', '2: message\n'],
+        thrown:  'Cannot write to `stdout`: ENOSPC.'
+      });
+  });
+
+  test('throws the failure of the message\'s own write, if that fails too', () => {
+    expect(messageAfterHeld({ 1: 'ENOSPC', 2: 'EIO' }))
+      .toStrictEqual({
+        written: [], thrown: 'Cannot write to `stderr`: EIO.'
+      });
+  });
+});
+
 describe('closeStderr()', () => {
   test('makes a write to stderr write nothing, and not fail', () => {
     const events  = /** @type {Array<string>} */ ([]);

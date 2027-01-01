@@ -212,10 +212,12 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
    * @param {object} io The I/O environment.
    * @param {string} message The message line.
    * @returns {never} Never returns.
-   * @throws {Exit} Always, with status 1.
+   * @throws {Exit} Thrown, with status 1, once the message is written.
+   * @throws {FlanRuntimeError} Thrown if a write fails: see
+   *   `StandardStreams#writeMessage()`.
    */
   static #fail(io, message) {
-    io.write(2, `${message}\n`);
+    io.writeMessage(`${message}\n`);
     throw new Exit(1);
   }
 
@@ -683,13 +685,21 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
 
       // The message, if there is a stderr for it, starts on a line of its own,
       // whatever the program left on the terminal.
-      if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
-        partialLine.end();
-      }
+      const endLine   = () => {
+        if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
+          partialLine.end();
+        }
+      };
+      const messageIo = Object.freeze({
+        ...io,
+        writeMessage: (/** @type {string} */ message) =>
+          io.writeMessage(message, endLine)
+      });
 
       return vat.hasStackOf(e)
-        ? FlanRunner.#failWith(io, e, sourceText, sourcePath, moduleTexts)
-        : FlanRunner.#failWith(io, e, null, null);
+        ? FlanRunner.#failWith(
+          messageIo, e, sourceText, sourcePath, moduleTexts)
+        : FlanRunner.#failWith(messageIo, e, null, null);
     } finally {
       vat.finish();
 
