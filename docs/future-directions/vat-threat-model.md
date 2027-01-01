@@ -58,7 +58,14 @@ These don't hold today in either:
 * **What a vat can learn.** By how deep its own calls can go, a child can tell
   something of how much of the stack its maker is using.
 
-Decided so far: nothing.
+The last two come of the vats sharing one stack, which they do because a call
+into a vat runs to its end before it returns. Calls between vats are to become
+[eventual sends](../flan/vats.md#runs-are-synchronous), for which no caller's
+stack has to be kept, and each vat is then to have a stack of its own. What one
+vat has in use won't matter to another, and both gaps close.
+
+Decided so far: those two gaps are left to that change, and nothing else is done
+about them before it.
 
 Open:
 
@@ -69,7 +76,5 @@ Open:
 * How a vat is to use a value from one which it doesn't trust: a limit on what
   crosses, a way to ask how large or how deep a value is, as with [a test for
   pure data](./pure-data.md), or errors which a `catch` can catch.
-* Whose failure it is when a call into a vat finds too little stack left: the
-  caller's, perhaps, if each call had to find some fixed amount free.
 * Whether measuring time is in scope. No vat has a clock now, but a grant could
   give it one.
