@@ -74,16 +74,16 @@ script states exactly what it needs of them:
 * `scripts/dev-test`: Node, `npm`, the tested trees' `npm` packages (and
   Playwright's Chromium, for the browser runs); for `--rust`, the Rust
   toolchain and the crates.
-* `scripts/dev-lint`: Node, `npm`, and the linter's tree (and for the docs,
-  Python and the library tree); for the Rust, the Rust toolchain and the
-  crates.
+* `scripts/dev-lint`: Node, `npm`, and the linter's tree (and for the docs and
+  for `--rust-examples`, Python and the library tree); for the Rust, the Rust
+  toolchain and the crates.
 * `scripts/dev-conformance`: Node, for the runner; Python; the library tree
   with `--js`; `wasmtime` with `--wasm`.
 * `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
   `--editors`, checked before its first step; `--full` adds the
   `wasm32-wasip2` target and `wasm-tools`.
-* `scripts/dev-check-rust`: Node, and the library tree; Python, for `--mixed`,
-  `--sessions`, and `--growth`; the Rust toolchain and the crates, for
+* `scripts/dev-check-rust`: Node, and the library tree; Python, for
+  `--sessions` and `--growth`; the Rust toolchain and the crates, for
   `--terminal`.
 * `scripts/dev-build-site`: Node, `npm`, and the `npm` trees of the tester and
   of the library, and everything of `--editors`.
@@ -490,8 +490,9 @@ section below.)
 Python 3.6 or later, as `python3`, with its standard library and no other
 package.
 
-`scripts/dev-lint --docs` requires it for one thing: running the examples
-which are interactive `flan` sessions (see "Interactive sessions" below).
+`scripts/dev-lint --docs` and `--rust-examples` require it for one thing: running
+the examples which are interactive `flan` sessions (see "Interactive sessions"
+below).
 `scripts/dev-check-rust --growth` requires it for another like it: running a
 session over many entries (`src/tester/growth/run-long-session.py`).
 `scripts/dev-conformance` requires it for the cases of interactive sessions
@@ -735,12 +736,14 @@ need is in place (see "Scopes"), so that one message lists anything missing.
   the manual and the reference as a site (see "Building the manual as a site"
   below), and runs part of the conformance suite against the standalone binary:
   the `cli/` area, and the command lines that only a shell can run
-  (`--shell-only`; see "Conformance" below); and its `flan` commands against the
-  Rust `flan` (`--rust --flan-only`; likewise), and against one which collects
-  garbage at every chance (likewise). The unit tests run the rest of the suite
-  in-process, in Node and in the browser, through the library's `Fvi.run()`, in
-  a few seconds; through a binary, the suite starts a process for each of its
-  commands, and takes about three minutes.
+  (`--shell-only`; see "Conformance" below). It runs the whole suite against the
+  Rust `fvi` and `flan` (`--rust`; likewise), and the `flan` commands against a
+  Rust `flan` which collects garbage at every chance (likewise), and then the
+  manual's examples by the Rust (see "Command examples" below). The unit tests
+  run the rest of the suite by the JS in-process, in Node and in the browser,
+  through the library's `Fvi.run()`, in a few seconds; through a binary, the
+  suite starts a process for each of its commands, which takes the Rust's about
+  half a minute, and the standalone binary about three minutes.
 * With `--full`, it runs the whole set, which takes about twenty minutes: it
   builds everything, the Rust WASM builds included, and besides the steps of the
   everyday set it runs the whole conformance suite against the standalone binary
@@ -868,12 +871,14 @@ steps, with networking denied as it is locally:
 * Lint: `scripts/dev-lint --js --docs`, with the runner's own Python.
 * Typecheck: `scripts/dev-typecheck`.
 * Unit tests (JS): `scripts/dev-test --node --browser`.
-* Rust: `scripts/dev-lint --rust`, `scripts/dev-test --rust`, and
-  `scripts/dev-conformance --rust --flan-only` (see "The Rust `flan`" below),
-  and that again with the `flan` which collects garbage at every chance (see
-  "Collecting garbage at every chance" below), after `scripts/dev-build --js
-  --rust-gc-stress` with `--rust-native`, or outside the everyday set with
-  `--rust`; they share one Cargo build.
+* Rust: `scripts/dev-lint --rust`; `scripts/dev-test --rust`; the whole
+  conformance suite by the Rust `fvi` and `flan`, `scripts/dev-conformance
+  --rust`; the suite's `flan` commands by the `flan` which collects garbage at
+  every chance (see "Collecting garbage at every chance" below); and the manual's
+  examples by the Rust, `scripts/dev-lint --rust-examples` (see "Command
+  examples" below). They come after `scripts/dev-build --js --rust-gc-stress`
+  with `--rust-native`, or outside the everyday set with `--rust`, and share one
+  Cargo build. The WASM builds are built there, and nothing runs them.
 * Editor grammars: `scripts/dev-check-editors`, with the runner's own C
   compiler.
 * Parser in Flan: `scripts/dev-check-flan-parser --files` (see "Checking the
@@ -900,7 +905,7 @@ steps, with networking denied as it is locally:
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
-* Rust against JS, daily: `scripts/dev-check-rust --diff --mixed --sessions` (see
+* Rust against JS, daily: `scripts/dev-check-rust --diff --sessions` (see
   "Checking the Rust `flan` at length" below), after `scripts/dev-build --js
   --rust-native`. Its seed is the number of the workflow's run, so that each
   day's run tries other programs and keys, and running a failed job again tries the same
@@ -1009,7 +1014,7 @@ fails.
 ## Linting
 
 ```
-scripts/dev-lint [--js] [--rust] [--docs] [--fix]
+scripts/dev-lint [--js] [--rust] [--docs] [--rust-examples] [--fix]
 ```
 
 JavaScript: ESLint over the JavaScript trees under `src/` (`flan-js`,
@@ -1082,9 +1087,11 @@ made from, each a script in `src/tester/lint/`:
   "Command examples" below), and `fvi` takes each example file under `docs/`: a
   value (`*.fval`, such as the style demo `docs/formats/style-demo.fval`)
   reads as FVAL1, and a program (`*.flan`) runs, its value written in `debug`
-  form. They run against the built JS CLI, so the docs check needs
+  form. They run against the built JS CLIs, so the docs check needs
   `scripts/dev-build --js` first, and reports it if not built. The interactive
   sessions among the examples need Python (see "Python" above).
+  `--rust-examples` runs the same script against the native Rust CLIs, which
+  `scripts/dev-build --js --rust-native` builds, with the JS that reads the docs.
 
 The last check is that each conformance case's files are in their places (see
 "Tidying the cases' files" below).
@@ -1115,11 +1122,12 @@ number of its tracked files, and says what to do: untrack it
 (`git rm -r --cached`), delete it unless it is under `out/`, and have whatever
 wrote it write under `out/` instead.
 
-`--js`, `--rust`, or `--docs` runs just that part, after the check of build
-output. `--fix` applies ESLint's automatic fixes, runs `rustfmt`, and tidies
-the conformance cases' files; it untracks no build output. See the coding
-guidelines under `docs/development/coding-guidelines/` for what the rules
-mean.
+`--js`, `--rust`, `--docs`, or `--rust-examples` runs just that part, after the
+check of build output. With none of them, every part runs but for
+`--rust-examples`, which needs the Rust to be built. `--fix` applies ESLint's
+automatic fixes, runs `rustfmt`, and tidies the conformance cases' files; it
+untracks no build output. See the coding guidelines under
+`docs/development/coding-guidelines/` for what the rules mean.
 
 ### Command examples
 
@@ -1136,10 +1144,12 @@ stderr together. In those lines, `...` elides any text, line breaks included.
 The check runs each example block as one shell session, in a fresh empty
 directory with empty stdin, under the conformance harness's environment (see
 "The harness" in `conformance/README.md`), whose command lines start with just
-`PATH` and `HOME`, with `fvi` the implementation under test. Since the commands
-of a block share the session, an exit status is shown as it would be by hand,
-with `$ echo $?`. Color is shown through `| cat -v` or
-`| fvi --read-format=string:whole-file`, as a person would see it.
+`PATH` and `HOME`, with `fvi` and `flan` those of the implementation under test:
+the JS for `scripts/dev-lint --docs`, and the Rust for `--rust-examples`. So an
+example shows what is the same in both. Since the commands of a block share the
+session, an exit status is shown as it would be by hand, with `$ echo $?`. Color
+is shown through `| cat -v` or `| fvi --read-format=string:whole-file`, as a
+person would see it.
 
 So an example is self-contained when its input is a here-string, a
 `--read-value`, or `--no-read`. One that depends on the host (files it does
@@ -1286,8 +1296,9 @@ built last:
 
 * Without `--release`, a **debug build**, as with Cargo itself. It is faster to
   build, above all after an edit, and it checks for its own defects at run time:
-  an integer overflow or a failed `debug_assert!` ends it with a panic. It isn't
-  optimized, and has no other advantage for whoever runs it.
+  an integer overflow or a failed `debug_assert!` ends it with a panic. It is
+  optimized only a little, and the evaluator not at all (`[profile.dev]` in the
+  workspace's `Cargo.toml`), and has no other advantage for whoever runs it.
 * With `--release`, a **release build**, optimized as the workspace's
   `Cargo.toml` says (`[profile.release]`). This is the one to use, and the one to
   time: the speed of a debug build is not a measure of the speed of the Rust.
@@ -1446,36 +1457,36 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
     [--only=<i>text</i>] [--only-file=<i>path</i>] [--xfail-file=<i>path</i>] \
-    [--xfail-update] [--flan-only] [--js-fvi] [--gc-stress] [--shell-only] \
+    [--xfail-update] [--flan-only] [--gc-stress] [--shell-only] \
     [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] \
     [--flan=<i>path</i>] [--update]
 </pre>
 
-Runs the conformance cases in `conformance/` against the built `fvi`
-implementations, by default all three: the JS CLI, the native Rust CLI, and the
-Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs against
-any other executable instead, with <code>--flan=<i>path</i></code> naming its
-`flan` binary. <code>--only=<i>text</i></code> restricts the run to cases whose
-case file's path contains the text (an area path such as `fval1/types/float/` or
-a group such as `fvj1/` is the usual choice);
-<code>--only-file=<i>path</i></code> restricts the run to the case files or
-single commands listed one per line in _path_ (either an exact case file path,
-or <code><i>path</i>:<i>line</i></code> selecting the command whose `$` begins
-on that 1-based line; `#` comments and blank lines are ignored);
-<code>--xfail-file=<i>path</i></code> marks the commands listed in _path_ as
-expected to fail, in the form which "The Rust `flan`" below describes (an
-expected failure counts as `expected-fail` only when the command exits normally
-with an unsupported-feature diagnostic — `not supported yet` or `not yet
-implemented` on stderr, or on stdout when the command has `2>&1`, or a non-zero
-exit with empty stderr when the command has `2>/dev/null`; abnormal failures
-such as timeouts, signal kills, or panics, non-unsupported failures such as
-wrong answers, and listed commands that pass as `unexpected-pass` all fail the
-run); `--flan-only` runs only `flan` commands (by default against the JS and
-native Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or
-`--flan` implementations); `--shell-only` restricts the run to the command lines
-that the in-process run (see below) skips, which only a real shell checks;
-<code>--jobs=<i>n</i></code> sets how many processes run at once (by default, as
-many as Node's `os.availableParallelism()` reports); and
+Runs the conformance cases in `conformance/` against the built implementations,
+by default all three: the JS `fvi` and `flan`, the native Rust ones, and the
+Rust `wasip2` `fvi` under `wasmtime`, which has no `flan`, so that its run skips
+the commands which use one. <code>--fvi=<i>path</i></code> runs against any
+other executable instead, with <code>--flan=<i>path</i></code> naming its `flan`
+binary. <code>--only=<i>text</i></code> restricts the run to cases whose case
+file's path contains the text (an area path such as `fval1/types/float/` or a
+group such as `fvj1/` is the usual choice); <code>--only-file=<i>path</i></code>
+restricts the run to the case files or single commands listed one per line in
+_path_ (either an exact case file path, or <code><i>path</i>:<i>line</i></code>
+selecting the command whose `$` begins on that 1-based line; `#` comments and
+blank lines are ignored); <code>--xfail-file=<i>path</i></code> marks the
+commands listed in _path_ as expected to fail, in the form which "The list of
+expected failures" below describes (an expected failure counts as
+`expected-fail` only when the command exits normally with an unsupported-feature
+diagnostic — `not supported yet` on stderr, or on stdout when the command has
+`2>&1`, or a non-zero exit with empty stderr when the command has `2>/dev/null`;
+abnormal failures such as timeouts, signal kills, or panics, non-unsupported
+failures such as wrong answers, and listed commands that pass as
+`unexpected-pass` all fail the run); `--flan-only` runs only `flan` commands (by
+default against the JS and native Rust implementations, or the chosen `--js`,
+`--rust`, `--sea`, or `--flan` implementations); `--shell-only` restricts the
+run to the command lines that the in-process run (see below) skips, which only a
+real shell checks; <code>--jobs=<i>n</i></code> sets how many processes run at
+once (by default, as many as Node's `os.availableParallelism()` reports); and
 <code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
 command's process group is killed and reported as timed out (default `60`; `0`
 disables the timeout; positive values must round to at least `1` ms and fit in a
@@ -1485,8 +1496,8 @@ JS build), and `--rust`, `--rust-gc-stress`, and `--sea` as the run needs.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
-`conformance/README.md` specifies, with the chosen implementation as `fvi` (or
-`flan` alone under `--flan-only`).
+`conformance/README.md` specifies, with the chosen implementation as `fvi` and
+`flan`.
 Every implementation is checked with this one runner, and is complete when it
 passes every case. As it goes, it writes a line every ten case files done,
 <code>Working... <i>n</i> of <i>m</i> files done.</code>, the plain run and
@@ -1510,16 +1521,15 @@ against them in-process, without going through its CLI: the in-process run
 recognizes the one shape of command line `conformance/README.md` documents
 for it, runs it through the library's `Fvi.run()`, and skips any other.
 
-### The Rust `flan`
+### The list of expected failures
 
-`src/flan-rust/conformance-xfail.txt` lists each `flan` command of the suite
-which fails with the Rust `flan` because it needs something that the Rust does
-not support yet, with the first such thing. It is empty while there are none.
-`scripts/dev-conformance --rust --flan-only` takes that file as its
-`--xfail-file` unless it is given another, and so fails on a command which
-fails and is not listed, on a listed one which fails in any other way than by
-reporting something as not supported yet, and on a listed one which passes. The
-run takes a few seconds, and is part of both sets of `scripts/dev-check`.
+`src/flan-rust/conformance-xfail.txt` lists each command of the suite which fails
+with the Rust `fvi` or `flan` because it needs something that the Rust does not
+support yet, with the first such thing. It is empty while there are none.
+`scripts/dev-conformance --rust` takes that file as its `--xfail-file` unless it
+is given another, and so fails on a command which fails and is not listed, on a
+listed one which fails in any other way than by reporting something as not
+supported yet, and on a listed one which passes.
 
 Each entry is a line:
 
@@ -1536,22 +1546,19 @@ pass, or one to the suite which adds or changes commands that the Rust cannot
 run yet, this writes the list again from a run:
 
 ```
-scripts/dev-conformance --rust --flan-only --xfail-update
+scripts/dev-conformance --rust --xfail-update
 ```
 
 A command which passes leaves the list, and so does one which the suite no
 longer has. One which fails by reporting something as not supported yet is
 written with that as its reason, whether or not it was already in the list. Any
-other failure is reported as usual, and is not added. With
+other failure is reported as usual, and is not added. With `--flan-only` or
 <code>--only=<i>text</i></code>, the entries of what the run leaves out stay as
 they are. The review is `git diff`.
 
 A merge conflict in the list is resolved by the same command, run with the
 conflict in place, once the Rust is built from the merged source: it takes the
 entries of both sides, and keeps those which still hold.
-
-A few commands pipe what `flan` writes through the suite's `quote`, which is an
-`fvi`: the Rust one, or with `--js-fvi` as well, the JS one.
 
 ### Collecting garbage at every chance
 
@@ -1568,6 +1575,9 @@ collects at every chance it has, and never reuses the place of what it
 collected. So such a value is gone at once, and a program which goes on to use
 it ends with a panic. If the mistake is about a vat, the vat ends too early
 instead, which shows as an error in what the program writes.
+
+There is no such `fvi`, so the run is of the suite's `flan` commands. Those which
+pipe what `flan` writes into an `fvi` have the usual one.
 
 It's a build of its own, rather than something which an environment variable
 turns on, so that no other build can be made to do this, and because the suite
@@ -2330,16 +2340,14 @@ at most about half a minute for each.
 ### Checking the Rust `flan` at length
 
 <pre>
-scripts/dev-check-rust [--build] [--diff] [--mixed] [--sessions] [--growth] \
-    [--terminal] [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
+scripts/dev-check-rust [--build] [--diff] [--sessions] [--growth] [--terminal] \
+    [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
 </pre>
 
 Checks the native Rust `flan` in the ways which take too long for every change.
-It runs the parts named, or all five, and fails if any of them does:
+It runs the parts named, or all four, and fails if any of them does:
 
 * `--diff` compares it with the JS `flan`: see below. It takes about a minute.
-* `--mixed` runs the conformance suite's `flan` commands with the JS `fvi`
-  beside the Rust `flan` (see "The Rust `flan`" above), in a few seconds.
 * `--sessions` compares its interactive session with the JS's: it types the same
   generated keys and texts at both, `--count` sessions of them (default 1000),
   and compares what the two terminals then show (see "Interactive sessions" in
@@ -2369,9 +2377,9 @@ baseline and the Rust `flan` as the tree, over the conformance suite and every
 generator, `--count` items from each (default 1000). `--seed` is by default
 today's date. The run states the command which repeats it.
 
-`src/flan-rust/diff-expect.txt` is its file of expected differences: what the
-Rust does not support yet, and any known defect of either which is still to be
-fixed. The check fails on any other difference. A difference which it finds is
+`src/flan-rust/diff-expect.txt` is its file of expected differences: any known
+defect of either which is still to be fixed. It has no entries while there are
+none. The check fails on any other difference. A difference which it finds is
 settled by what the manual states: whichever `flan` departs from it is fixed,
 or, if that is to come later, the difference gets an entry in the file, as
 narrow as can be, which states which one is wrong. If the manual does not cover

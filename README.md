@@ -37,10 +37,11 @@ the library, which runs on Node and in a browser, and the `fvi` and `flan` CLI
 tools, which can also be built as a standalone binary. The project also has an
 implementation in Rust. It provides the library as a Rust crate, `flan` and
 `fvi` as native binaries, and `fvi` as a WASI build too. Both implementations
-pass the same conformance suite. The aim is for the Rust to provide the library
-as a WASM component too, and, through JavaScript bindings over that component,
-the library and `fvi` again for Node and the browser. (See the `README.md` files
-in the `src` subdirectories for more detail.)
+pass the same conformance suite, which is run against the JavaScript and the
+native Rust binaries for each change. The aim is for the Rust to provide the
+library as a WASM component too, and, through JavaScript bindings over that
+component, the library and `fvi` again for Node and the browser. (See the
+`README.md` files in the `src` subdirectories for more detail.)
 
 ## A taste
 

@@ -564,8 +564,8 @@ suite.
 
 ## Running
 
-`scripts/dev-conformance` runs every case here against the built `fvi`
-implementations (see `docs/development/building.md`), through the runner above;
+`scripts/dev-conformance` runs every case here against the built implementations
+(see `docs/development/building.md`), through the runner above;
 <code>--only=<i>text</i></code> restricts it to the cases whose case file's path
 contains the text (so <code>/<i>area</i>-<i>what</i>.</code> selects one case
 which is a single file, and <code>/<i>area</i>-<i>what</i>/</code> one which is
@@ -575,10 +575,10 @@ single commands listed one per line in _path_ (an exact case file path or
 `$` line, ignoring `#` comments and blank lines),
 <code>--xfail-file=<i>path</i></code> marks the commands listed in _path_ as
 expected failures, in the form of `src/flan-rust/conformance-xfail.txt` (see
-"The Rust `flan`" in `docs/development/building.md`), which `--xfail-update`
-writes (an expected failure counts as `expected-fail` only when the command
-exits normally with an unsupported-feature diagnostic — `not supported yet` or
-`not yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
+"The list of expected failures" in `docs/development/building.md`), which
+`--xfail-update` writes (an expected failure counts as `expected-fail` only when
+the command exits normally with an unsupported-feature diagnostic — `not
+supported yet` on stderr, or on stdout when the command has `2>&1`, or a
 non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
 failures such as timeouts, signal kills, or panics, wrong answers or other
 non-unsupported failures, and listed commands that pass all fail the run),
