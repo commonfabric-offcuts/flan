@@ -4,6 +4,7 @@
 //! `#checkInitializerNames`.
 
 use std::collections::{HashMap, HashSet};
+use std::ops::ControlFlow;
 
 use flan_ast::{
     ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CLASS_NAME, CallArg, ClassDef,
@@ -1124,6 +1125,8 @@ impl<'a> Parser<'a> {
         let class_span = self.span_from(state.first_pos);
         let class_start = class_span.start.unwrap_or(0);
 
+        self.check_member_order(&state, class_start);
+
         // Validate that initializers and member guards do not reference constructor
         // arguments or constructor-assigned instance variables (`#checkInitializerNames`).
         if let Some(ref ctor) = state.constructor
@@ -1657,45 +1660,102 @@ fn free_occurrences_in(
     result
 }
 
-/// Iterative walk finding the first free variable occurrence in `root` whose
-/// name is in `targets` (mirroring `FreeVariables.occurrencesOf`).
+/// Finds the first free variable occurrence in `root` whose name is in `targets`
+/// (mirroring `FreeVariables.occurrencesOf`).
 fn first_free_occurrence_in(
     root: &Expr,
     targets: &HashSet<&FlanStringAtom>,
 ) -> Option<(FlanStringAtom, Span)> {
+    let mut result = None;
+    walk_free(FreeRoot::Expr(root), &mut |found, scopes| {
+        if let FreeUse::Name { name, span, .. } = found
+            && targets.contains(name)
+            && !scopes.has(name)
+        {
+            result = Some((name.clone(), span.clone()));
+            return ControlFlow::Break(());
+        }
+        ControlFlow::Continue(())
+    });
+    result
+}
+
+/// What [`walk_free`] walks.
+pub(super) enum FreeRoot<'a> {
+    Expr(&'a Expr),
+    /// A function which is a class's member, and so doesn't bind its own name.
+    Member(&'a FnDef),
+    Guard(&'a GuardRef),
+}
+
+/// What [`walk_free`] gives its visitor.
+pub(super) enum FreeUse<'a> {
+    /// A name, and whether it is assigned there. That of a compound assignment
+    /// is given just once.
+    Name {
+        name: &'a FlanStringAtom,
+        span: &'a Span,
+        is_assigned: bool,
+    },
+    /// A call, whose target may be a reference to a class.
+    Call(&'a Expr),
+}
+
+/// The names which are bound within what [`walk_free`] walks, where it is.
+pub(super) struct FreeScopes(Vec<HashSet<FlanStringAtom>>);
+
+impl FreeScopes {
+    /// Returns whether a name is bound.
+    pub(super) fn has(&self, name: &FlanStringAtom) -> bool {
+        self.0.iter().any(|s| s.contains(name))
+    }
+}
+
+/// Walks the code of `root` iteratively, calling `visit` with each name which it
+/// uses and each call in it, until that breaks. It is for the visitor to check
+/// that the name isn't bound within `root`.
+pub(super) fn walk_free<'a>(
+    root: FreeRoot<'a>,
+    visit: &mut dyn FnMut(FreeUse<'a>, &FreeScopes) -> ControlFlow<()>,
+) {
     enum Work<'a> {
         Expr(&'a Expr),
         Stmt(&'a Statement),
         FnDef(&'a FnDef),
         Guard(&'a GuardRef),
-        Name(&'a FlanStringAtom, &'a Span),
+        Name(&'a FlanStringAtom, &'a Span, bool),
         Shadow(FlanStringAtom),
         PushScope,
         PopScope,
     }
 
-    let mut scopes: Vec<HashSet<FlanStringAtom>> = vec![HashSet::new()];
-    let mut stack: Vec<Work<'_>> = vec![Work::Expr(root)];
-
-    let is_shadowed = |name: &FlanStringAtom, scopes: &[HashSet<FlanStringAtom>]| {
-        scopes.iter().any(|s| s.contains(name))
-    };
+    let mut scopes = FreeScopes(vec![HashSet::new()]);
+    let mut stack: Vec<Work<'a>> = vec![match root {
+        FreeRoot::Expr(expr) => Work::Expr(expr),
+        FreeRoot::Member(f) => Work::FnDef(f),
+        FreeRoot::Guard(g) => Work::Guard(g),
+    }];
 
     while let Some(item) = stack.pop() {
         match item {
-            Work::PushScope => scopes.push(HashSet::new()),
+            Work::PushScope => scopes.0.push(HashSet::new()),
             Work::PopScope => {
-                scopes.pop();
+                scopes.0.pop();
             }
             Work::Shadow(n) => {
-                if let Some(top) = scopes.last_mut() {
+                if let Some(top) = scopes.0.last_mut() {
                     top.insert(n);
                 }
             }
-            Work::Guard(g) => stack.push(Work::Name(&g.name, &g.span)),
-            Work::Name(name, span) => {
-                if targets.contains(name) && !is_shadowed(name, &scopes) {
-                    return Some((name.clone(), span.clone()));
+            Work::Guard(g) => stack.push(Work::Name(&g.name, &g.span, false)),
+            Work::Name(name, span, is_assigned) => {
+                let found = FreeUse::Name {
+                    name,
+                    span,
+                    is_assigned,
+                };
+                if visit(found, &scopes).is_break() {
+                    return;
                 }
             }
             Work::FnDef(f) => {
@@ -1746,7 +1806,7 @@ fn first_free_occurrence_in(
                     // An assignment refers to its variable, after what is in its
                     // expression, but for a compound one, which begins by
                     // reading it.
-                    let target = Work::Name(&a.name, &a.name_span);
+                    let target = Work::Name(&a.name, &a.name_span, true);
                     if a.op.is_some() {
                         stack.push(Work::Expr(&a.value));
                         stack.push(target);
@@ -1762,7 +1822,7 @@ fn first_free_occurrence_in(
                 Statement::Expr(e) => stack.push(Work::Expr(e)),
             },
             Work::Expr(expr) => match expr {
-                Expr::Var { name, span } => stack.push(Work::Name(name, span)),
+                Expr::Var { name, span } => stack.push(Work::Name(name, span, false)),
                 Expr::Literal { .. } | Expr::Void { .. } => {}
                 Expr::Block {
                     breaker,
@@ -1837,7 +1897,14 @@ fn first_free_occurrence_in(
                     stack.push(Work::Guard(&guard.guard));
                     stack.push(Work::Expr(expr));
                 }
-                other => push_expr_children(other, &mut stack, Work::Expr),
+                other => {
+                    if class_side_target(other).is_some()
+                        && visit(FreeUse::Call(other), &scopes).is_break()
+                    {
+                        return;
+                    }
+                    push_expr_children(other, &mut stack, Work::Expr);
+                }
             },
         }
     }
@@ -1890,8 +1957,6 @@ fn first_free_occurrence_in(
         stack.push(Work::PushScope);
         stack.push(Work::Expr(&c.superclass));
     }
-
-    None
 }
 
 /// Builds a class's `static_constructor` (`FnDef`), mirroring JS
@@ -1959,6 +2024,89 @@ fn build_static_constructor(
     }
 }
 
+/// Gets the name of the variable which a call is of, which may be a reference to
+/// a class, if it is a call of a method of one.
+pub(super) fn class_side_target(expr: &Expr) -> Option<&FlanStringAtom> {
+    let (Expr::Get { target, .. }
+    | Expr::MethodCall { target, .. }
+    | Expr::ApplyMessage { target, .. }) = expr
+    else {
+        return None;
+    };
+    match target.as_ref() {
+        Expr::Var { name, .. } => Some(name),
+        _ => None,
+    }
+}
+
+/// The names of a class's static members, by which a call of the class object
+/// in its own code is resolved (mirroring JS `ClassRefs.resolverOf`).
+pub(super) struct ClassStaticInfo {
+    cvars: HashSet<FlanStringAtom>,
+    static_funcs: HashSet<FlanStringAtom>,
+    static_methods: HashSet<FlanStringAtom>,
+}
+
+impl ClassStaticInfo {
+    pub(super) fn new(
+        static_vars: &[ClassVarDecl],
+        static_funcs: &[FnDef],
+        static_methods: &[FnDef],
+    ) -> Self {
+        let names_of = |fns: &[FnDef]| fns.iter().filter_map(|f| f.name.clone()).collect();
+        Self {
+            cvars: static_vars.iter().map(|v| v.name.clone()).collect(),
+            static_funcs: names_of(static_funcs),
+            static_methods: names_of(static_methods),
+        }
+    }
+
+    /// Gets the static variable or static helper function which a call of the
+    /// class reaches, if it doesn't call a method of the class object; and
+    /// whether the call is of the helper function.
+    pub(super) fn state_reached_by(&self, call: &Expr) -> Option<(FlanStringAtom, bool)> {
+        let getter;
+        let (method, has_args) = match call {
+            Expr::Get { name, .. } => {
+                let mut buf = FlanStringAtomBuf::new();
+                buf.push_str("get ");
+                buf.push_string(name);
+                getter = buf.into_atom();
+                (&getter, false)
+            }
+            Expr::MethodCall { name, args, .. } => (name, !args.is_empty()),
+            Expr::ApplyMessage { message, .. } => match message.as_ref() {
+                Expr::MessageLiteral {
+                    name: MessageName::Static { name, .. },
+                    args,
+                    ..
+                } => (name, !args.is_empty()),
+                _ => return None,
+            },
+            _ => return None,
+        };
+
+        if self.static_methods.contains(method)
+            || method
+                .as_ascii()
+                .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
+            || method.starts_with("op ")
+        {
+            None
+        } else if method.starts_with("get ") && !has_args {
+            let member = method
+                .slice_code_points(4, method.code_point_len())
+                .to_atom();
+            (self.cvars.contains(&member) || self.static_funcs.contains(&member))
+                .then_some((member, false))
+        } else {
+            self.static_funcs
+                .contains(method)
+                .then(|| (method.clone(), true))
+        }
+    }
+}
+
 /// Single-pass top-down rewrite of `class.<name>` and `<C>.<name>` references
 /// across an entire parsed program into `Expr::StaticRef` (and helper calls
 /// into `Expr::Call` of `Expr::StaticRef`), mirroring JS
@@ -1968,12 +2116,6 @@ pub(super) fn rewrite_all_state_refs(
     statements: &mut [Statement],
     result: &mut Option<BlockResult>,
 ) {
-    struct ClassStaticInfo {
-        cvars: HashSet<FlanStringAtom>,
-        static_funcs: HashSet<FlanStringAtom>,
-        static_methods: HashSet<FlanStringAtom>,
-    }
-
     struct TargetBindings {
         stacks: HashMap<FlanStringAtom, Vec<Option<usize>>>,
         undo: Vec<FlanStringAtom>,
@@ -2107,19 +2249,11 @@ pub(super) fn rewrite_all_state_refs(
                 // enters `c`'s own static-ref scope and shadows outer classes.
                 let cid = if c.has_statics() {
                     let id = infos.len();
-                    infos.push(ClassStaticInfo {
-                        cvars: c.static_vars.iter().map(|v| v.name.clone()).collect(),
-                        static_funcs: c
-                            .static_funcs
-                            .iter()
-                            .filter_map(|f| f.name.clone())
-                            .collect(),
-                        static_methods: c
-                            .static_methods
-                            .iter()
-                            .filter_map(|m| m.name.clone())
-                            .collect(),
-                    });
+                    infos.push(ClassStaticInfo::new(
+                        &c.static_vars,
+                        &c.static_funcs,
+                        &c.static_methods,
+                    ));
                     Some(id)
                 } else {
                     None
@@ -2207,104 +2341,16 @@ pub(super) fn rewrite_all_state_refs(
             MutWork::Expr(expr) => {
                 // First check if this expression itself should be rewritten to `StaticRef`
                 // or `Call(StaticRef, args)`.
-                let should_rewrite = match expr {
-                    Expr::Get { target, name, .. } => {
-                        if let Expr::Var { name: tname, .. } = target.as_ref()
-                            && let Some(cid) = bindings.get(tname)
-                        {
-                            let info = &infos[cid];
-                            let mut getter_buf = FlanStringAtomBuf::new();
-                            getter_buf.push_str("get ");
-                            getter_buf.push_string(name);
-                            let getter_name = getter_buf.into_atom();
-                            let is_class_meth = info.static_methods.contains(&getter_name)
-                                || getter_name
-                                    .as_ascii()
-                                    .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s));
-                            if !is_class_meth
-                                && (info.cvars.contains(name) || info.static_funcs.contains(name))
-                            {
-                                Some(1u8)
-                            } else {
-                                None
-                            }
-                        } else {
-                            None
-                        }
-                    }
-                    Expr::MethodCall {
-                        target, name, args, ..
-                    } => {
-                        if let Expr::Var { name: tname, .. } = target.as_ref()
-                            && let Some(cid) = bindings.get(tname)
-                        {
-                            let info = &infos[cid];
-                            let is_class_meth = info.static_methods.contains(name)
-                                || name
-                                    .as_ascii()
-                                    .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
-                                || name.starts_with("op ");
-                            if is_class_meth {
-                                None
-                            } else if name.starts_with("get ") && args.is_empty() {
-                                let member =
-                                    name.slice_code_points(4, name.code_point_len()).to_atom();
-                                if info.cvars.contains(&member)
-                                    || info.static_funcs.contains(&member)
-                                {
-                                    Some(2u8)
-                                } else {
-                                    None
-                                }
-                            } else if info.static_funcs.contains(name) {
-                                Some(3u8)
-                            } else {
-                                None
-                            }
-                        } else {
-                            None
-                        }
-                    }
-                    Expr::ApplyMessage {
-                        target, message, ..
-                    } => {
-                        if let Expr::Var { name: tname, .. } = target.as_ref()
-                            && let Some(cid) = bindings.get(tname)
-                            && let Expr::MessageLiteral {
-                                name: MessageName::Static { name, .. },
-                                args,
-                                ..
-                            } = message.as_ref()
-                        {
-                            let info = &infos[cid];
-                            let is_class_meth = info.static_methods.contains(name)
-                                || name
-                                    .as_ascii()
-                                    .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
-                                || name.starts_with("op ");
-                            if is_class_meth {
-                                None
-                            } else if name.starts_with("get ") && args.is_empty() {
-                                let member =
-                                    name.slice_code_points(4, name.code_point_len()).to_atom();
-                                if info.cvars.contains(&member)
-                                    || info.static_funcs.contains(&member)
-                                {
-                                    Some(4u8)
-                                } else {
-                                    None
-                                }
-                            } else if info.static_funcs.contains(name) {
-                                Some(5u8)
-                            } else {
-                                None
-                            }
-                        } else {
-                            None
-                        }
-                    }
-                    _ => None,
-                };
+                let should_rewrite = class_side_target(expr)
+                    .and_then(|target| bindings.get(target))
+                    .and_then(|cid| infos[cid].state_reached_by(expr))
+                    .map(|(_, is_call)| match (&*expr, is_call) {
+                        (Expr::Get { .. }, _) => 1u8,
+                        (Expr::MethodCall { .. }, false) => 2,
+                        (Expr::MethodCall { .. }, true) => 3,
+                        (_, false) => 4,
+                        (_, true) => 5,
+                    });
 
                 if let Some(kind) = should_rewrite {
                     let mut old = std::mem::replace(

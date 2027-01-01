@@ -1,8 +1,9 @@
 #
 # A use of a class's variable before the class's initialization has assigned it.
 # The parser refuses most reads like this, but code of a member class may use any
-# variable of the class around it, and may run while that class's constructor (or
-# static initialization) is still at work. Then such a use ends the run.
+# variable of the class around it which is declared before it, and may run while
+# that class's constructor (or static initialization) is still at work. Then such
+# a use ends the run.
 #
 
 #
@@ -11,52 +12,52 @@
 # function, or to a variable which an initializer uses.
 #
 
-$ flan --eval 'class A { class D { public n() => x; static { new (this)().n() } }; const x = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => x; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:35: Cannot use instance variable `x` before it is assigned.
+(program):1:44: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => x; static const y = new (this)().n(); static public "get z"() => y }; const x = 1; public m() => [D.z, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => x; static const y = new (this)().n(); static public "get z"() => y }; constructor() { x = 1 }; public m() => [D.z, x] }; => new A().m()'
 --
 stderr:
-(program):1:35: Cannot use instance variable `x` before it is assigned.
+(program):1:44: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { static public n() => x }; class E extends D { static { this.superclass.n() } }; const x = 1; public m() => [E, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { static public n() => x }; class E extends D { static { this.superclass.n() } }; constructor() { x = 1 }; public m() => [E, x] }; => new A().m()'
 --
 stderr:
-(program):1:42: Cannot use instance variable `x` before it is assigned.
+(program):1:51: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => x }; class E extends D { static { new (this.superclass)().n() } }; const x = 1; public m() => [E, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => x }; class E extends D { static { new (this.superclass)().n() } }; constructor() { x = 1 }; public m() => [E, x] }; => new A().m()'
 --
 stderr:
-(program):1:35: Cannot use instance variable `x` before it is assigned.
+(program):1:44: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'fn call(d) => new (d)().n(); class A { class D { public n() => x; static { call(this) } }; const x = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'fn call(d) => new (d)().n(); class A { const x; class D { public n() => x; static { call(this) } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:64: Cannot use instance variable `x` before it is assigned.
+(program):1:73: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'let ?d; class A { class D { static public n() => x; static { d = this } }; const y = fn () => d.n(); const z = [1].map(fn (-, -) => d.n()); const x = 1; public m() => [D, x, y, z] }; => new A().m()'
+$ flan --eval 'let ?d; class A { const x; class D { static public n() => x; static { d = this } }; const y = fn () => d.n(); const z = [1].map(fn (-, -) => d.n()); constructor() { x = 1 }; public m() => [D, x, y, z] }; => new A().m()'
 --
 stderr:
-(program):1:50: Cannot use instance variable `x` before it is assigned.
+(program):1:59: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'let ?d; class A { class D { public n() => x; static { d = new (this)() } }; const x; constructor() { x = d.n() }; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'let ?d; class A { const x; class D { public n() => x; static { d = new (this)() } }; constructor() { x = d.n() }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:43: Cannot use instance variable `x` before it is assigned.
+(program):1:52: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
@@ -65,17 +66,17 @@ exit 1
 # each class which has a part of the class around it.
 #
 
-$ flan --eval 'class A { static class D { public n() => x; static { new (this)().n() } }; static const x = 1; static public m() => [D, x] }; => A.m()'
+$ flan --eval 'class A { static const x; static class D { public n() => x; static { new (this)().n() } }; static { x = 1 }; static public m() => [D, x] }; => A.m()'
 --
 stderr:
-(program):1:42: Cannot use static variable `x` before it is assigned.
+(program):1:58: Cannot use static variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { static class D { static public n() => x }; static class E extends D { static { this.superclass.n() } }; static const x = 1; static public m() => [E, x] }; => A.m()'
+$ flan --eval 'class A { static const x; static class D { static public n() => x }; static class E extends D { static { this.superclass.n() } }; static { x = 1 }; static public m() => [E, x] }; => A.m()'
 --
 stderr:
-(program):1:49: Cannot use static variable `x` before it is assigned.
+(program):1:65: Cannot use static variable `x` before it is assigned.
 --
 exit 1
 
@@ -92,73 +93,66 @@ exit 1
 # superclass. Nor does it whether the variable is a `let`, or may be `void`.
 #
 
-$ flan --eval 'class A { class D { public n() => ?x; static { new (this)().n()? } }; const x = 1; public m() => [D, x] }; => new A().m()'
---
-stderr:
-(program):1:36: Cannot use instance variable `x` before it is assigned.
---
-exit 1
-
-$ flan --eval 'class A { class D { public n() => x?; static { new (this)().n() } }; const x = 1; public m() => [D, x] }; => new A().m()'
---
-stderr:
-(program):1:35: Cannot use instance variable `x` before it is assigned.
---
-exit 1
-
-$ flan --eval 'class A { class D { public n() => x ?? 2; static { new (this)().n() } }; const x = 1; public m() => [D, x] }; => new A().m()'
---
-stderr:
-(program):1:35: Cannot use instance variable `x` before it is assigned.
---
-exit 1
-
-$ flan --eval 'class A { class D { public n() { x += 1 }; static { new (this)().n() } }; let x = 1; public m() => [D, x] }; => new A().m()'
---
-stderr:
-(program):1:34: Cannot use instance variable `x` before it is assigned.
---
-exit 1
-
-$ flan --eval 'class A { class D { public n() => (fn (y :: x) => y)(1); static { new (this)().n() } }; const x = Int; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => ?x; static { new (this)().n()? } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
 (program):1:45: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => (class extends x {}); static { new (this)().n() } }; const x = Object; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => x?; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:50: Cannot use instance variable `x` before it is assigned.
+(program):1:44: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => ?x; static { new (this)().n()? } }; let ?x; public m() => [D, x?] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => x ?? 2; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:36: Cannot use instance variable `x` before it is assigned.
+(program):1:44: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => ?x; static { new (this)().n()? } }; const x :: ?Int; constructor() { x = ?void }; public m() => [D, x?] }; => new A().m()'
+$ flan --eval 'class A { let x; class D { public n() { x += 1 }; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:36: Cannot use instance variable `x` before it is assigned.
+(program):1:41: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => x; static { new (this)().n() } }; let x :: Int = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => (fn (y :: x) => y)(1); static { new (this)().n() } }; constructor() { x = Int }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:35: Cannot use instance variable `x` before it is assigned.
+(program):1:54: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { static class D { public n() => x; static { new (this)().n() } }; static let x :: Int = 1; static public m() => [D, x] }; => A.m()'
+$ flan --eval 'class A { const x; class D { public n() => (class extends x {}); static { new (this)().n() } }; constructor() { x = Object }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:42: Cannot use static variable `x` before it is assigned.
+(program):1:59: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { const x :: ?Int; class D { public n() => ?x; static { new (this)().n()? } }; constructor() { x = ?void }; public m() => [D, x?] }; => new A().m()'
+--
+stderr:
+(program):1:53: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { let x :: Int; class D { public n() => x; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:49: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { static let x :: Int; static class D { public n() => x; static { new (this)().n() } }; static { x = 1 }; static public m() => [D, x] }; => A.m()'
+--
+stderr:
+(program):1:63: Cannot use static variable `x` before it is assigned.
 --
 exit 1
 
@@ -168,54 +162,41 @@ $ flan --eval 'class A { static let x :: Int = 1; public m() => class.x }; => ne
 
 #
 # Such code may be in a class or a function within the member class, or in a helper
-# function which it calls, which may read a static variable by its class. A static
-# helper function reads the static variables which its guards name, too.
+# function which it calls, which may read a static variable by its class.
 #
 
-$ flan --eval 'class A { class D { class E { public n() => x }; public n() => new E().n(); static { new (this)().n() } }; const x = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { class E { public n() => x }; public n() => new E().n(); static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:45: Cannot use instance variable `x` before it is assigned.
+(program):1:54: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => (class { public n() => (fn () => x)() }); static { new (new (this)().n())().n() } }; const x = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => (class { public n() => (fn () => x)() }); static { new (new (this)().n())().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:68: Cannot use instance variable `x` before it is assigned.
+(program):1:77: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() => h(); static { new (this)().n() } }; fn h() => x; const x = 1; public m() => [D, h()] }; => new A().m()'
+$ flan --eval 'class A { const x; class D { public n() => h(); static { new (this)().n() } }; fn h() => x; constructor() { x = 1 }; public m() => [D, h()] }; => new A().m()'
 --
 stderr:
-(program):1:81: Cannot use instance variable `x` before it is assigned.
+(program):1:90: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { static class D { public n() => h(); static { new (this)().n() } }; static fn h() => A.x; static const x = 1; static public m() => [D, h()] }; => A.m()'
+$ flan --eval 'class A { static const x; static class D { public n() => h(); static { new (this)().n() } }; static fn h() => A.x; static { x = 1 }; static public m() => [D, h()] }; => A.m()'
 --
 stderr:
-(program):1:95-97: Cannot use static variable `x` before it is assigned.
+(program):1:111-113: Cannot use static variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { static class D { public n() => h(1); static { new (this)().n() } }; static const x = Int; static fn h(y :: x) => y; static public m() => [D, h(2)] }; => A.m()'
---
-stderr:
-(program):1:118: Cannot use static variable `x` before it is assigned.
---
-exit 1
-
-$ flan --eval 'class A { static class D { public n() => h(); static { new (this)().n() } }; static const x = Int; static fn h() :: x => 1; static public m() => [D, h()] }; => A.m()'
---
-stderr:
-(program):1:117: Cannot use static variable `x` before it is assigned.
---
-exit 1
-
+# A static helper function reads the static variables which its guards name, too.
 # Every such guard is looked at, with the function's others, and it may be `void`,
-# which is the error that it is as it's looked at later.
+# which is the error that it is as it's looked at later. (Only an AST given as data
+# can have such a guard name a variable which is not assigned: see below.)
 
 $ flan --eval 'class A { static const t = Int; static const u = String; static class D { public n() => h(1, 1); static { new (this)().n() } }; static fn h(y :: t, z :: u) => [y, z]; static public m() => [D, h(1, "b")] }; => A.m()'
 --
@@ -281,10 +262,10 @@ exit 1
 # A name which is not an identifier is written as a program writes it.
 #
 
-$ flan --eval 'class A { class D { public n() => #ident("a b"); static { new (this)().n() } }; const #ident("a b") = 1; public m() => [D, #ident("a b")] }; => new A().m()'
+$ flan --eval 'class A { const #ident("a b"); class D { public n() => #ident("a b"); static { new (this)().n() } }; constructor() { #ident("a b") = 1 }; public m() => [D, #ident("a b")] }; => new A().m()'
 --
 stderr:
-(program):1:35-47: Cannot use instance variable `"a b"` before it is assigned.
+(program):1:56-68: Cannot use instance variable `"a b"` before it is assigned.
 --
 exit 1
 
@@ -296,7 +277,7 @@ exit 1
 $ flan --eval "$(cat uncaught.flan)"
 --
 stderr:
-(program):3:21: Cannot use instance variable `x` before it is assigned.
+(program):5:21: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
@@ -304,7 +285,7 @@ $ flan --eval "$(cat failed.flan)"
 [2,1,#Wrong@1{}]
 --
 stderr:
-(program):5:21: Cannot use instance variable `x` before it is assigned.
+(program):7:21: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
@@ -313,31 +294,24 @@ exit 1
 # too, whether or not the variable has a guard. A compound one reads it first.
 #
 
-$ flan --eval 'class A { class D { public n() { x = 5 }; static { new (this)().n() } }; let x = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { let x; class D { public n() { x = 5 }; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:34-38: Cannot assign instance variable `x` before it is initialized.
+(program):1:41-45: Cannot assign instance variable `x` before it is initialized.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() { x = 5 }; static { new (this)().n() } }; let x :: Int = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { let x :: Int; class D { public n() { x = 5 }; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:34-38: Cannot assign instance variable `x` before it is initialized.
+(program):1:48-52: Cannot assign instance variable `x` before it is initialized.
 --
 exit 1
 
-$ flan --eval 'class A { static class D { static public n() { x = "no" } }; static class E extends D { static { this.superclass.n() } }; static let x :: Int = 1; static public m() => [E, x] }; => A.m()'
+$ flan --eval 'class A { static let x :: Int; static class D { static public n() { x = "no" } }; static class E extends D { static { this.superclass.n() } }; static { x = 1 }; static public m() => [E, x] }; => A.m()'
 --
 stderr:
-(program):1:48-55: Cannot assign static variable `x` before it is initialized.
---
-exit 1
-
-$ flan --eval 'class A { class D { public n() { x = ?void }; static { new (this)().n() } }; let ?x = 1; public m() => [D, x?] }; => new A().m()'
---
-stderr:
-(program):1:34-42: Cannot assign instance variable `x` before it is initialized.
+(program):1:69-76: Cannot assign static variable `x` before it is initialized.
 --
 exit 1
 
@@ -362,38 +336,25 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'let ?f; class A { class D { public s(v) { x = v }; static { f = new (this)() } }; let x :: Int = (fn () { f.s("s"); return 1 })(); public m() => [D, x] }; => new A().m()'
+$ flan --eval 'let ?f; class A { let x :: Int; class D { public s(v) { x = v }; static { f = new (this)() } }; constructor() { x = (fn () { f.s("s"); return 1 })() }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:43-47: Cannot assign instance variable `x` before it is initialized.
+(program):1:57-61: Cannot assign instance variable `x` before it is initialized.
 --
 exit 1
 
-$ flan --eval 'class A { class D { public n() { x -= 5 }; static { new (this)().n() } }; let x :: Int = 1; public m() => [D, x] }; => new A().m()'
+$ flan --eval 'class A { let x :: Int; class D { public n() { x -= 5 }; static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
 --
 stderr:
-(program):1:34: Cannot use instance variable `x` before it is assigned.
+(program):1:48: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
 #
 # A variable with a guard which an argument of the constructor sets is assigned
-# where its declaration stands, once the guard has accepted the argument.
+# where its declaration stands, once the guard has accepted the argument, and so
+# before a member class which uses it is made.
 #
-
-$ flan --eval 'class A { class D { public n() => x; static { new (this)().n() } }; const x :: Int; constructor(x) { }; public m() => [D, x] }; => new A("no").m()'
---
-stderr:
-(program):1:35: Cannot use instance variable `x` before it is assigned.
---
-exit 1
-
-$ flan --eval 'class A { class D { public n() { x = 5 }; static { new (this)().n() } }; let x :: Int; constructor(x) { }; public m() => [D, x] }; => new A(1).m()'
---
-stderr:
-(program):1:34-38: Cannot assign instance variable `x` before it is initialized.
---
-exit 1
 
 $ flan --eval 'class A { const x :: Int; class D { public n() => x; static { new (this)().n() } }; constructor(x) { }; public m() => [D, x] }; => new A("no").m()'
 --
@@ -493,12 +454,22 @@ $ flan --eval "$(cat assigned.flan)"
 --
 
 #
-# An AST given as data is held to the same.
+# An AST given as data is held to the same. It has no order of a class's variables
+# and its other members, so there, code which runs early may use a variable which
+# would come after it in a text: in `early.fval1`, one with an initializer, and in
+# `earlyGuard.fval1`, one which a static helper function's guard names.
 #
 
 $ flan early.fval1
 --
 stderr:
 Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan earlyGuard.fval1
+--
+stderr:
+Cannot use static variable `x` before it is assigned.
 --
 exit 1

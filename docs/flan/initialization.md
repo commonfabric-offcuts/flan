@@ -123,7 +123,7 @@ instance variables whose initializers come before it in the text. There are two
 things which it may not use, and which a member's guard may not use either:
 
 * An instance variable which the constructor assigns, by an argument or in its
-  body, wherever in the class the constructor is written.
+  body, even one which is declared before the initializer.
 * A name which the constructor declares as an argument and which is not an
   instance variable's. The initializer runs in the constructor's body, where
   that name would refer to the argument.
@@ -153,9 +153,10 @@ subclass runs none of the superclass's code. No name in a member class's code
 may be that of an argument of the constructor, since the class is made in the
 constructor's scope, where the name would refer to the argument. The rest of the
 member class's own code, that of its objects, its static methods, and its static
-helper functions, may use any of the object's instance variables and helper
-functions. It mostly runs after the constructor has assigned them all; for when
-it doesn't, see [uses before assignment](#uses-before-assignment).
+helper functions, may use each of the object's instance variables and helper
+functions which is [in scope](./classes.md#the-order-of-members). It mostly runs
+after the constructor has assigned them all; for when it doesn't, see [uses
+before assignment](#uses-before-assignment).
 
 A class which is made in a member class's static initialization, such as a
 static member class of it, is ready, and may be used, while the member class is
@@ -165,13 +166,14 @@ initialization use:
 
 ```console
 $ flan --eval 'class Outer {
+  const n
   class Middle {
     static class Inner { static public get() => n }
     static { Inner.get() }
   }
-  const n = 1
+  constructor() { n = 1 }
 }'
-(program):3:49: Cannot use instance variable `n` before it is assigned.
+(program):4:49: Cannot use instance variable `n` before it is assigned.
 ```
 
 ### Uses before assignment
@@ -202,17 +204,22 @@ The same is so of a static member class's code and the static variables of the
 class around it. A guard of a static helper function which names a static
 variable reads it, at the latest as the function is called.
 
+In a program's text, a member class uses only variables which are declared
+[before it](./classes.md#the-order-of-members). So this can happen only with a
+variable which has no initializer, or with a member class.
+
 ```console
 $ flan --eval 'class Outer {
+  const n
   class Middle {
     public get() => n
     static { new (this)().get() }
   }
-  const n = 1
+  constructor() { n = 1 }
   public all() => [Middle, n]
 }
 new Outer()'
-(program):3:21: Cannot use instance variable `n` before it is assigned.
+(program):4:21: Cannot use instance variable `n` before it is assigned.
 ```
 
 ### Readiness
@@ -358,7 +365,8 @@ every path through the static block (to its end or to a `return`). The rules are
 the same as for an instance variable's assignments in the constructor. All
 static initializers and static member classes run first, in the order of the
 text, and then the static block. The static block comes after the declaration of
-each static variable it assigns.
+each static variable it assigns or reads (see [the order of
+members](./classes.md#the-order-of-members)).
 
 The static constructor may read a static variable only after it is assigned,
 whether by its bare name or through the class's name (`Point.UNIT`). So a static

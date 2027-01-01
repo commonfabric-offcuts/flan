@@ -90,7 +90,7 @@ exit 1
 $ flan --check classes.flan
 --
 stderr:
-classes.flan:27:19: Cannot use instance variable `made` in an initializer: only the constructor assigns it.
+classes.flan:28:19: Cannot use instance variable `made` in an initializer: only the constructor assigns it.
 classes.flan:6:3: Cannot define method `m` twice.
 classes.flan:7:3: Cannot define method `hash`: every object has a method of that name.
 classes.flan:8:24: Cannot use instance variable `a` in the class's static code.
@@ -141,7 +141,7 @@ exit 1
 $ flan classes.flan
 --
 stderr:
-classes.flan:27:19: Cannot use instance variable `made` in an initializer: only the constructor assigns it.
+classes.flan:28:19: Cannot use instance variable `made` in an initializer: only the constructor assigns it.
 --
 exit 1
 

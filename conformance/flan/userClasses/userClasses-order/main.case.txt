@@ -1,0 +1,395 @@
+#
+# The order of a class's members. Its code uses a variable only after the
+# variable's declaration, in whatever kind of member the code is, and whether it
+# reads the variable or assigns it.
+#
+
+$ flan --eval 'class C { constructor() { x = 1 }; const x; public m() => x }'
+--
+stderr:
+(program):1:27: Cannot assign instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { constructor() { f(x) }; const x = 1 }'
+--
+stderr:
+(program):1:29: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => x; const x = 1 }'
+--
+stderr:
+(program):1:25: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public "get m"() => x; const x = 1 }'
+--
+stderr:
+(program):1:31: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public m() { x = 1 }; let x = 0; public n() => x }'
+--
+stderr:
+(program):1:24: Cannot assign instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public m() { x += 1 }; let x = 0 }'
+--
+stderr:
+(program):1:24: Cannot assign instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { fn h() => x; const x = 1; public m() => h() }'
+--
+stderr:
+(program):1:21: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { const y = x; const x = 1; public m() => [x, y] }'
+--
+stderr:
+(program):1:21: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { const y = fn () => x; const x; constructor(x) {}; public m() => [x, y] }'
+--
+stderr:
+(program):1:30: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { const y :: T = 1; const T = Int; public m() => [T, y] }'
+--
+stderr:
+(program):1:22: Cannot use instance variable `T` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { static { K = 1 }; static const K }'
+--
+stderr:
+(program):1:20: Cannot assign static variable `K` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { static { f(K) }; static const K = 1 }'
+--
+stderr:
+(program):1:22: Cannot use static variable `K` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { static public m() => K; static const K = 1 }'
+--
+stderr:
+(program):1:32: Cannot use static variable `K` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { static public m() { k = 1 }; static let k = 0; static public n() => k }'
+--
+stderr:
+(program):1:31: Cannot assign static variable `k` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { static public m(x :: T) => x; static const T = Int }'
+--
+stderr:
+(program):1:32: Cannot use static variable `T` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { static fn h() :: T => 1; static const T = Int; static public m() => h() }'
+--
+stderr:
+(program):1:28: Cannot use static variable `T` before its declaration.
+--
+exit 1
+
+#
+# It makes no difference how deep in the code the use is.
+#
+
+$ flan --eval 'class C { public m() { if (true) { while (true) { (fn () { x = 1 })() } } }; let x = 0; public n() => x }'
+--
+stderr:
+(program):1:60: Cannot assign instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => class { public n() => { a: [x] } }; const x = 1 }'
+--
+stderr:
+(program):1:53: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+#
+# An argument of the constructor named like an instance variable assigns it.
+#
+
+$ flan --eval 'class C { constructor(x) {}; const x; public m() => x }'
+--
+stderr:
+(program):1:23: Cannot assign instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { constructor(k: x) {}; const x; public m() => x }'
+--
+stderr:
+(program):1:23: Cannot assign instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { const x; constructor(x) {}; public m() => x }; => new C(1).m()'
+1
+--
+
+#
+# All of a member class is code of the class around it.
+#
+
+$ flan --eval 'class C { class D { public n() => x }; const x = 1; public m() => [D, x] }'
+--
+stderr:
+(program):1:35: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { class D extends (x) {}; const x = Object; public m() => [D, x] }'
+--
+stderr:
+(program):1:28: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { static class D { static { K = 1 } }; static const K; static public m() => [D, K] }'
+--
+stderr:
+(program):1:37: Cannot assign static variable `K` before its declaration.
+--
+exit 1
+
+#
+# A reference to the class, by `class` or by its name in its own body, uses the
+# static variable which it reaches. One which calls a method doesn't.
+#
+
+$ flan --eval 'class C { public m() => class.K; static const K = 1 }'
+--
+stderr:
+(program):1:25: Cannot use static variable `K` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => C.K; static const K = 1 }'
+--
+stderr:
+(program):1:25: Cannot use static variable `K` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { class D { public n() => C.K }; static const K = 1; public m() => D }'
+--
+stderr:
+(program):1:35: Cannot use static variable `K` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => class.K; static const K = 1; static public "get K"() => K + 1 }; => new C().m()'
+2
+--
+
+$ flan --eval 'class C { public m() => this.n(); const x = 1; public n() => x }; => new C().m()'
+1
+--
+
+$ flan --eval 'class C { public m() => this.class.n(); static const K = 1; static public n() => K }; => new C().m()'
+1
+--
+
+$ flan --eval 'fn f() => C.k; class C { static const K = 1; static public "get k"() => K }; => f()'
+1
+--
+
+#
+# The name is the class's in all of its body, so an early use never means a
+# variable around the class. A name which is declared nearer is another one.
+#
+
+$ flan --eval 'const x = 9; class C { public m() => x; const x = 1 }; => x'
+--
+stderr:
+(program):1:38: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'let x = 9; class C { public m() { x = 2 }; let x = 1; public n() => x }; => x'
+--
+stderr:
+(program):1:35: Cannot assign instance variable `x` before its declaration.
+--
+exit 1
+
+$ flan --eval 'const r = { fn f() => 1; const x = 9; => [f(), { class C { public m(x) => x; public n() { const x = 3; => x }; const x = 1; public o() => x }; const c = new C(); => [c.m(2), c.n(), c.o()] }, x] }; => r'
+[
+  1,
+  [
+    2,
+    3,
+    1
+  ],
+  9
+]
+--
+
+#
+# A helper function or a member class is used in its run, which only the
+# declaration of a variable ends, and after that.
+#
+
+$ flan --eval 'class C { public m() => [h(1), new D().n(), class.s()]; constructor() {}; fn h(n) => (n == 0) ? @done : h(n - 1); static public p() => 1; class D { public n() => h(2) }; static fn s() => @s }; => new C().m()'
+[
+  @done,
+  @done,
+  @s
+]
+--
+
+$ flan --eval 'class C { fn h() => 1; const x = 2; public m() => [h(), x] }; => new C().m()'
+[
+  1,
+  2
+]
+--
+
+$ flan --eval 'class C { public m() => h(); const x = 1; fn h() => x }'
+--
+stderr:
+(program):1:25: Cannot use helper function `h` before its declaration: instance variable `x` is declared in between.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => new D(); let ?x; class D { public n() => ?x } }'
+--
+stderr:
+(program):1:29: Cannot use member class `D` before its declaration: instance variable `x` is declared in between.
+--
+exit 1
+
+$ flan --eval 'class C { class J extends I {}; const x = 1; class I {}; public m() => [J, x] }'
+--
+stderr:
+(program):1:27: Cannot use member class `I` before its declaration: instance variable `x` is declared in between.
+--
+exit 1
+
+$ flan --eval 'class C { static { h() }; static const K = 1; static fn h() => K }'
+--
+stderr:
+(program):1:20: Cannot use static helper function `h` before its declaration: static variable `K` is declared in between.
+--
+exit 1
+
+$ flan --eval 'class C { static public m() => D; static let k = 1; static class D {}; static public n() => k }'
+--
+stderr:
+(program):1:32: Cannot use static member class `D` before its declaration: static variable `k` is declared in between.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => class.h(); static const K = 1; static fn h() => K }'
+--
+stderr:
+(program):1:25: Cannot use static helper function `h` before its declaration: static variable `K` is declared in between.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => C.D; static const K = 1; static class D {}; static public n() => K }'
+--
+stderr:
+(program):1:25: Cannot use static member class `D` before its declaration: static variable `K` is declared in between.
+--
+exit 1
+
+#
+# A variable of either side ends the run, and the last one before the member is
+# the one which the error names.
+#
+
+$ flan --eval 'class C { public m() => h(); static const J = 1; static const K = 2; fn h() => 3; static public n() => [J, K]; const x = 4 }'
+--
+stderr:
+(program):1:25: Cannot use helper function `h` before its declaration: static variable `K` is declared in between.
+--
+exit 1
+
+#
+# The two sides of a class are in any order. What one may not use of the other
+# is that error, wherever it is declared.
+#
+
+$ flan --eval 'class C { static const ORIGIN = new C(0); const x; constructor(x) {}; public m() => x; static public o() => ORIGIN }; => C.o().m()'
+0
+--
+
+$ flan --eval 'class C { public m() => K; static const K = 1 }'
+--
+stderr:
+(program):1:25: Cannot use static variable `K` outside the class's static code.
+--
+exit 1
+
+$ flan --eval 'class C { static public m() => x; const x = 1 }'
+--
+stderr:
+(program):1:32: Cannot use instance variable `x` in the class's static code.
+--
+exit 1
+
+#
+# The first error is the first use in the text, in a class or in one within it.
+# It comes before the other errors of the class.
+#
+
+$ flan --eval 'class C { public m() => class { public n() => y; const y = x }; const x = 1; public m() => 2 }'
+--
+stderr:
+(program):1:47: Cannot use instance variable `y` before its declaration.
+--
+exit 1
+
+$ flan --eval 'class C { public m() => [x, class { public n() => y; const y = 1 }]; const x = 1 }'
+--
+stderr:
+(program):1:26: Cannot use instance variable `x` before its declaration.
+--
+exit 1
+
+#
+# All of them are reported by `--check`, and the other errors of the class.
+#
+
+$ flan --check order.flan
+--
+stderr:
+order.flan:4:15: Cannot assign instance variable `size` before its declaration.
+order.flan:4:23: Cannot assign instance variable `total` before its declaration.
+order.flan:7:5: Cannot assign instance variable `total` before its declaration.
+order.flan:8:12: Cannot use helper function `bigger` before its declaration: static variable `LIMIT` is declared in between.
+order.flan:8:19: Cannot use instance variable `total` before its declaration.
+order.flan:8:26: Cannot use static variable `LIMIT` before its declaration.
+order.flan:18:3: Cannot define method `grow` twice.
+--
+exit 1

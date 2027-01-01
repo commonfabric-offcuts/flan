@@ -176,8 +176,8 @@ order, each depending only on those before it:
   `VoidGuard`, `IsVoid`, `GuardCheck`, `Intrinsics`, `Try`, `Throw`, `Class`,
   `ClassVar`, `StaticRef`, `Super`, `SuperConstruct`, `Import`, `ModuleExport`,
   and `Program`, each with a `kind` and a static factory; the checks of a parsed
-  tree (`ClassChecks`, `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`,
-  `PlainVoids`, `UnusedBindings`, and the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
+  tree (`ClassChecks`, `IgnoredResults`, `LoopBreaks`, `MemberOrder`,
+  `OwnDeclarationUses`, `PlainVoids`, `UnusedBindings`, and the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
   `Completion`, `TopLevelBlocks`); `Project`, a program's declaration of its
   project; `UniversalPrelude`, the names every program has without
   writing them;

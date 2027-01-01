@@ -1,0 +1,221 @@
+---
+The check that a class's code uses only the members which are in scope where it
+is written, which is made as each class is parsed.
+---
+
+import { shownVariable } from module:problems
+import { partsOf, startOf, walk } from module:scopes
+import { CLASS_NAME, THIS_NAME } from module:specialNames
+
+---
+Gets the members of one side of a class which its code uses by name.
+
+* args:
+  * side: The side, as `newSide()` has it.
+  * isStatic: Whether it is the static side.
+* returns: The members, each a record of its `name`, where it `start`s, whether
+  it `isStatic`, whether it `isVariable`, and `what` it is, as a message states
+  that.
+---
+fn membersOf(side :: Record, isStatic :: Boolean) :: Array {
+  const prefix = isStatic ? "static " : ""
+
+  return [
+    ...side[@vars].build().map(fn (-, var) {
+      const payload    = var.payload
+      const isVariable = !payload[@memberClass]?
+
+      return {
+        :isStatic, :isVariable, name: payload[@name], start: startOf(var),
+        what: (isVariable
+          ? `${isStatic ? "static" : "instance"} variable`
+          : `${prefix}member class`)
+      }
+    }),
+    ...side[@funcs].build().map(fn (-, node) => {
+      :isStatic, isVariable: false, name: node.payload[@name],
+      start: startOf(node), what: `${prefix}helper function`
+    })
+  ]
+}
+
+---
+Gets the parts of the code of one side of a class.
+
+* args:
+  * side: The side, as `newSide()` has it.
+  * isStatic: Whether it is the static side.
+* returns: The parts, each a record of its `node`; where the member `start`s
+  which it is of; whether it `isStatic`; and whether it is a function which
+  `isMember` of the class.
+---
+fn codeOf(side :: Record, isStatic :: Boolean) :: Array {
+  const ?body = side[@body].build()[0]
+  const ?code = body? ? (body[@node] ?? body[@block]) : void
+
+  return [
+    ...[].concat(...side[@vars].build().map(fn (-, var) {
+      const ?guard = var.payload[@guard]
+
+      return (guard?
+        ? [{ isMember: false, :isStatic, node: guard, start: startOf(var) }]
+        : [])
+    })),
+    ...side[@inits].build().map(fn (-, init) => {
+      isMember: false, :isStatic, node: init, start: startOf(init)
+    }),
+    ...[...side[@methods].build(), ...side[@funcs].build()].map(
+      fn (-, node) => {
+        isMember: true, :isStatic, :node, start: startOf(node)
+      }),
+    ...(code?
+      ? [{
+        isMember: !isStatic, :isStatic, node: code,
+        start:    (isStatic ? body[@span][@start] : startOf(code))
+      }]
+      : [])
+  ]
+}
+
+---
+Finds the first use of a member of a class which is too early. A variable is in
+scope after its declaration. A helper function or a member class is in scope in
+its run, which is the members around it with no variable among them, and after
+that.
+
+These rules are of a class's text, as a `Class` node does not have the order of
+its members of different kinds. A name of the other side of the class, which the
+code may not use at all, is not for this to find.
+
+* args:
+  * sides: The class's sides, as `Parser`'s `parseMembers()` gives them.
+  * name: The class's name, if it has one.
+* returns: A record of the `message` and of where the use is, `start`, or `void`
+  if there is none.
+---
+export fn orderProblemOf(sides :: Record, name :: ?Symbol) :: ?Record {
+  const objects = sides[@instance]
+  const own     = sides[@static]
+  const members = [...membersOf(objects, false), ...membersOf(own, true)]
+  let byName    = {}
+  let lastStart = -1
+  let ?found
+
+  members.forEach(fn (-, member) {
+    byName = { ...byName, (member[@name]): member }
+
+    if (member[@isVariable] && (member[@start] > lastStart)) {
+      lastStart = member[@start]
+    }
+  })
+
+  // Finds the variable which the scope of a member reaches back to: the member
+  // itself, or the last variable before it, if there is one.
+  fn enderOf(member :: Record) :: ?Record {
+    let ?result
+
+    if (member[@isVariable]) {
+      return member
+    }
+
+    members.forEach(fn (-, other) {
+      if (other[@isVariable] && (other[@start] < member[@start])
+          && (!result? || (other[@start] > result[@start]))) {
+        result = other
+      }
+    })
+    return ?result
+  }
+
+  fn shown(member :: Record) :: String => (
+    `${member[@what]} $`${shownVariable(member[@name].string)}$``)
+
+  // Notes a use of a member, if it is too early and the first such in the text.
+  fn note(
+    verb   :: String,
+    member :: Record,
+    part   :: Record,
+    start  :: Int
+  ) :: void {
+    const ?ender = enderOf(member)
+
+    if (!ender? || (part[@start] >= ender[@start])
+        || (found? && (found[@start] <= start))) {
+      return
+    }
+
+    const why = (member[@isVariable]
+      ? ""
+      : `: ${shown(ender)} is declared in between`)
+
+    found = {
+      message: `Cannot ${verb} ${shown(member)} before its declaration${why}.`,
+      :start
+    }
+  }
+
+  // Notes the uses of the members in a part of the class's code.
+  fn noteUses(part :: Record) :: void {
+    const isMember = part[@isMember]
+
+    // Notes the use of a name, if it is a member's of the side which this is of.
+    fn noteName(verb :: String, used :: Symbol, item :: Record) :: void {
+      const ?member = byName[used]
+
+      if (member? && (member[@isStatic] == part[@isStatic])
+          && !item[@scope][used]?) {
+        note(verb, member, part, startOf(item[@node], part[@start]))
+      }
+    }
+
+    walk({ :isMember, node: part[@node], scope: {} }, fn (item) {
+      const node = item[@node]
+      const tag  = node.tag
+
+      if (tag == @core.flan.ast.VarSet@1) {
+        noteName("assign", node.payload[@name], item)
+      } else if (tag == @core.flan.ast.VarRef@1) {
+        noteName("use", node.payload[@name], item)
+      } else if (tag == @core.flan.ast.StaticRef@1) {
+        const target = node.payload[@target].payload[@name]
+
+        // A member hides what is bound around it, and so does what `this` is.
+        if (((target == CLASS_NAME) || (name? && (target == name)))
+            && (target != THIS_NAME) && !byName[target]?
+            && !item[@scope][target]?) {
+          note(
+            "use", byName[node.payload[@name]], part,
+            startOf(node, part[@start]))
+        }
+      }
+
+      return partsOf(item)
+    })
+  }
+
+  [...codeOf(objects, false), ...codeOf(own, true)].forEach(fn (-, part) {
+    if (part[@start] < lastStart) {
+      noteUses(part)
+    }
+  })
+
+  const ?body = objects[@body].build()[0]
+
+  // An argument of the constructor named like an instance variable assigns that,
+  // and hides its name in the constructor.
+  if (body?) {
+    const node = body[@node]
+    const part = { start: startOf(node) }
+
+    node.payload[@args].forEach(fn (-, arg) {
+      const ?argName = arg.payload[@name]
+      const ?member  = argName? ? byName[argName] : void
+
+      if (member? && member[@isVariable] && !member[@isStatic]) {
+        note("assign", member, part, startOf(arg, part[@start]))
+      }
+    })
+  }
+
+  return ?found
+}

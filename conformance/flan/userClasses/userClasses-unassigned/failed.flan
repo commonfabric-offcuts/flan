@@ -1,12 +1,12 @@
 let ?kept
 
 class A {
+  const x
+
   class D {
     public get() => x
     static { kept = new (this)() }
   }
-
-  const x
 
   constructor(isWrong) {
     if (isWrong) {

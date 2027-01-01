@@ -9,7 +9,8 @@ import { VarRef } from '@this/flan-ast';
  * is one instance per kind, which every such slot shares.
  *
  * The parser's checks keep most code from reading a variable too soon. But code
- * of a member class may use any variable of the class around it, and static
+ * of a member class may use a variable of the class around it which the
+ * constructor's body assigns, or any at all in an AST read as data, and static
  * initialization can run that code before that class's construction has
  * assigned them all (see the manual's page on initialization). So an unassigned
  * slot is distinct from one which holds `void`, and a read tells the two apart

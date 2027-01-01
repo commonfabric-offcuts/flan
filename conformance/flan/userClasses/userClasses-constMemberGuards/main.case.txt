@@ -147,7 +147,7 @@ exit 1
 $ flan --eval 'class C { const x :: G = 1; const G = Int; public get() => x }; => C'
 --
 stderr:
-(program):1:22: Cannot use instance variable `G` before it is assigned.
+(program):1:22: Cannot use instance variable `G` before its declaration.
 --
 exit 1
 
@@ -161,7 +161,7 @@ exit 1
 $ flan --eval 'class C { const x :: G; const G = Int; constructor(x) {}; public get() => [G, x] }; => C'
 --
 stderr:
-(program):1:22: Cannot use instance variable `G` before it is assigned.
+(program):1:22: Cannot use instance variable `G` before its declaration.
 --
 exit 1
 

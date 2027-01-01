@@ -1,4 +1,6 @@
 class A {
+  const x
+
   class D {
     public get() => x
     static {
@@ -12,7 +14,8 @@ class A {
     }
   }
 
-  const x = 1
+  constructor() { x = 1 }
+
   public all() => [D, x]
 }
 

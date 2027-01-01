@@ -6,7 +6,7 @@ for the Flan programming language, based on the JS implementation's
 `StatementTokenizer`, `LineEndTokenizer`, `TemplateTokenizer`,
 `DocCommentTokenizer`, `BaseValueParser`, `LanguageValueParser`,
 `LanguageParser`, `FlanParser`, `ReservedWords`, `IgnoredResults`,
-`OwnDeclarationUses`, and `UnusedBindings`.
+`MemberOrder`, `OwnDeclarationUses`, and `UnusedBindings`.
 
 * `lexer`: wraps `flan_fval1::lexer::Lexer` with statement line mode, Flan's
   multi-character punctuation set, operand-sensitive `+`/`-` signs, single-line

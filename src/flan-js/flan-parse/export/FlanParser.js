@@ -784,20 +784,24 @@ export class FlanParser {
       }
     }
 
-    // The rules of classes which the parser itself finds broken come first. The
-    // tree of such a class is not what its text was meant to be, so it is not
+    // The rules of classes which the parser itself finds broken come first. If
+    // the tree of such a class is not what its text was meant to be, it is not
     // checked further.
-    for (const { error } of parser.classProblems) {
-      note(error);
-    }
+    /** @type {Set<number>} */
+    const misread = new Set();
 
-    const ofParser =
-      new Set(parser.classProblems.map(({ classStart }) => classStart));
+    for (const { error, misreadClass } of parser.classProblems) {
+      note(error);
+
+      if (misreadClass !== null) {
+        misread.add(misreadClass);
+      }
+    }
 
     for (const found of ClassChecks.allOf(tree, builtIns)) {
       const { message, span, isOfName = false, ofClass } = found;
 
-      if (!ofParser.has(ofClass?.span?.start ?? null)) {
+      if (!misread.has(ofClass?.span?.start ?? -1)) {
         note(FlanSyntaxError.classRule(message, isOfName
           ? parser.locationOfDeclaredName(/** @type {TextSpan} */ (span))
           : locationOf(span)));

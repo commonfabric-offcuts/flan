@@ -122,7 +122,7 @@ $ flan --eval 'class O { static const K = 1; static class I { static const J = K
 $ flan --eval 'class O { static class I { static const J = K }; static const K = 1 }'
 --
 stderr:
-(program):1:45: Cannot use static variable `K` before it is assigned.
+(program):1:45: Cannot use static variable `K` before its declaration.
 --
 exit 1
 

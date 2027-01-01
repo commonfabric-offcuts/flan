@@ -517,9 +517,9 @@ describe('static members', () => {
     () => {
       const text = `
         class A {
+          static const b = 1
           unused static const a = A.f()
           static public f() => b
-          static const b = 1
         }
         => A
       `;
@@ -717,7 +717,7 @@ describe('static members', () => {
     ['static', /except to begin a static member/],
     ['class A { static const y = 1; static public f() => class.y }',
       /Cannot use `class.y` in the class's static code/],
-    ['class A { static const a = A.b; static const b = 1 }',
+    ['class A { static const b; static const a = A.b; static { b = 1 } }',
       /Cannot use static variable `b` before it is assigned/],
     ['class A { static fn h() => 1; static public h() => 2 }',
       /Cannot name static method `h` like a static helper function/],
@@ -1371,11 +1371,11 @@ describe('member classes', () => {
       .toStrictEqual([1n, 2n, 3n, 4n, 5n, 6n]);
   });
 
-  test('may use, once the object is made, any of its state', () => {
+  test('may use, once the object is made, its state', () => {
     expect(runJs(`
       class O {
-        class I { public get() => [n, h()] }
         const n
+        class I { public get() => [n, h()] }
         fn h() => n + 1
         constructor(n) {}
         public get() => new I().get()
@@ -1398,11 +1398,11 @@ describe('member classes', () => {
       /Cannot use member class `I` before it is made/],
     ['class O { class I {}; class J extends (I.k) {}; const k = 1 }',
       /Cannot use member class `I` before every instance variable is assigned/],
-    ['class O { class I { static const s = k }; const k = 3 }',
+    ['class O { const k; class I { static const s = k }; constructor() { k = 3 } }',
       /Cannot use instance variable `k` before it is assigned/],
     ['class O { const n; class I { static const s = n }; constructor(n) {} }',
       /Cannot use instance variable `n` as member class `I` is made: only the constructor assigns it/],
-    ['class O { class I { static const s = h() }; const k = 1; fn h() => k }',
+    ['class O { const k; class I { static const s = h() }; fn h() => k; constructor() { k = 1 } }',
       /Cannot use helper function `h` before every instance variable is assigned/],
     ['class O { class I { static fn g() => 1; static { g() } }; const k = 1 }',
       /Cannot use static helper function `g` before every instance variable is assigned/],

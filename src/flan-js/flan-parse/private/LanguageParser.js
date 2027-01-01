@@ -6,9 +6,10 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
-  IsVoid, Literal, Loop, Message, ModuleExport, OptionalGuard, Program, Project,
-  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
-  UnusedBindings, VarDef, VarRef, VarSet, VoidGuard, VoidWrangler
+  IsVoid, Literal, Loop, MemberOrder, Message, ModuleExport, OptionalGuard,
+  Program, Project, StaticRef, Super, SuperConstruct, Throw, Try,
+  UniversalPrelude, UnusedBindings, VarDef, VarRef, VarSet, VoidGuard,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil, ReservedWords } from '@this/text-syntax';
 
@@ -162,6 +163,13 @@ export class LanguageParser extends LanguageValueParser {
    * parsed. See {@link #classProblems}.
    */
   #classProblems = [];
+
+  /**
+   * @type {Array<{ error: FlanSyntaxError, start: number }>} The uses of a
+   * class's members before they are in scope, and where each is. See {@link
+   * #classProblems}.
+   */
+  #orderProblems = [];
 
   /**
    * @type {Array<FlanSyntaxError>} The bindings found marked `unused` whose use
@@ -461,15 +469,23 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * The rules found broken of those of a class which only the class's text can
-   * break (what its initializers name, given its constructor's arguments, and
-   * which variables those assign), each with where its class starts. These
-   * rules are of a whole parsed class, as `ClassChecks`'s are, and so are for
-   * whoever parses the text to look at once it has no other syntax error.
+   * break. These rules are of a whole parsed class, as `ClassChecks`'s are, and
+   * so are for whoever parses the text to look at once it has no other syntax
+   * error. First come the uses of a member before it is in scope, in the order
+   * of the text. Their `misreadClass` is `null`. Then come those about what a
+   * class's initializers name, given its constructor's arguments, and which
+   * variables those assign. The tree of a class with one of these is not what
+   * its text was meant to be, and `misreadClass` is where that class starts.
    *
-   * @type {ReadonlyArray<{ error: FlanSyntaxError, classStart: ?number }>}
+   * @type {ReadonlyArray<{ error: FlanSyntaxError, misreadClass: ?number }>}
    */
   get classProblems() {
-    return this.#classProblems;
+    return [
+      ...this.#orderProblems.sort((a, b) => a.start - b.start)
+        .map(({ error }) => ({ error, misreadClass: null })),
+      ...this.#classProblems.map(({ error, classStart }) =>
+        ({ error, misreadClass: classStart }))
+    ];
   }
 
   /**
@@ -4696,6 +4712,10 @@ export class LanguageParser extends LanguageValueParser {
         staticFinalMethodNames: staticFin
       },
       superclass);
+
+    this.#checkMemberOrder(parsed, { construct, varInit },
+      { staticBlock, staticBlockSpan, staticInit });
+
     const node         = LanguageParser.#withStateRefs(parsed);
 
     // Marked as standing bare, as an `fn` is: a class statement if it is
@@ -5063,6 +5083,60 @@ export class LanguageParser extends LanguageValueParser {
         this.locationOfSpan(/** @type {*} */ (span))),
       classStart: null
     });
+  }
+
+  /**
+   * Checks that a class's code uses each of its members where it is in scope
+   * (see `MemberOrder`), and notes each use which is too early (see {@link
+   * #classProblems}).
+   *
+   * @param {Class} node The class, before its references to itself are
+   *   resolved.
+   * @param {{ construct: ?FlanFunction, varInit: ReadonlyArray<VarSet> }} own
+   *   What the text has for the objects' constructor: its `constructor`, if
+   *   any, and the initializers, as assignments, with the making of the member
+   *   classes among them.
+   * @param {{ staticBlock: ?FlanExpression, staticBlockSpan: ?TextSpan,
+   *   staticInit: ReadonlyArray<VarSet> }} ofStatic What it has for the static
+   *   one: its static block and the span of that, if any, and the same of the
+   *   static initializers.
+   */
+  #checkMemberOrder(node, { construct, varInit },
+      { staticBlock, staticBlockSpan, staticInit }) {
+    const partsOf = (/** @type {boolean} */ isStatic,
+        /** @type {ReadonlyArray<*>} */ vars,
+        /** @type {ReadonlyArray<*>} */ others) => [
+      ...vars.filter(({ guard }) => guard !== null)
+        .map(({ guard, span }) =>
+          ({ isStatic, node: guard, start: span.start })),
+      ...others.map((part) =>
+        ({ isStatic, node: part, start: part.span.start }))
+    ];
+
+    const parts = [
+      ...partsOf(false, node.instanceVars,
+        [...varInit, ...node.instanceMethods, ...node.instanceFuncs,
+          ...((construct === null) ? [] : [construct])]),
+      ...partsOf(true, node.staticVars,
+        [...staticInit, ...node.staticMethods, ...node.staticFuncs])
+    ];
+
+    if (staticBlock !== null) {
+      parts.push({
+        isStatic: true,
+        node:     staticBlock,
+        start:    /** @type {*} */ (staticBlockSpan).start
+      });
+    }
+
+    for (const { message, span }
+      of MemberOrder.problemsOf(node, parts, construct)) {
+      this.#orderProblems.push({
+        error: FlanSyntaxError.classRule(message,
+          this.locationOfSpan(/** @type {*} */ (span))),
+        start: /** @type {number} */ (span.start)
+      });
+    }
   }
 
   /**

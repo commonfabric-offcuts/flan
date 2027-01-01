@@ -19,6 +19,7 @@ export { IsVoid } from '#x/IsVoid';
 export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { LoopBreaks } from '#x/LoopBreaks';
+export { MemberOrder } from '#x/MemberOrder';
 export { Message } from '#x/Message';
 export { ModuleExport } from '#x/ModuleExport';
 export { OptionalGuard } from '#x/OptionalGuard';

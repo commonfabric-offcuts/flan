@@ -59,10 +59,10 @@ $ fvi --no-read --load-from=order.flan --write-format=compact
 # instance variables. `this` may be used, as anywhere in a constructor (see
 # `userClasses-ready`).
 
-$ flan --eval 'class O { class I { static const S = k }; const k = 3 }'
+$ flan --eval 'class O { const k; class I { static const S = k }; constructor() { k = 3 } }'
 --
 stderr:
-(program):1:38: Cannot use instance variable `k` before it is assigned.
+(program):1:47: Cannot use instance variable `k` before it is assigned.
 --
 exit 1
 
@@ -85,10 +85,10 @@ $ flan --eval 'unused class O { unused class I { static { this } } }'
 $ flan --eval 'unused class O { unused class I { unused static const INSTANCE = new I() } }'
 --
 
-$ flan --eval 'class O { class I { static const S = h() }; const k = 1; fn h() => k }'
+$ flan --eval 'class O { const k; class I { static const S = h() }; fn h() => k; constructor() { k = 1 } }'
 --
 stderr:
-(program):1:38: Cannot use helper function `h` before every instance variable is assigned.
+(program):1:47: Cannot use helper function `h` before every instance variable is assigned.
 --
 exit 1
 
@@ -110,7 +110,7 @@ $ flan --eval "$(cat unnamed.flan)"
 --
 
 # The rest of a member class's code runs when it is called, and may use the
-# object's helper functions and any of its instance variables.
+# object's helper functions and its instance variables.
 
 $ fvi --no-read --load-from=later.flan --write-format=compact
 [4,5]

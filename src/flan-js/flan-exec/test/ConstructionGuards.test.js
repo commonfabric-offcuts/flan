@@ -699,7 +699,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       `).value).toBe(9n);
 
       expect(() => FlanParser.parseProgram(
-        'class Outer { class Inner { public f(x :: T) => x }; const T = Int; public g() => [Inner, T] }\n=> Outer',
+        'class Outer { const T; class Inner { public f(x :: T) => x }; constructor() { T = Int }; public g() => [Inner, T] }\n=> Outer',
         'p')).toThrow(/Cannot use instance variable `T` before it is assigned\./);
 
       expect(() => FlanParser.parseProgram(
