@@ -4,8 +4,8 @@ use std::fmt;
 
 use flan_data_model::{Problem, ProblemError, RuntimeError};
 use flan_util::{
-    FlanStringAtom, LineTally, content_of_string, decode_wtf8_next, is_wtf8_boundary, visible_of,
-    visible_of_string, visible_of_wtf8_bytes,
+    FlanStringAtom, LineTally, content_of_string, decode_wtf8_next, is_wtf8_boundary,
+    lone_name_text_of_atom, visible_of, visible_of_string, visible_of_wtf8_bytes,
 };
 use num_bigint::BigInt;
 
@@ -501,7 +501,7 @@ impl SyntaxError {
         Self::new(
             format!(
                 "Cannot give the keyword argument `{}` twice.",
-                content_of_string(key)
+                lone_name_text_of_atom(key)
             ),
             location,
         )
@@ -720,7 +720,7 @@ mod tests {
         let e_kw = crate::parse_value("#.m(\"a\\eb\": 1, \"a\\eb\": 2)", None).unwrap_err();
         assert_eq!(
             e_kw.to_string(),
-            "1:16: Cannot give the keyword argument `a\\eb` twice."
+            "1:16: Cannot give the keyword argument `\"a\\eb\"` twice."
         );
         let e_path = crate::parse_value(")", Some(&"a\u{9b}b".into())).unwrap_err();
         assert_eq!(e_path.to_string(), "a\\u{9b}b:1:1: Unmatched `)`.");

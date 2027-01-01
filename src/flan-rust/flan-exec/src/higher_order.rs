@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{FabricChar, Problem, Value};
-use flan_util::{FlanStringAtom, content_of_string};
+use flan_util::{FlanStringAtom, lone_name_text_of_atom};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::SessionHeap;
@@ -88,7 +88,7 @@ fn check_visitor(
             expected: FlanStringAtom::from("a value which can be called"),
             actual: FlanStringAtom::from(format!(
                 "a value of class `{}`",
-                content_of_string(&callback.class_name())
+                lone_name_text_of_atom(&callback.class_name())
             )),
         }))
     };
@@ -174,7 +174,7 @@ pub(crate) fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, Eval
                 expected: FlanStringAtom::from("a `Boolean`"),
                 actual: FlanStringAtom::from(format!(
                     "a value of class `{}`",
-                    content_of_string(&other.class_name())
+                    lone_name_text_of_atom(&other.class_name())
                 )),
             },
         ))),
@@ -200,7 +200,7 @@ pub(crate) fn expect_map_char(val: Option<RuntimeValue>) -> Result<FabricChar, E
                 expected,
                 actual: FlanStringAtom::from(format!(
                     "a value of class `{}`",
-                    content_of_string(&other.class_name())
+                    lone_name_text_of_atom(&other.class_name())
                 )),
             },
         ))),
@@ -239,7 +239,7 @@ pub(crate) fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError
                 expected,
                 actual: FlanStringAtom::from(format!(
                     "a value of class `{}`",
-                    content_of_string(&other.class_name())
+                    lone_name_text_of_atom(&other.class_name())
                 )),
             },
         ))),

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use flan_data_model::{FabricSymbol, Value};
-use flan_util::{FlanStringAtom, content_of, content_of_string};
+use flan_util::{FlanStringAtom, lone_name_text_of_atom};
 
 /// Stand-ins for the objects and the `iota`s in a value which is to be read as an
 /// AST. A [`Value`] can't have an object in it, so what is read is a copy of the
@@ -54,8 +54,8 @@ fn address_of(storage: &Arc<[u8]>) -> usize {
 /// which the value stands for.
 pub(crate) fn class_text_of(value: &Value, stand_ins: Option<&StandIns>) -> String {
     match stand_ins.and_then(|stand_ins| stand_ins.class_name_of(value)) {
-        Some(class_name) => content_of_string(class_name),
-        None => content_of(value.class_name()),
+        Some(class_name) => lone_name_text_of_atom(class_name),
+        None => lone_name_text_of_atom(&value.class_name().into()),
     }
 }
 
@@ -72,7 +72,7 @@ mod tests {
         let one = stand_ins.add(FlanStringAtom::from("One"));
         let two = stand_ins.add(FlanStringAtom::from("a\nb"));
         assert_eq!(class_text_of(&one, Some(&stand_ins)), "One");
-        assert_eq!(class_text_of(&two, Some(&stand_ins)), "a\\nb");
+        assert_eq!(class_text_of(&two, Some(&stand_ins)), "\"a\\nb\"");
         assert_eq!(class_text_of(&one.clone(), Some(&stand_ins)), "One");
     }
 

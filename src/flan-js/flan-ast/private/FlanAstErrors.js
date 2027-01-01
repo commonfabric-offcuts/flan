@@ -1,5 +1,5 @@
 import { FlanAstError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { VarRef } from '#x/VarRef';
 
@@ -258,7 +258,7 @@ export class FlanAstErrors {
    */
   static keywordTwice(path, key) {
     return FlanAstErrors.#error(path,
-      `Cannot give the keyword argument \`${MessageText.contentOf(key)}\` twice.`);
+      `Cannot give the keyword argument \`${IdentifierUtil.loneNameTextOf(key)}\` twice.`);
   }
 
   /**
@@ -284,7 +284,7 @@ export class FlanAstErrors {
    */
   static literalHolds(path, className) {
     return FlanAstErrors.#error(path,
-      `A \`Literal\` cannot hold a value of class \`${MessageText.contentOf(className)}\`.`);
+      `A \`Literal\` cannot hold a value of class \`${IdentifierUtil.loneNameTextOf(className)}\`.`);
   }
 
   /**
@@ -336,7 +336,7 @@ export class FlanAstErrors {
    */
   static argKeyTwice(path, key) {
     return FlanAstErrors.#error(path,
-      `Cannot declare the keyword argument \`${MessageText.contentOf(key)}\` twice.`);
+      `Cannot declare the keyword argument \`${IdentifierUtil.loneNameTextOf(key)}\` twice.`);
   }
 
   /**
@@ -453,7 +453,7 @@ export class FlanAstErrors {
    * @returns {string} The description.
    */
   static describe(value) {
-    return `a value of class \`${MessageText.contentOf(value.className)}\``;
+    return `a value of class \`${IdentifierUtil.loneNameTextOf(value.className)}\``;
   }
 
   /**

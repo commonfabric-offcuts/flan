@@ -236,7 +236,7 @@ $ fvi --no-read --write-format=compact 'class P {}; [P.class.iota.sequence - P.i
 $ flan --eval 'class P {}; new (P.class)()'
 --
 stderr:
-(program):1:13-27: Cannot make an instance of class `metaclass P` with `new`.
+(program):1:13-27: Cannot make an instance of class `"metaclass P"` with `new`.
 --
 exit 1
 

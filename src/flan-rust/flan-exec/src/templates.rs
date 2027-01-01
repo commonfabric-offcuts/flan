@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 use flan_data_model::{Problem, Value};
 use flan_text_width::{display_width_of_string, truncate_atom_to_width};
 use flan_util::{
-    EscapeError, FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, content_of_string,
-    cook_string_escapes, list_of,
+    EscapeError, FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, cook_string_escapes,
+    list_of, lone_name_text_of_atom,
 };
 use num_bigint::{BigInt, Sign};
 
@@ -104,7 +104,7 @@ pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<FlanStringAtom>, 
                 Err(_) => format!("a hole at index {i}"),
                 Ok(v) => format!(
                     "a value of class `{}` at index {i}",
-                    content_of_string(&v.class_name())
+                    lone_name_text_of_atom(&v.class_name())
                 ),
             };
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
@@ -198,7 +198,7 @@ pub(crate) fn parse_hole(
                 expected: FlanStringAtom::from(HOLE_EXPECTED),
                 actual: FlanStringAtom::from(format!(
                     "a `name` of class `{}`",
-                    content_of_string(&other.class_name())
+                    lone_name_text_of_atom(&other.class_name())
                 )),
             })));
         }
@@ -217,7 +217,7 @@ pub(crate) fn parse_hole(
                 expected: FlanStringAtom::from(HOLE_EXPECTED),
                 actual: FlanStringAtom::from(format!(
                     "`keywords` of class `{}`",
-                    content_of_string(&other.class_name())
+                    lone_name_text_of_atom(&other.class_name())
                 )),
             })));
         }
@@ -397,7 +397,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                 let RuntimeValue::Data(Value::String(s)) = v else {
                     return Err(bad(format!(
                         "its `{ks}` must be a `String`; got a value of class `{}`.",
-                        content_of_string(&v.class_name())
+                        lone_name_text_of_atom(&v.class_name())
                     )));
                 };
                 match ks {
@@ -434,7 +434,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                         {
                             return Err(bad(format!(
                                 "its `map` must be callable; got a value of class `{}`.",
-                                content_of_string(&v.class_name())
+                                lone_name_text_of_atom(&v.class_name())
                             )));
                         }
                     }
@@ -455,14 +455,14 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                         {
                             return Err(bad(format!(
                                 "its `map` must be callable; got a value of class `{}`.",
-                                content_of_string(&v.class_name())
+                                lone_name_text_of_atom(&v.class_name())
                             )));
                         }
                     }
                     _ => {
                         return Err(bad(format!(
                             "its `map` must be callable; got a value of class `{}`.",
-                            content_of_string(&v.class_name())
+                            lone_name_text_of_atom(&v.class_name())
                         )));
                     }
                 }

@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{Problem, Value};
-use flan_util::{FlanStringAtom, Span, content_of_string, format_span_location, list_of};
+use flan_util::{FlanStringAtom, Span, format_span_location, list_of, lone_name_text_of_atom};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GuardHandle, GuardKind, SessionHeap};
@@ -59,7 +59,7 @@ pub(crate) fn call_guard_constructor(
                         expected: FlanStringAtom::from("a guard"),
                         actual: FlanStringAtom::from(format!(
                             "a value of class `{}`",
-                            content_of_string(&member.class_name())
+                            lone_name_text_of_atom(&member.class_name())
                         )),
                     })));
                 }
@@ -81,7 +81,7 @@ pub(crate) fn call_guard_constructor(
                     expected: FlanStringAtom::from("a guard"),
                     actual: FlanStringAtom::from(format!(
                         "a value of class `{}`",
-                        content_of_string(&args[0].class_name())
+                        lone_name_text_of_atom(&args[0].class_name())
                     )),
                 })));
             }
@@ -123,7 +123,7 @@ fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalEr
             expected: FlanStringAtom::from("a value which can be called"),
             actual: FlanStringAtom::from(format!(
                 "a value of class `{}`",
-                content_of_string(&value.class_name())
+                lone_name_text_of_atom(&value.class_name())
             )),
         }))
     };

@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FlanText, MessageText } from '@this/text-syntax';
+import { FlanText, IdentifierUtil } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
@@ -220,7 +220,7 @@ export class FabricObject extends BaseFabricValue {
     if (caller === null) {
       throw FlanRuntimeError.methodArgValue(method, index,
         'a value which can be called',
-        `a value of class \`${MessageText.contentOf(value.className)}\``);
+        `a value of class \`${IdentifierUtil.loneNameTextOf(value.className)}\``);
     }
 
     return caller;

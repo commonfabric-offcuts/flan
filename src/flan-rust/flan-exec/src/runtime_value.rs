@@ -21,7 +21,7 @@ use flan_fval1::internal::{
 };
 use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
-use flan_util::{FlanStringAtom, LineLocator, Span, content_of_string};
+use flan_util::{FlanStringAtom, LineLocator, Span, lone_name_text_of_atom};
 use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
@@ -1523,7 +1523,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
             _ => {
                 return Err(format!(
                     "its element at index {index} must be a `Record`; got a value of class `{}`.",
-                    content_of_string(&frame.class_name())
+                    lone_name_text_of_atom(&frame.class_name())
                 ));
             }
         };
@@ -1551,7 +1551,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             RuntimeValue::Data(Value::Boolean(false)) => "`false`".to_string(),
                             other => format!(
                                 "a value of class `{}`",
-                                content_of_string(&other.class_name())
+                                lone_name_text_of_atom(&other.class_name())
                             ),
                         };
                         return Err(format!(
@@ -1563,7 +1563,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                     if !matches!(value.as_ref(), RuntimeValue::Data(Value::Symbol(_))) {
                         return Err(format!(
                             "the `name` of its element at index {index} must be a `Symbol`; got a value of class `{}`.",
-                            content_of_string(&value.class_name())
+                            lone_name_text_of_atom(&value.class_name())
                         ));
                     }
                 }
@@ -1581,7 +1581,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                         _ => {
                             return Err(format!(
                                 "the `span` of its element at index {index} must be a `Record`; got a value of class `{}`.",
-                                content_of_string(&value.class_name())
+                                lone_name_text_of_atom(&value.class_name())
                             ));
                         }
                     };
@@ -1614,7 +1614,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             return Err(format!(
                                 "the `{}` of the `span` of its element at index {index} must be {article} `{expected_cls}`; got a value of class `{}`.",
                                 field.as_ascii().expect("known ASCII span field"),
-                                content_of_string(&actual_cls)
+                                lone_name_text_of_atom(&actual_cls)
                             ));
                         }
                     }

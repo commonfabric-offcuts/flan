@@ -29,8 +29,8 @@ use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
 use flan_util::{
-    FlanString, FlanStringAtom, LineTally, SOURCE_PRELUDE, SOURCE_TEXT, content_of_string,
-    exceeds_utf16_len, list_of, name_text_of_atom, wtf8_utf16_len,
+    FlanString, FlanStringAtom, LineTally, SOURCE_PRELUDE, SOURCE_TEXT, exceeds_utf16_len, list_of,
+    lone_name_text_of_atom, name_text_of_atom, wtf8_utf16_len,
 };
 use num_bigint::BigInt;
 
@@ -1354,7 +1354,7 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
                         other => {
                             return Err(format!(
                                 "Invalid color: must be one color, as a string; got a value of class `{}`.",
-                                content_of_string(&other.class_name())
+                                lone_name_text_of_atom(&other.class_name())
                             ));
                         }
                     },

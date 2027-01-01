@@ -179,7 +179,7 @@ mod tests {
         assert_eq!(
             error_of_literal(value),
             format!(
-                "At `body.value{}[1]`: A `Literal` cannot hold a value of class `metaclass Int`.",
+                "At `body.value{}[1]`: A `Literal` cannot hold a value of class `\"metaclass Int\"`.",
                 "[0]".repeat(100)
             )
         );
@@ -192,6 +192,8 @@ mod tests {
             value = array(vec![value]);
         }
         let error = error_of_literal(value);
-        assert!(error.ends_with("[0]`: A `Literal` cannot hold a value of class `metaclass Int`."));
+        assert!(
+            error.ends_with("[0]`: A `Literal` cannot hold a value of class `\"metaclass Int\"`.")
+        );
     }
 }

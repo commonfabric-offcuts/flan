@@ -4,7 +4,7 @@ import {
   FabricObject, FabricPickle, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
@@ -482,7 +482,7 @@ export class FabricError extends FabricObject {
 
     if (!(frame instanceof FabricRecord)) {
       return `${where} must be a \`Record\`; got a value of class`
-        + ` \`${MessageText.contentOf(frame.className)}\`.`;
+        + ` \`${IdentifierUtil.loneNameTextOf(frame.className)}\`.`;
     }
 
     const unknown = FabricError.#unknownKeysElseNull(frame,
@@ -499,20 +499,20 @@ export class FabricError extends FabricObject {
         if (value !== FabricBoolean.TRUE) {
           const got = (value instanceof FabricBoolean)
             ? '`false`'
-            : `a value of class \`${MessageText.contentOf(value.className)}\``;
+            : `a value of class \`${IdentifierUtil.loneNameTextOf(value.className)}\``;
 
           return `the \`builtIn\` of ${where} must be \`true\`; got ${got}.`;
         }
       } else if (key === 'name') {
         if (!(value instanceof FabricSymbol)) {
           return `the \`name\` of ${where} must be a \`Symbol\`; got a`
-            + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
+            + ` value of class \`${IdentifierUtil.loneNameTextOf(value.className)}\`.`;
         }
       } else {
         // `span`, the only other.
         if (!(value instanceof FabricRecord)) {
           return `the \`span\` of ${where} must be a \`Record\`; got a`
-            + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
+            + ` value of class \`${IdentifierUtil.loneNameTextOf(value.className)}\`.`;
         }
 
         const unknownFields = FabricError.#unknownKeysElseNull(value,
@@ -530,7 +530,7 @@ export class FabricError extends FabricObject {
 
             return `the \`${field}\` of the \`span\` of ${where} must be`
               + ` ${article} \`${cls}\`; got a value of class`
-              + ` \`${MessageText.contentOf(fieldValue.className)}\`.`;
+              + ` \`${IdentifierUtil.loneNameTextOf(fieldValue.className)}\`.`;
           }
         }
 

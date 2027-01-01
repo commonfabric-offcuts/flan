@@ -73,7 +73,20 @@ export class MessageText {
    * @returns {string} The text.
    */
   static listOf(strings, last) {
-    const quoted = strings.map((s) => `\`${MessageText.contentOf(s)}\``);
+    return MessageText.listOfShown(
+      strings.map((s) => MessageText.contentOf(s)), last);
+  }
+
+  /**
+   * Gets the text a message shows for a list, as {@link #listOf} does, of
+   * texts which are each as the message shows it already.
+   *
+   * @param {ReadonlyArray<string>} texts The texts, at least one.
+   * @param {string} last The word before the last one, such as `and`.
+   * @returns {string} The text.
+   */
+  static listOfShown(texts, last) {
+    const quoted = texts.map((text) => `\`${text}\``);
 
     return (quoted.length <= 2)
       ? quoted.join(` ${last} `)

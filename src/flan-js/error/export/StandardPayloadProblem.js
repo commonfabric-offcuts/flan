@@ -1,4 +1,4 @@
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 /**
  * What is wrong with the payload of a pickle under one of the standard
@@ -121,7 +121,7 @@ export class StandardPayloadProblem {
     return new StandardPayloadProblem(tag, key,
       `\`${MessageText.contentOf(key)}\` must be`
         + ` ${StandardPayloadProblem.#aClass(expectedClassName)}; got a value`
-        + ` of class \`${MessageText.contentOf(actualClassName)}\`.`);
+        + ` of class \`${IdentifierUtil.loneNameTextOf(actualClassName)}\`.`);
   }
 
   /**
@@ -197,7 +197,7 @@ export class StandardPayloadProblem {
   static wrongClass(tag, expectedClassName, actualClassName) {
     return new StandardPayloadProblem(tag, null,
       `expected ${StandardPayloadProblem.#aClass(expectedClassName)}; `
-        + `got a value of class \`${MessageText.contentOf(actualClassName)}\`.`);
+        + `got a value of class \`${IdentifierUtil.loneNameTextOf(actualClassName)}\`.`);
   }
 
   /**
@@ -208,7 +208,7 @@ export class StandardPayloadProblem {
    * @returns {string} The name, in backticks, after its article.
    */
   static #aClass(className) {
-    return `${/^[AEIOU]/.test(className) ? 'an' : 'a'} \`${MessageText.contentOf(className)}\``;
+    return `${/^[AEIOU]/.test(className) ? 'an' : 'a'} \`${IdentifierUtil.loneNameTextOf(className)}\``;
   }
 
   static {

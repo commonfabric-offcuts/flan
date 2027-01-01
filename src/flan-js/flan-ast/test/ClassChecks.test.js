@@ -505,7 +505,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
         ref('Object'));
 
       expect(messageOf(odd)).toBe('Cannot use `#ident("C\\e")."z\\u{2028}"`:'
-        + ' class `C\\e` has no static variable, static member class, or'
+        + ' class `"C\\e"` has no static variable, static member class, or'
         + ' static helper function `"z\\u{2028}"`.');
     });
 

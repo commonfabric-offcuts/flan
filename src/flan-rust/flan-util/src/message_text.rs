@@ -56,39 +56,29 @@ pub fn content_of_string(text: &FlanString) -> String {
 /// `` `a` `` for one, `` `a` and `b` `` for two, and `` `a`, `b`, and `c` ``
 /// for three or more.
 pub fn list_of<S: Borrow<FlanStringAtom>>(strings: &[S], last: &str) -> String {
-    let mut out = String::new();
-    match strings.len() {
-        0 => {}
-        1 => {
-            out.push('`');
-            out.push_str(&content_of_string(strings[0].borrow()));
-            out.push('`');
-        }
-        2 => {
-            out.push('`');
-            out.push_str(&content_of_string(strings[0].borrow()));
-            out.push_str("` ");
-            out.push_str(last);
-            out.push_str(" `");
-            out.push_str(&content_of_string(strings[1].borrow()));
-            out.push('`');
-        }
-        len => {
-            for (i, s) in strings.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(", ");
-                }
-                if i + 1 == len {
-                    out.push_str(last);
-                    out.push(' ');
-                }
-                out.push('`');
-                out.push_str(&content_of_string(s.borrow()));
-                out.push('`');
+    let texts: Vec<String> = strings
+        .iter()
+        .map(|s| content_of_string(s.borrow()))
+        .collect();
+    list_of_shown(&texts, last)
+}
+
+/// Formats a list as [`list_of`] does, of texts which are each as the message shows it already
+/// (`MessageText.listOfShown`).
+pub fn list_of_shown(texts: &[String], last: &str) -> String {
+    match texts {
+        [] => String::new(),
+        [one] => format!("`{one}`"),
+        [first, second] => format!("`{first}` {last} `{second}`"),
+        [init @ .., end] => {
+            let mut out = String::new();
+            for text in init {
+                let _ = write!(out, "`{text}`, ");
             }
+            let _ = write!(out, "{last} `{end}`");
+            out
         }
     }
-    out
 }
 
 /// Formats UTF-8 text already written in a syntax (a token, a character, a
@@ -147,6 +137,15 @@ pub fn lone_name_text_of_atom(name: &FlanStringAtom) -> String {
     }
 }
 
+/// Formats a list as [`list_of`] does, of names which [`lone_name_text_of_atom`] shows.
+pub fn lone_name_list_of<S: Borrow<FlanStringAtom>>(names: &[S], last: &str) -> String {
+    let texts: Vec<String> = names
+        .iter()
+        .map(|n| lone_name_text_of_atom(n.borrow()))
+        .collect();
+    list_of_shown(&texts, last)
+}
+
 fn named_escape(cp: u32) -> Option<&'static str> {
     match cp {
         0x22 => Some("\\\""),
@@ -200,10 +199,10 @@ fn format_code_points(cps: impl Iterator<Item = u32>, content_mode: bool) -> Str
 #[cfg(test)]
 mod tests {
     use super::{
-        content_of, content_of_string, lone_name_text_of_atom, name_text_of, name_text_of_atom,
-        visible_of, visible_of_string,
+        content_of, content_of_string, lone_name_list_of, lone_name_text_of_atom, name_text_of,
+        name_text_of_atom, visible_of, visible_of_string,
     };
-    use crate::flan_string::FlanStringAtomBuf;
+    use crate::flan_string::{FlanStringAtom, FlanStringAtomBuf};
 
     fn atom_from_cps(cps: &[u32]) -> crate::flan_string::FlanStringAtom {
         let mut buf = FlanStringAtomBuf::new();
@@ -276,6 +275,17 @@ mod tests {
         assert_eq!(
             name_text_of_atom(&weird),
             "\"\\e\\u{9b,2028,feff}\\t\\u{d800}\""
+        );
+    }
+
+    #[test]
+    fn lone_name_list_of_quotes_each_name_which_needs_it() {
+        let names = ["a", "b c", "import"].map(FlanStringAtom::from);
+        assert_eq!(lone_name_list_of(&names[..1], "and"), "`a`");
+        assert_eq!(lone_name_list_of(&names[..2], "and"), "`a` and `\"b c\"`");
+        assert_eq!(
+            lone_name_list_of(&names, "or"),
+            "`a`, `\"b c\"`, or `\"import\"`"
         );
     }
 

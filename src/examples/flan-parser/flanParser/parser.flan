@@ -34,8 +34,8 @@ import {
   IN_PARENTHESES, IN_PROGRAM, IN_RECORD, placeOf, PROGRAM_STATEMENT
 } from this:places
 import {
-  contentOf, listOf, LONG_SYMBOL, RESULT_REFUSALS, RETURN_REFUSALS, shownMember,
-  shownName, shownVariable, stop, tagProblem, visible
+  contentOf, listOf, LONG_SYMBOL, RESULT_REFUSALS, RETURN_REFUSALS, shownLone,
+  shownMember, shownName, shownVariable, stop, tagProblem, visible
 } from this:problems
 import {
   projectKeyProblemOf, projectProblemOf, topLevelNode, UNIVERSAL_PRELUDE,
@@ -3336,7 +3336,7 @@ export class Parser {
   fn failKeywordTwice(key :: Symbol, start :: Int) :: void {
     stop(
       `Cannot declare the keyword argument $`${
-        contentOf(key.string)}$` twice.`,
+        shownLone(key.string)}$` twice.`,
       start)
   }
 
@@ -5328,7 +5328,7 @@ export class Parser {
         if (key? && keys[key]?) {
           stop(
             `Cannot give the keyword argument $`${
-              contentOf(key.string)}$` twice.`,
+              shownLone(key.string)}$` twice.`,
             token[@start])
         } else if (key?) {
           keys = { ...keys, (key): true }
@@ -5436,7 +5436,7 @@ export class Parser {
       }
 
       const shown = [
-        ...wrongKeys.keys().map(fn (-, wrong) => contentOf(wrong.string)),
+        ...wrongKeys.keys().map(fn (-, wrong) => shownLone(wrong.string)),
         ?(hasComputed ? "(...):" : void),
         ?(hasSpread ? "...:" : void)
       ].map(fn (-, name) => `$`${name}$``)

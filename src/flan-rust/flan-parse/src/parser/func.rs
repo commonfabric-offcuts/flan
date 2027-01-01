@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard, Statement};
 use flan_fval1::internal::word_form_ahead;
-use flan_util::{FlanStringAtom, Span, content_of_string};
+use flan_util::{FlanStringAtom, Span, lone_name_text_of_atom};
 
 use crate::doc_section::{DocSection, VoidReason};
 use crate::lexer::{DocCommentData, FlanToken, FlanTokenKind};
@@ -712,7 +712,7 @@ impl<'a> Parser<'a> {
                 pos,
                 format!(
                     "Cannot declare the keyword argument `{}` twice.",
-                    content_of_string(key)
+                    lone_name_text_of_atom(key)
                 ),
             ));
         }

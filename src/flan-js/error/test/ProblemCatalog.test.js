@@ -65,7 +65,7 @@ describe('ProblemCatalog', () => {
       + ' class `String`.');
     expect(ProblemCatalog.messageOf('KeywordUnknown',
       { callee: 'function', name: 'a b', keys: ['k'] }))
-      .toBe('Function `a b` does not take the keyword argument `k`.');
+      .toBe('Function `"a b"` does not take the keyword argument `k`.');
   });
 
   test('lists every keyword of a keyword problem, in the order given', () => {
@@ -815,17 +815,17 @@ describe('SpanText', () => {
 });
 
 describe('quoting in messages', () => {
-  // A name, a key, or a word, as itself: as a string's content, without the
-  // quotes, every character which is not graphic in a `\u{...}` escape; a
-  // method's or a getter's name as Flan writes it; and a phrase, or a
-  // reference as a program writes it, as it is but for the characters which
-  // are not graphic.
+  // A key or a word, as itself: as a string's content, without the quotes,
+  // every character which is not graphic in a `\u{...}` escape; a name of a
+  // class, a function, a keyword argument, a method, or a getter, as a string
+  // literal if it is not an identifier; and a phrase, or a variable's name
+  // already so shown, as it is but for the characters which are not graphic.
   test.each`
     name                     | facts                                                          | expected
-    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', keys: ['k\x1b\x9b\u2028\ufeff\t\ud800'] }} | ${'Method `.map()` does not take the keyword argument `k\\e\\u{9b,2028,feff}\\t\\u{d800}`.'}
-    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', keys: ['a b', 'b\tc'] }}   | ${'Method `.map()` does not take the keyword arguments `a b` and `b\\tc`.'}
-    ${'KeywordUnknown'}      | ${{ callee: 'function', name: 'f\x1b', keys: ['k'] }}         | ${'Function `f\\e` does not take the keyword argument `k`.'}
-    ${'ClassLacksMethod'}    | ${{ name: 'a\x1bb', className: 'C"\\' }}                       | ${'Cannot call `."a\\eb"()` on a value of class `C\\"\\\\`.'}
+    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', keys: ['k\x1b\x9b\u2028\ufeff\t\ud800'] }} | ${'Method `.map()` does not take the keyword argument `"k\\e\\u{9b,2028,feff}\\t\\u{d800}"`.'}
+    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', keys: ['a b', 'b\tc'] }}   | ${'Method `.map()` does not take the keyword arguments `"a b"` and `"b\\tc"`.'}
+    ${'KeywordUnknown'}      | ${{ callee: 'function', name: 'f\x1b', keys: ['k'] }}         | ${'Function `"f\\e"` does not take the keyword argument `k`.'}
+    ${'ClassLacksMethod'}    | ${{ name: 'a\x1bb', className: 'C"\\' }}                       | ${'Cannot call `."a\\eb"()` on a value of class `"C\\"\\\\"`.'}
     ${'ClassLacksGetter'}    | ${{ name: 'x\u2028', className: 'Int' }}                       | ${'Cannot get `."x\\u{2028}"` of a value of class `Int`.'}
     ${'TagNotWritable'}      | ${{ formatName: 'fval1', kind: 'pickle', tag: 'a\x9bb' }}      | ${'Cannot write the pickle tag `a\\u{9b}b` as FVAL1.'}
     ${'ImportNoName'}        | ${{ name: 'a b', source: 'core:\x1b' }}                        | ${'Cannot import `"a b"` from `core:\\e`: it has no `"a b"`.'}
