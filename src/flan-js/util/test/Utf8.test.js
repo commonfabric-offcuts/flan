@@ -312,6 +312,21 @@ describe('the portable UTF-8 encoder', () => {
   });
 });
 
+describe('Utf8.lengthOf()', () => {
+  test('counts the bytes of well-formed text, as the portable count does', () => {
+    const wellFormed = ENCODER_TEXTS.filter(referenceIsWellFormed);
+
+    expect(wellFormed.length).not.toBe(0);
+
+    for (const text of wellFormed) {
+      const want = referenceEncode(text).length;
+
+      expect(Utf8.lengthOf(text)).toBe(want);
+      expect(PortableUtf8Encoder.lengthOf(text)).toBe(want);
+    }
+  });
+});
+
 describe('Utf8.encodeInto()', () => {
   test('writes what `encode()` does, within the given range only', () => {
     for (const text of ENCODER_TEXTS) {

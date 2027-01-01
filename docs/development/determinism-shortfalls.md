@@ -115,20 +115,30 @@ batches: before each read, before anything else is written to either standard
 stream, and at the end of the run, as [writes which
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
 states; and otherwise, as the manual leaves to the implementation, once it
-reaches 65,536 units. The JS counts UTF-16 code units (the limit of the
+reaches a size. That is 65,536 bytes of UTF-8 in both the JS (the limit of the
 `OutputBuffer` which each tool makes with its `OUTPUT_BUFFER_SIZE`, `FlanCmd`'s
-and `Fvi`'s), and the Rust counts bytes of UTF-8 (`STDOUT_BATCH_LIMIT`, in
-`flan-host`). A write which fails, other than by finding the reader gone, is
-`StreamWriteFailed`, which a `catch` catches, at the call which wrote out what
-was held, so code observes when that is. With `stdout` open only to read, a loop
-of one-character prints catches the failure at the 65,536th print in both, after
-65,535 have returned, if the character is ASCII. If it is `é`, that is still so
-in the JS, and in the Rust it is the 32,768th. If it is outside the Basic
-Multilingual Plane, it is the 32,768th in the JS, and the 16,384th in the Rust.
-An implementation which wrote out each print at once would catch the failure at
-the first. And where the prints come to less than that, and no read or write to
-`stderr` follows them, the program catches nothing: the failure is found as the
-run ends, and reported with no location, with status 1.
+and `Fvi`'s) and the Rust (`STDOUT_BATCH_LIMIT`, in `flan-host`). A write which
+fails, other than by finding the reader gone, is `StreamWriteFailed`, which a
+`catch` catches, at the call which wrote out what was held, so code observes
+when that is. With `stdout` open only to read, a loop of one-character prints
+catches the failure at the 65,536th print in both, after 65,535 have returned,
+if the character is ASCII. If it is `é`, it is the 32,768th, and if it is
+outside the Basic Multilingual Plane, the 16,384th. An implementation which
+wrote out each print at once would catch the failure at the first. And where the
+prints come to less than that, and no read or write to `stderr` follows them,
+the program catches nothing: the failure is found as the run ends, and reported
+with no location, with status 1.
+
+The two still differ in a value which is written as it is made (with
+`incrementalWrites: true`, or as `fvi` writes one with
+`--incremental-writes=on`). Its text comes in pieces, which are put together
+into batches of their own before they are held with the rest. The JS ends such a
+batch (`TextBatcher`, in `@this/output`) before the piece which would make it
+longer than 65,536 UTF-16 code units, and the Rust (`IncrementalTextSink`, in
+`flan-exec`) after the piece which brings it to 8,192 bytes of UTF-8. So what is
+held may reach its size at different points in the value, and then what is left
+of the value to hold is different too, and so is the print at which a later
+write fails.
 
 A write which finds the reader gone (the host's `EPIPE`) is not a shortfall: it
 ends the run at once, quietly, with status 141, so no code sees which call
