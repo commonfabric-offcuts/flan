@@ -46,7 +46,7 @@ use flan_host::grants::{ProcessFacts, make_session, make_stream_styles};
 use flan_host::run::run_cli;
 use flan_host::streams::{
     CLOSE_FAILED_STATUS, PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams,
-    StyleProvider, WRITE_FAILED_STATUS, close_file, message_of_failure,
+    StyleProvider, WRITE_FAILED_STATUS, close_file,
 };
 use flan_host::terminal;
 
@@ -659,7 +659,10 @@ fn run_batch(
             write_batch_error(streams, &msg)
         }
     };
-    streams.note_close_failures(&session.finish());
+    let unhandled = session.finish();
+    let messages = unhandled.iter();
+    let messages = messages.map(|e| session.format_error(e, err_source, Some(source_path)));
+    streams.note_unhandled(messages.collect());
     streams.finish_run(status)
 }
 
@@ -726,7 +729,11 @@ fn run_check(
             break;
         }
     }
-    streams.note_close_failures(&session.finish());
+    let unhandled = session.finish();
+    let messages = unhandled
+        .iter()
+        .map(|e| session.format_error(e, None, None));
+    streams.note_unhandled(messages.collect());
     streams.finish_run(status)
 }
 
@@ -919,8 +926,9 @@ impl<'a> SessionDriver<'a> {
                     return;
                 }
                 // These are what no call told the entry of.
-                for failure in self.session.take_close_failures() {
-                    let message = message_of_failure(&failure);
+                let path = source_entry(self.entry_num);
+                for error in self.session.take_unhandled_errors() {
+                    let message = self.session.format_error(&error, Some(&text), Some(&path));
                     if write_session_error(self.streams, self.partial, &message).is_err() {
                         self.exit_code = Some(READER_GONE_STATUS);
                         return;
@@ -1271,12 +1279,13 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
 
     let mut exit_code = driver.exit_code.unwrap_or(0);
     driver.leave_prompt_mode();
-    for failure in driver.session.finish() {
+    for error in driver.session.finish() {
         exit_code = CLOSE_FAILED_STATUS;
         if streams.is_reader_gone() {
             break;
         }
-        let _ = write_session_error(streams, partial, &message_of_failure(&failure));
+        let message = driver.session.format_error(&error, None, None);
+        let _ = write_session_error(streams, partial, &message);
     }
     if mode.use_termios && mode.can_edit {
         terminal::finalize_session_termios();

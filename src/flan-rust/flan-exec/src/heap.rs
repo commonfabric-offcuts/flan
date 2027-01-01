@@ -985,6 +985,7 @@ impl SessionHeap {
         let track_live_vats = vats.ended_vat_count() > 0;
         let (had_weak_entries, pending_non_arena, mut ephemeron_ops, live_vats) = {
             let vats_ref: &VatTable = &*vats;
+            let supervision_roots = vats_ref.supervision_roots();
             let mut weak = vats_ref.build_gc_weak_state();
             let mut id_worklist: Vec<GcId> = Vec::new();
             let mut seen_codes: HashSet<*const CodeUnit> = HashSet::new();
@@ -1014,6 +1015,9 @@ impl SessionHeap {
                     marker.mark_value(root);
                 }
                 for root in vats_ref.iter_code_roots() {
+                    marker.mark_value(root);
+                }
+                for root in &supervision_roots {
                     marker.mark_value(root);
                 }
                 for exit_bid in vats_ref.iter_live_exit_breakers() {

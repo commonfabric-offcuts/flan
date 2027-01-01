@@ -77,7 +77,23 @@ const run = (text, texts = {}) => {
     ['problemOf', `fn problemOf(work) {
       try { work() } catch (e) { return e.problem }
       return "nothing raised"
-    }`]
+    }`],
+    // What is told to a supervisor: the path of each file which couldn't be
+    // closed, and the tag of each reason.
+    ['LOG', `const LOG = """
+      class Log {
+        let last = null
+        let told = []
+        public unhandledError(error, vat) {
+          last = vat
+          told = [...told, error.problem.payload[@path]]
+        }
+        public vatEnded(-, reason) { told = [...told, reason.tag] }
+        public "get last"() => last
+        public "get told"() :: Array => told
+      }
+      => new Log()
+      """`]
   ].flatMap(([name, code]) => (text.includes(name) ? [code] : []));
   const program = FlanParser.parseProgram([...given, text].join('\n'));
   const value   = vat.prepareProgram(program)
@@ -86,7 +102,7 @@ const run = (text, texts = {}) => {
   return {
     result: /** @type {*} */ (value).text,
     closes,
-    left:   vat.takeCloseFailures().map((failure) => failure.message)
+    left:   vat.takeUnhandledErrors().map((failure) => failure.message)
   };
 };
 
@@ -200,6 +216,68 @@ describe('a file which can\'t be closed', () => {
         (path) => `Cannot close \`${path}\`: EIO.`));
   });
 
+  test.each([
+    ['that of a vat which ended by itself, after that it ended', `
+      const log = vats.make(flanCode.parse(LOG)).init()
+      const v = vats.make(flanCode.parse("""
+        fileSystem.openWrite("bad 1")
+        fileSystem.openWrite("2")
+        fileSystem.openWrite("bad 3")
+        => fn () { intrinsics.exit.break(1) }
+        """), grant: { :fileSystem }, supervisor: log)
+      problemOf(v.init())
+      => \`\${[log.told, log.last == v]}\``,
+    '[[@core.problem.Exited@1,"bad 1","bad 3"],true]', []],
+    ['that of a vat whose `.end()` raised another, before that', `
+      const log = vats.make(flanCode.parse(LOG)).init()
+      const v = vats.make(flanCode.parse("""
+        fileSystem.openWrite("bad 1")
+        fileSystem.openWrite("bad 2")
+        """), grant: { :fileSystem }, supervisor: log)
+      v.init()
+      const first = problemOf(fn () { v.end() })
+      => \`\${[first.payload[@path], log.told, log.last == v]}\``,
+    '["bad 1",["bad 2"],true]', []],
+    ['that of a vat whose initialization failed', `
+      const log = vats.make(flanCode.parse(LOG)).init()
+      const v = vats.make(flanCode.parse("""
+        fileSystem.openWrite("bad")
+        throw #my.Mistake@1 {}
+        """), grant: { :fileSystem }, supervisor: log)
+      const problem = problemOf(fn () { v.init() })
+      => \`\${[problem.tag, log.told]}\``,
+    '[@my.Mistake@1,[@core.problem.VatInitFailed@1,"bad"]]', []],
+    ['that of a vat beneath one which it supervises, if that has no supervisor', `
+      const log = vats.make(flanCode.parse(LOG)).init()
+      const inner = flanCode.parse("""
+        fileSystem.openWrite("bad")
+        => fn () { intrinsics.exit.break(1) }
+        """)
+      const v = vats.make(flanCode.parse("""
+        const f = vats.make(inner, grant: { :fileSystem }).init()
+        => fn () { try { f() } catch {} }
+        """), grant: { :fileSystem, :inner, :vats }, supervisor: log)
+      v.init()()
+      => \`\${[log.told, log.last == v, v.ended]}\``,
+    '[["bad"],true,false]', []],
+    ['none once its own vat has ended, which leaves it to the host', `
+      const s = vats.make(flanCode.parse(LOG))
+      const v = vats.make(flanCode.parse("""
+        fileSystem.openWrite("bad")
+        => fn () { intrinsics.exit.break(1) }
+        """), grant: { :fileSystem }, supervisor: s.init())
+      const f = v.init()
+      s.end()
+      problemOf(f)
+      => \`\${[v.ended]}\``,
+    '[true]', ['Cannot close `bad`: EIO.']]
+  ])('is told to a supervisor: %s', (name_unused, text, expected, expectedLeft) => {
+    const { result, left } = run(text);
+
+    expect(result).toBe(expected);
+    expect(left).toStrictEqual(expectedLeft);
+  });
+
   test('doesn\'t matter to another vat whose call the vat ends in', () => {
     const { result, closes, left } = run(`
       const a = vats.make(flanCode.parse("""
@@ -256,8 +334,8 @@ describe('a file which can\'t be closed', () => {
         + ' (fn f(n) => f(n + 1))(0)'))
       .toThrow('Maximum call stack size exceeded');
     expect(closes).toStrictEqual(['bad', 'x']);
-    expect(vat.takeCloseFailures().map(({ message }) => message))
+    expect(vat.takeUnhandledErrors().map(({ message }) => message))
       .toStrictEqual(['Cannot close `bad`: EIO.']);
-    expect(vat.takeCloseFailures()).toStrictEqual([]);
+    expect(vat.takeUnhandledErrors()).toStrictEqual([]);
   });
 });

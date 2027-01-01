@@ -1,0 +1,9 @@
+// A supervisor which is an object of this vat's own.
+class Logger {
+  const name
+  constructor(name) {}
+  public unhandledError(error, -) {
+    say(`  ${name}: unhandled: ${messageOf(error)}`)
+  }
+  public vatEnded(-, reason) { say(`  ${name}: ${reason.tag.string}`) }
+}

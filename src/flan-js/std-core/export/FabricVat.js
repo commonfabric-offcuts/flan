@@ -26,7 +26,8 @@ import { FabricLoader } from '#x/FabricLoader';
  *   loader: LoaderVat['loader'],
  *   endReasonElseNull: () => ?FabricPickle,
  *   end: () => Array<FlanError>,
- *   passOn: (failures: ReadonlyArray<FlanError>) => void,
+ *   endByCall: () => void,
+ *   supervise: (supervisor: FabricObject, vat: FabricVat) => void,
  *   whenEnded: (listener: () => void) => void
  * }} VatHandle
  * The host side of a vat made by a `vats` object (see `FabricVats`). `init`
@@ -41,9 +42,12 @@ import { FabricLoader } from '#x/FabricLoader';
  * `null` while it has not; `loader()` and `exportsOf()` are as for a
  * `LoaderVat`; `end()` ends it, if it has not ended, releasing what it holds,
  * and gives the failures to close the files which it had open, or which a vat
- * beneath it had, in the order they were closed; `passOn()` gives such
- * failures, which no call is to raise, to whatever is to report them; and
- * `whenEnded()` registers a function to call once it ends (at once, if it has).
+ * beneath it had, in the order they were closed; `endByCall()` does so for a
+ * call of `.end()`, and throws the first of them, while a supervisor, or what
+ * runs the program, is told of the others;
+ * `supervise()` gives it its supervisor, with the `Vat` which stands for it
+ * where that is told of it; and `whenEnded()` registers a function to call once
+ * it ends (at once, if it has).
  */
 
 /**
@@ -167,16 +171,10 @@ export class FabricVat extends FabricObject {
    * @returns {null} `void`.
    * @throws {FlanError} Thrown if a file which the vat had open, or a vat
    *   beneath it, can't be closed. By then, everything which was to be closed
-   *   has been, and every vat has ended. It is the first such failure. The
-   *   others are passed on.
+   *   has been, and every vat has ended. It is the first such failure.
    */
   _model_end() {
-    const [failure, ...rest] = this.#handle.end();
-
-    if (failure !== undefined) {
-      this.#handle.passOn(rest);
-      throw failure;
-    }
+    this.#handle.endByCall();
 
     return null;
   }

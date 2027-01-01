@@ -1,0 +1,37 @@
+const first  = loggerOf("first")
+const second = loggerOf("second")
+
+const callAll = vatOf("""
+  => fn (fs) {
+    fs.forEach(fn (-, f) { try { f() } catch {} })
+    stdout.printStr("all have ended\\n")
+  }
+  """, grant: { :stdout }).init()
+
+say("oldest first, whichever supervisor it is for")
+callAll([second, first, second, first].map(fn (-, supervisor) =>
+  vatOf(EXITS, :supervisor).init()))
+
+// As it is told, this causes another ending, which the other is to be told of.
+const CAUSES = """
+  class Causes {
+    public unhandledError(-, -) {}
+    public vatEnded(-, -) {
+      stdout.printStr("  causes: begins\\n")
+      const v = vats.make(code, supervisor: other)
+      try { v.init()() } catch {}
+      stdout.printStr("  causes: is done\\n")
+    }
+  }
+  => new Causes()
+  """
+const causes = vatOf(CAUSES, grant: {
+  :stdout,
+  :vats,
+  code:  flanCode.parse(EXITS),
+  other: first
+}).init()
+
+say("one at a time")
+told(vatOf(EXITS, supervisor: causes).init())
+say("the caller goes on")
