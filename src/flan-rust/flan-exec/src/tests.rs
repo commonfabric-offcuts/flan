@@ -6260,7 +6260,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
 }
 
 #[test]
-fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
+fn file_system_fails_for_a_path_no_file_can_have_without_asking_opener() {
     struct PanickingOpener;
 
     impl crate::FileOpener for PanickingOpener {
@@ -6333,6 +6333,31 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
         err.to_string(),
         format!("test@0+{}: Cannot get file status: EILSEQ.", prog.len())
     );
+
+    for (prog, message) in [
+        (r#"openRead("a\u{0}b")"#, "Cannot open file: EINVAL."),
+        (r#"openWrite("\u{0}")"#, "Cannot open file: EINVAL."),
+        (
+            r#"openWrite("x/\u{0}", append: true)"#,
+            "Cannot open file: EINVAL.",
+        ),
+        (r#"openWrite("\u{0}\u{d83d}")"#, "Cannot open file: EILSEQ."),
+        (r#"stat("a\u{0}b")"#, "Cannot get file status: EINVAL."),
+        (
+            r#"subDirectory("a\u{0}b")"#,
+            "Cannot get file status: EINVAL.",
+        ),
+    ] {
+        for files in ["fileSystem", "fileSystem.readOnly()"] {
+            let prog = format!("{files}.{prog}");
+            let err = sess.eval(&prog, Some("test"), ParseMode::Eval).unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                format!("test@0+{}: {message}", prog.len()),
+                "program: {prog}"
+            );
+        }
+    }
 }
 
 #[test]

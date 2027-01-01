@@ -149,7 +149,7 @@ export class FabricFileSystem extends FabricObject {
    * @returns {FabricInputStream} The stream.
    * @throws {FlanRuntimeError} Thrown if the path is not a string, or if
    *   the file cannot be opened (``Cannot open file: <code>.``), as one whose
-   *   path has an unpaired surrogate never can be.
+   *   path has an unpaired surrogate or a NUL never can be.
    */
   _model_openRead(path) {
     const name   = FabricFileSystem.#pathOf(
@@ -243,7 +243,7 @@ export class FabricFileSystem extends FabricObject {
    *   `@directory`, or `@other`; or `null` if there is nothing.
    * @throws {FlanRuntimeError} Thrown if the path is not a string, or if the
    *   host can't tell what is there (``Cannot get file status: <code>.``), as
-   *   it never can for a path which has an unpaired surrogate.
+   *   it never can for a path which has an unpaired surrogate or a NUL.
    */
   _model_stat(path) {
     const name = FabricFileSystem.#pathOf(
@@ -313,6 +313,13 @@ export class FabricFileSystem extends FabricObject {
    */
   static #ILLEGAL_PATH = 'EILSEQ';
 
+  /**
+   * @type {string} The error code for a path with a NUL in it: that of POSIX
+   * for an invalid argument, since a host's own functions can't be given such a
+   * path.
+   */
+  static #INVALID_PATH = 'EINVAL';
+
   /** @type {string} The key of the option `append`. */
   static #KEY_APPEND = 'append';
 
@@ -369,8 +376,9 @@ export class FabricFileSystem extends FabricObject {
    * @param {(code: string) => FlanRuntimeError} failureOf Function which makes
    *   the method's error for a failure with an error code.
    * @returns {string} The path.
-   * @throws {FlanRuntimeError} Thrown if it is not a string, or if it has an
-   *   unpaired surrogate (the code `EILSEQ`).
+   * @throws {FlanRuntimeError} Thrown if it is not a string, or if no file can
+   *   have it as a path: if it has an unpaired surrogate (the code `EILSEQ`),
+   *   or otherwise a NUL (`EINVAL`).
    */
   static #pathOf(methodName, path, failureOf) {
     BaseFabricValue.mustBeValue(path);
@@ -387,6 +395,10 @@ export class FabricFileSystem extends FabricObject {
       // No file has such a name, and a host asked for one may open another
       // file: Node puts U+FFFD in place of each unpaired surrogate.
       throw failureOf(FabricFileSystem.#ILLEGAL_PATH);
+    } else if (result.includes('\0')) {
+      // An opener need not look at the path, as `ReadOnlyOpener` doesn't for a
+      // file to write.
+      throw failureOf(FabricFileSystem.#INVALID_PATH);
     }
 
     return result;

@@ -6,7 +6,9 @@ import { FlanRuntimeError } from '@this/error';
 /**
  * A file opener which opens files only to read, by means of another opener. To
  * open one to write is always a failure with the code `EROFS`, whatever the
- * path is, so that the failure tells nothing of what is there.
+ * path is, so that the failure tells nothing of what is there. (A
+ * `FabricFileSystem` checks for a path which no file can have before it calls
+ * its opener.)
  */
 export class ReadOnlyOpener {
   /** @type {FileOpener} The other opener. */
