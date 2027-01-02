@@ -192,7 +192,8 @@ export class BaseValueParser extends BaseParser {
    * * `record`: the entries in order, each a spread entry or a
    *   `[key, value]` pair, each key a string or a part, each value a value,
    *   a part, a computed value, or what {@link #_impl_deleteEntry} gives
-   *   for `delete`.
+   *   for `delete`. This class leaves it to this method to check for a key
+   *   which is given twice.
    * * `pickle`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a computed value.
    * * `quant` and `hash`: `[unit, value]` and `[tag, payload]`, the unit or
@@ -2144,12 +2145,12 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Begins a record, after its `{`: read whole if it is empty, and otherwise
-   * opened, wanting its first value. A record literal may not name a key twice;
-   * we check that once the closing `}` is read, when it is known whether the
-   * record is a literal or a computed value (which may), and the check costs
-   * nothing more than building the record: a repeat shows as a record with
-   * fewer properties than were written, and only then do we locate the repeat
-   * (see {@link #duplicateKeyError}).
+   * opened, wanting its first value. A record literal may not name a key
+   * twice; we check that once the closing `}` is read. For a computed value,
+   * the concrete grammar does so (see {@link #_impl_construct}). For a
+   * literal, the check costs nothing more than building the record: a repeat
+   * shows as a record with fewer properties than were written, and only then
+   * do we locate the repeat (see {@link #duplicateKeyError}).
    *
    * @param {Token} open The `{` token.
    * @param {Array<ValueFrame>} stack The open containers.

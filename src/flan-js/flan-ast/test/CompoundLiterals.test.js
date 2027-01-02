@@ -279,9 +279,10 @@ describe('evaluation', () => {
       ${'{ (k): 1, (k): 2 }'}          | ${'{a:2}'}
       ${'{ (("a")): 1, a: 2 }'}        | ${'{a:2}'}
       ${'{ a: 1, (k): 2 }'}            | ${'{a:2}'}
-      ${'{ a: (1), a: 2 }'}            | ${'{a:2}'}
-      ${'{ a: 1, a: 2, b: [(1)] }'}    | ${'{a:2,b:[1]}'}
-    `('in a computed value, the later wins: $text', ({ text, expected }) => {
+      ${'{ a: 1, ("a"): 2 }'}          | ${'{a:2}'}
+      ${'{ a: 1, ...{ a: 2 } }'}       | ${'{a:2}'}
+      ${'{ ...{ a: 1 }, a: 2 }'}       | ${'{a:2}'}
+    `('by a part or a spread, the later wins: $text', ({ text, expected }) => {
       expect(run(text, { k: '"a"' })).toBe(expected);
     });
 
@@ -290,7 +291,15 @@ describe('evaluation', () => {
       ${'{ a: 1, a: 2 }'}                  | ${'1:9: Duplicate key: `a`.'}
       ${'[{ a: delete }, { a: 1, a: 2 }]'} | ${'1:25: Duplicate key: `a`.'}
       ${'[(1), { a: 1, a: 2 }]'}           | ${'1:15: Duplicate key: `a`.'}
-    `('in a literal, even inside a computed value, a syntax error: $text', ({ text, message }) => {
+      ${'{ a: (1), a: 2 }'}                | ${'1:11: Duplicate key: `a`.'}
+      ${'{ a: 1, "a": [1][0] }'}           | ${'1:9: Duplicate key: `a`.'}
+      ${'{ a: 1, a: 2, b: [(1)] }'}        | ${'1:9: Duplicate key: `a`.'}
+      ${'{ a: 1, ...{ b: 2 }, a: 3 }'}     | ${'1:22: Duplicate key: `a`.'}
+      ${'{ a: 1, (@b): 2, a: 3 }'}         | ${'1:18: Duplicate key: `a`.'}
+      ${'{ a: 1, a: delete, a: 3 }'}       | ${'1:20: Duplicate key: `a`.'}
+      ${'{ a: 1, a: 2, b: { c: delete } }'} | ${'1:9: Duplicate key: `a`.'}
+      ${'{ a: (1), b: 1, b: 2, a: 3 }'}    | ${'1:17: Duplicate key: `b`.'}
+    `('without parentheses, a syntax error: $text', ({ text, message }) => {
       expect(() => FlanParser.parseExpression(text)).toThrow(message);
       expect(() => FlanParser.parseExpression(text))
         .toThrow(FlanSyntaxError);
@@ -304,7 +313,7 @@ describe('evaluation', () => {
       ${'{ a: 1, a: delete }'}              | ${'{}'}
       ${'{ a: delete, a: 1 }'}              | ${'{a:1}'}
       ${'{ a: 1, b: 2, a: delete }'}        | ${'{b:2}'}
-      ${'{ a: 1, a: delete, a: 3 }'}        | ${'{a:3}'}
+      ${'{ a: 1, a: delete, (k): 3 }'}      | ${'{a:3}'}
       ${'{ b: 2, a: delete }'}              | ${'{b:2}'}
       ${'{ a: 1, b: 2, (k): delete }'}      | ${'{b:2}'}
       ${'{ (k): 1, a: delete }'}            | ${'{}'}
@@ -312,7 +321,6 @@ describe('evaluation', () => {
       ${'{ (@a): 1, ("a"): 2 }'}            | ${'{a:2}'}
       ${'{ a: (x), (k): delete, c: 3 }'}    | ${'{c:3}'}
       ${'{ void: 1, true: delete }'}        | ${'{void:1}'}
-      ${'{ a: 1, a: 2, b: { c: delete } }'} | ${'{a:2,b:{}}'}
       ${'[{ a: delete }, { b: 1 }]'}        | ${'[{},{b:1}]'}
       ${'#Abc@1 { a: 1, a: delete }'}       | ${'#Abc@1{}'}
       ${'#Abc@1({ a: delete, b: (x[0]) })'} | ${'#Abc@1{b:7}'}
@@ -503,7 +511,7 @@ describe('expressions without parentheses at value positions', () => {
     ${'[{ a: 1 }["a"], [(x)][0][1]]'}        | ${'[1,8]'}
     ${'[(x), (x).length, ((x))[0]]'}         | ${'[[7,8],2,7]'}
     ${'{ a: x, b: x[1], c: r["a"] }'}        | ${'{a:[7,8],b:8,c:1}'}
-    ${'{ a: x, a: 1 }'}                      | ${'{a:1}'}
+    ${'{ a: x, (k): 1 }'}                    | ${'{a:1}'}
     ${'{ n: "abc".length, (k): s }'}         | ${'{a:"abc",n:3}'}
     ${'{ a: [x, [x[0]]] }'}                  | ${'{a:[[7,8],[7]]}'}
     ${'#T@1 [x[0], n]'}                      | ${'#T@1[7,2]'}

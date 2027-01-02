@@ -1455,7 +1455,7 @@ describe('optional elements and entries', () => {
     ${'[1, ?value[@a], ?value[@z], 2]'}        | ${'[1,1,2]'}
     ${'[?value[@z]]'}                          | ${'[]'}
     ${'{ x: ?value[@a], y: ?value[@z] }'}      | ${'{x:1}'}
-    ${'{ a: 2, a: ?value[@z] }'}               | ${'{a:2}'}
+    ${'{ a: 2, (@a): ?value[@z] }'}            | ${'{a:2}'}
     ${'{ (@q): ?value[@a] }'}                  | ${'{q:1}'}
   `('evaluates `$expr` to $expected', ({ expr, expected }) => {
     expect(textOf(expr)).toBe(expected);
@@ -1489,8 +1489,8 @@ describe('shorthand entries of a record literal', () => {
     ${'{ :value }'}                            | ${'{value:{a:1}}'}
     ${'{ :?value }'}                           | ${'{value:{a:1}}'}
     ${'{ x: 1, :value, ...value }'}            | ${'{a:1,value:{a:1},x:1}'}
-    ${'{ :value, value: 2 }'}                  | ${'{value:2}'}
-    ${'{ value: 2, :value, value: delete }'}   | ${'{}'}
+    ${'{ :value, (@value): 2 }'}               | ${'{value:2}'}
+    ${'{ :value, value: delete }'}             | ${'{}'}
     ${'{ :#ident("value") }'}                  | ${'{value:{a:1}}'}
     ${'{ : value }'}                           | ${'{value:{a:1}}'}
     ${'{ const ?v = value[@z]; => { :?v, w: 1 } }'} | ${'{w:1}'}
@@ -1505,6 +1505,8 @@ describe('shorthand entries of a record literal', () => {
     ${'{ :true }'}       | ${'1:4: Cannot use `true` as a name: it is a reserved word.'}
     ${'{ :a.b }'}        | ${'1:5: Unexpected token `.`; expected `,` or `}`.'}
     ${'{ :1 }'}          | ${'1:4: Unexpected token `1`; expected an identifier.'}
+    ${'{ a: 1, :a }'}    | ${'1:9: Duplicate key: `a`.'}
+    ${'{ :a, :?a }'}     | ${'1:7: Duplicate key: `a`.'}
   `('reports $message for $text', ({ text, message }) => {
     const parse = () => FlanParser.parseExpression(text);
 

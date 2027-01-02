@@ -359,6 +359,7 @@ export class LanguageValueParser extends BaseValueParser {
 
       case 'record': {
         this.#literalChecker.checkRecord(parts);
+        this.#checkKeysOnce(parts, positions?.keys ?? []);
         this.#lastRecordParts = parts;
         return new NodeBox(this.#recordNodeOf(parts, positions, span));
       }
@@ -1088,6 +1089,42 @@ export class LanguageValueParser extends BaseValueParser {
     if (IdentifierUtil.isIdentifier(text)) {
       throw FlanSyntaxError.formatPrefixInExpression(
         `${text}:`, stream.locationAt(start));
+    }
+  }
+
+  /**
+   * Checks that a record literal which isn't a literal value has no key twice,
+   * as the base class does for one which is. Only the keys which are written
+   * without parentheses count, the names of shorthand entries among them, and
+   * only those of entries which give a value: one with `delete` takes the key
+   * away, and so repeats nothing.
+   *
+   * @param {Array<*>} parts The entries, as {@link #_impl_construct} takes
+   *   them.
+   * @param {Array<number>} keys The positions of the keys, a start and an end
+   *   for each entry which isn't a spread.
+   */
+  #checkKeysOnce(parts, keys) {
+    const seen = new Set();
+    let   at   = 0;
+
+    for (const part of parts) {
+      if (part instanceof SpreadItem) {
+        continue;
+      }
+
+      const [key, value] = part;
+
+      if ((typeof key === 'string') && (value !== WithoutItem.INSTANCE)) {
+        if (seen.has(key)) {
+          throw FlanSyntaxError.duplicateKey(
+            key, this._prot_stream.locationAt(keys[at]));
+        }
+
+        seen.add(key);
+      }
+
+      at += 2;
     }
   }
 

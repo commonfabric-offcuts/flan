@@ -105,19 +105,12 @@ $ fvi --write-format=compact \
 --
 
 #
-# Literal values by themselves make a literal value, not a computed value: a
-# repeated key in one is a syntax error, and a computed value may repeat a key.
+# Literal values by themselves make a literal value, not a computed value.
 #
 
 $ fvi --write-format=compact \
   '[1, "a", null, true, infinity, [2], { b: 3 }]' < value.fval
 [1,"a",null,true,infinity,[2],{b:3}]
---
-
-$ fvi --write-format=compact \
-  '{ a: it[@n], a: 1 }; { a: 1, a: [1][0] }' < value.fval
-{a:1}
-{a:1}
 --
 
 #

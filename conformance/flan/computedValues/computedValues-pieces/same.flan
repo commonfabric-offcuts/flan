@@ -16,6 +16,6 @@ const deep = nest(0)
 
 stdout.printStr(`${nest({ ...r }) :==: nest(r)} `)
 stdout.printStr(`${nest({ ...r, a: ?void, b: delete }) :==: nest(r)} `)
-stdout.printStr(`${{ a: [deep], ...{ a: [nest(0)] }, a: ?[deep] }.size}\n`)
+stdout.printStr(`${{ a: [deep], ...{ a: [nest(0)] }, (@a): ?[deep] }.size}\n`)
 
 nest({ ...r, a: v }) :==: nest(r)

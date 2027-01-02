@@ -349,7 +349,8 @@ Four kinds of errors come later than that:
 * An [impossible literal](./expressions.md#expressions), which is looked for
   once the whole of the literal or the argument list is read: `[...3, 1 2]`
   reports the `2`, and `[...3, 1]` the `3`. Of several in one, the first is
-  reported.
+  reported. In a record, they are looked for before its repeated keys:
+  `{ a: 1, a: 2, ...3 }` reports the `3`.
 * What is wrong with an [FVJ1](../formats/fvj1.md) value other than its JSON,
   which is looked for once all of the value's JSON is read:
   `fvj1:[{"/a b": 2}, ]` reports the `]`, and `fvj1:[{"/a b": 2}]` the reserved
@@ -639,17 +640,15 @@ Each of these is located at the start of the offending token.
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
 * `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
-  however it is written: `{ a: 1, "a": 2 }`. _key_ is shown as [quoting in
-  messages](#quoting-in-messages) states. Located at the first key which
-  repeats an earlier one. The check is made when the record's closing `}` is
-  read, so any syntax error before that point, a duplicate key in a nested
-  record included, is the one reported. (A Flan record literal with an
-  expression or a `delete` entry in it may repeat a key, the later
-  winning;
-  see the
+  however it is written: `{ a: 1, "a": 2 }`. In Flan, that is so whatever the
+  values are, and a shorthand entry names its key too: `{ a: x, :a }`. But a key
+  in parentheses, a spread entry, and a `delete` entry repeat nothing (see the
   [`record`](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
-  page.) JSON and FVJ1 objects have the same message,
-  [below](#json-syntax-errors).
+  page). _key_ is shown as [quoting in messages](#quoting-in-messages) states.
+  Located at the first key which repeats an earlier one. The check is made when
+  the record's closing `}` is read, so any syntax error before that point, a
+  duplicate key in a nested record included, is the one reported. JSON and FVJ1
+  objects have the same message, [below](#json-syntax-errors).
 * ``Invalid tag: `<word>`.`` -- An unquoted pickle or hash tag, or `quant`
   unit (for a pickle or a unit, a word or number token; for a hash, the
   first run inside the brackets, which a `:` follows) whose name is not a

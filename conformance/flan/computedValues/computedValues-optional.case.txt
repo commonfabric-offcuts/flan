@@ -18,7 +18,7 @@ $ fvi --no-read --write-format=compact 'const ?n = void; const y = 2; const k = 
 # does.
 #
 
-$ fvi --no-read --write-format=compact '[{ a: 1, a: ?void }, { a: 1, a: ?2 }, { ...{ a: 1 }, a: ?void }]'
+$ fvi --no-read --write-format=compact '[{ a: 1, (@a): ?void }, { a: 1, (@a): ?2 }, { ...{ a: 1 }, a: ?void }]'
 [{a:1},{a:2},{a:1}]
 --
 

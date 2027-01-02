@@ -6107,9 +6107,9 @@ export class Parser {
     * then: What to do with its node.
   ---
   fn parseRecord(then :: Function) :: void {
-    const start       = tokens[at][@start]
-    const partsBefore = partCount
-    const entries     = new ListBuilder()
+    const start   = tokens[at][@start]
+    const entries = new ListBuilder()
+    const named   = new ListBuilder()
 
     fn finish() :: void {
       const all = entries.build()
@@ -6123,12 +6123,7 @@ export class Parser {
 
       lastEntries = all
 
-      // Only in a record which is a value may no key be written twice.
-      if (isLiteral(node) && (partCount == partsBefore)
-          && (node.payload[@value].size != all.length)) {
-        failKeyTwice(all)
-      }
-
+      checkKeysOnce(named.build())
       go(then, node)
     }
 
@@ -6140,6 +6135,16 @@ export class Parser {
       } else {
         finish()
       }
+    }
+
+    // Adds an entry whose key is written without parentheses. One with `delete`
+    // takes the key away, and so repeats nothing.
+    fn addNamed(entry :: Record) :: void {
+      if (entry[@kind] != @removals) {
+        named.add(entry)
+      }
+
+      addEntry(entry)
     }
 
     fn parseEntry() :: void {
@@ -6157,7 +6162,7 @@ export class Parser {
           })
         })
       } else if (text == ":") {
-        go(addEntry, readShorthand(fn (-) {}))
+        go(addNamed, readShorthand(fn (-) {}))
       } else if (text == "(") {
         partCount += 1
         parseParentheses(fn (node) {
@@ -6178,7 +6183,7 @@ export class Parser {
             entryStart)
         }
 
-        parseEntryValue(IN_RECORD, entryStart, key, "delete", addEntry)
+        parseEntryValue(IN_RECORD, entryStart, key, "delete", addNamed)
       }
     }
 
@@ -6193,16 +6198,31 @@ export class Parser {
   }
 
   ---
-  Stops at the first key of a record which an earlier entry has.
+  Checks that no two entries of a record have one key, and stops at the first
+  whose key an earlier one has.
 
   * args:
-    * entries: The entries, each a pair of literals.
+    * entries: The entries whose keys are written without parentheses, but for
+      those with `delete`.
   ---
-  fn failKeyTwice(entries :: Records) :: void {
+  fn checkKeysOnce(entries :: Records) :: void {
+    fn keyOf(entry) => entry[@args][0].payload[@value]
+
+    const pairs = new ListBuilder()
+
+    entries.forEach(fn (-, entry) {
+      pairs.addAll([keyOf(entry), true])
+    })
+
+    // It costs less to count the keys than to look for each of them in turn.
+    if ({}.with(...pairs.build()).size == entries.length) {
+      return
+    }
+
     let keys = {}
 
     entries.forEach(fn (-, entry) {
-      const key = entry[@args][0].payload[@value]
+      const key = keyOf(entry)
 
       if (keys[key]?) {
         stop(
