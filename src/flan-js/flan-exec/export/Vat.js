@@ -380,6 +380,17 @@ export class Vat {
   static #NO_KEYWORDS = new Map();
 
   /**
+   * Gets the innermost call into a vat which is being evaluated.
+   * Internal: for a tool's `OutputBuffer` only, which has to know in which call
+   * each text it holds was printed.
+   *
+   * @returns {?import('#p/Frames').VatCall} The call, or `null` for none.
+   */
+  static currentCall() {
+    return Frames.state.vatCall;
+  }
+
+  /**
    * Calls a method of a value, as a program's call of it does (`x.m(...)`):
    * for a host which uses the language's objects as a program would, such
    * as `fvi` reading its input with a data format's `read`. The arguments

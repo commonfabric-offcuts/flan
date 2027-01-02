@@ -385,42 +385,51 @@ export class VatSides {
     const iotaFactory = state.iotaFactory;
     const vatCall     = state.vatCall;
     const isChecking  = state.isCheckingArg;
+    const call        =
+      { side: originSide, outer: vatCall, held: null, isDone: false };
 
     state.top           = null;
     state.callSite      = null;
     state.iotaFactory   = originSide.iotaFactory;
-    state.vatCall       = { side: originSide, outer: vatCall };
+    state.vatCall       = call;
     state.isCheckingArg = false;
     callerSide.block();
 
     let result;
 
     try {
-      // The object's vat has not ended, so it still holds the object.
-      result = new MethodCaller(name).invoke(
-        /** @type {BaseFabricValue} */ (origin), inArgs,
-        /** @type {ReadonlyMap<string, BaseFabricValue>} */ (inKeywords));
-    } catch (e) {
-      state.top           = top;
-      state.callSite      = callSite;
-      state.iotaFactory   = iotaFactory;
-      state.isCheckingArg = isChecking;
-      state.unsettled     = {
-        thrown: e, side: originSide, outer: state.unsettled
-      };
+      try {
+        // The object's vat has not ended, so it still holds the object.
+        result = new MethodCaller(name).invoke(
+          /** @type {BaseFabricValue} */ (origin), inArgs,
+          /** @type {ReadonlyMap<string, BaseFabricValue>} */ (inKeywords));
+      } catch (e) {
+        state.top           = top;
+        state.callSite      = callSite;
+        state.iotaFactory   = iotaFactory;
+        state.isCheckingArg = isChecking;
+        state.unsettled     = {
+          thrown: e, side: originSide, outer: state.unsettled
+        };
 
-      throw VatSides.errorFor(
-        VatSides.#errorOfCall(e, /** @type {BaseFabricValue} */ (origin), name,
-          originSide, callerSide),
-        originSide, callerSide);
+        throw VatSides.errorFor(
+          VatSides.#errorOfCall(e, /** @type {BaseFabricValue} */ (origin),
+            name, originSide, callerSide),
+          originSide, callerSide);
+      } finally {
+        callerSide.unblock();
+        state.top           = top;
+        state.callSite      = callSite;
+        state.iotaFactory   = iotaFactory;
+        state.vatCall       = vatCall;
+        state.isCheckingArg = isChecking;
+        call.isDone         = true;
+      }
+
+      if (call.held !== null) {
+        VatSides.writeOut(call, callerSide);
+      }
     } finally {
-      callerSide.unblock();
-      state.top           = top;
-      state.callSite      = callSite;
-      state.iotaFactory   = iotaFactory;
-      state.vatCall       = vatCall;
-      state.isCheckingArg = isChecking;
-
       if (state.messages !== null) {
         state.messages.deliverAfterCall(callerSide);
       }
@@ -500,7 +509,9 @@ export class VatSides {
    * @param {?VatSide} caller The vat which control has returned to, whose code
    *   goes on once this is done, and so which takes no call meanwhile; or
    *   `null` for none.
-   * @returns {?FailedDelivery} What went wrong, or `null` if nothing did.
+   * @returns {{ failed: ?FailedDelivery, unwritten: ?FlanRuntimeError }} What
+   *   went wrong, or `null` if nothing did; and the failure to write what the
+   *   method printed, if that was held back, or `null` if there is none.
    */
   static deliver(message, caller) {
     const { from, reason, supervision, to, unhandled } = message;
@@ -515,7 +526,7 @@ export class VatSides {
 
     if (!method.isMethodOf(object)) {
       // It need not have `vatEnded()`. It was made sure to have the other.
-      return null;
+      return { failed: null, unwritten: null };
     }
 
     const args = (unhandled === null)
@@ -531,11 +542,13 @@ export class VatSides {
     const vatCall     = state.vatCall;
     const isChecking  = state.isCheckingArg;
     const unsettled   = state.unsettled;
+    const call        =
+      { side: to, outer: vatCall, held: null, isDone: false };
 
     state.top           = null;
     state.callSite      = null;
     state.iotaFactory   = to.iotaFactory;
-    state.vatCall       = { side: to, outer: vatCall };
+    state.vatCall       = call;
     state.isCheckingArg = false;
     state.unsettled     = null;
     caller?.block();
@@ -543,16 +556,23 @@ export class VatSides {
     /** @type {Array<BaseFabricValue>} */
     let inArgs = [];
 
-    try {
-      inArgs = VatSides.crossArgs(args, null, from, to)[0];
-      method.invoke(object, inArgs);
-      return null;
-    } catch (e) {
-      state.unsettled = { thrown: e, side: to, outer: state.unsettled };
-      VatSides.settle();
+    /** @type {?FailedDelivery} */
+    let failed = null;
 
-      return VatSides.#failedDeliveryOf(
-        e, to, (unhandled === null) ? null : inArgs[0]);
+    try {
+      try {
+        inArgs = VatSides.crossArgs(args, null, from, to)[0];
+        method.invoke(object, inArgs);
+      } catch (e) {
+        state.unsettled = { thrown: e, side: to, outer: state.unsettled };
+        VatSides.settle();
+        failed = VatSides.#failedDeliveryOf(
+          e, to, (unhandled === null) ? null : inArgs[0]);
+      }
+
+      // The vat which control is with didn't make this call, so what was
+      // printed in it is written out while it's still the call's.
+      return { failed, unwritten: VatSides.#unwrittenOf(call) };
     } finally {
       caller?.unblock();
       state.top           = top;
@@ -561,6 +581,7 @@ export class VatSides {
       state.vatCall       = vatCall;
       state.isCheckingArg = isChecking;
       state.unsettled     = unsettled;
+      call.isDone         = true;
     }
   }
 
@@ -698,6 +719,33 @@ export class VatSides {
     }
 
     Frames.state.unsettled = null;
+  }
+
+  /**
+   * Writes out what was printed in a call into a vat and is still held back,
+   * once the call has come to its end with a result, and the calling vat's
+   * state is restored. A failure to write it is an error of the calling vat's,
+   * as that of a call into a vat which is blocked is. This does nothing for a
+   * call from a host, which writes out what is held itself, or from a vat which
+   * has ended.
+   *
+   * @param {VatCall} call The call, whose `held` is not `null`.
+   * @param {VatSide} callerSide The calling vat.
+   * @throws {*} Thrown if it can't be written: an `Error` of the problem
+   *   `IoFailed`.
+   */
+  static writeOut(call, callerSide) {
+    if (callerSide.isHost || callerSide.ended) {
+      return;
+    }
+
+    const problem = VatSides.#unwrittenOf(call)?.problem ?? null;
+
+    if (problem !== null) {
+      throw new FabricError(SystemIotas.INTERNAL.makeIota(),
+        ErrorValues.problemValueOf(problem.name, problem.facts), null,
+        Frames.captureInBuiltIn()).carrier;
+    }
   }
 
   /**
@@ -1048,6 +1096,27 @@ export class VatSides {
     from.setOrigin(local, object);
 
     return to.setLocal(object, local);
+  }
+
+  /**
+   * Writes out what was printed in a call into a vat, if it is still held back.
+   *
+   * @param {VatCall} call The call.
+   * @returns {?FlanRuntimeError} The failure to write text of the current call,
+   *   of the problem `IoFailed`, or `null` if there is none.
+   */
+  static #unwrittenOf(call) {
+    try {
+      call.held?.flush();
+      return null;
+    } catch (e) {
+      if ((e instanceof FlanRuntimeError) && (e.value === null)
+          && (e.problem?.name === 'IoFailed')) {
+        return e;
+      }
+
+      throw e;
+    }
   }
 
   static {

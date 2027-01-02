@@ -1,0 +1,63 @@
+// Has a supervisor, in a vat of its own, which prints where `stdout` can't be written. It
+// prints to `stderr`, at the end, what came of each call.
+
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+let notes = []
+
+fn note(name, func) {
+  const what = try {
+    => `gives ${func() ?? "void"}`
+  } catch (e) {
+    => `raises: ${messageOf(e)}`
+  }
+
+  notes = [...notes, `${name} ${what}\n`]
+}
+
+const log = vats.make(
+  flanCode.parse("""
+    class Log {
+      let count = 0
+
+      public unhandledError(error, -) { throw error }
+
+      public vatEnded(-, -) {
+        count += 1
+        try { stdout.printStr("s") } catch { count = -100 }
+      }
+
+      public "get count"() => count
+    }
+
+    => new Log()
+    """),
+  grant: { :stdout }
+).init()
+
+fn exiting() => vats.make(
+  flanCode.parse("=> fn () => intrinsics.exit.break(3)"),
+  supervisor: log
+).init()
+
+// What the supervisor prints is no failure of the call, nor of the caller's next ones.
+const first = exiting()
+
+note("exit", fn () => first())
+note("read, after that", fn () {
+  fileSystem.openRead("text.txt").readByte()
+})
+note("count", fn () => log.count)
+
+// What the caller had printed is not the supervisor's failure.
+const second = exiting()
+
+stdout.printStr("c")
+note("exit, after a print", fn () => second())
+note("read, after that", fn () {
+  fileSystem.openRead("text.txt").readByte()
+})
+note("count", fn () => log.count)
+
+notes.forEach(fn (-, text) { stderr.printStr(text) })

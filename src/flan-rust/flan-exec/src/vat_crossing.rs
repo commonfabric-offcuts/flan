@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use flan_ast::core_ast::AstError;
 use flan_ast::{NotInProject, variable_text_of};
-use flan_data_model::{Problem, RuntimeError, Value};
+use flan_data_model::{FabricPickle, Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, check_no_project,
     first_use_spans, locating_span, program_from_value, vat_program_of,
@@ -769,7 +769,16 @@ pub(crate) fn make_vat_blocked_error(
     caller_stack: Vec<RawStackFrame>,
 ) -> Arc<ErrorObject> {
     let problem = problem_err(Problem::VatBlocked {}).problem().clone();
+    make_error_of_call(caller_vat, problem, caller_stack)
+}
 
+/// Makes the error of a problem which a call into a vat raises in the calling one, and which none
+/// of the called one's code had a part in.
+pub(crate) fn make_error_of_call(
+    caller_vat: VatId,
+    problem: FabricPickle,
+    caller_stack: Vec<RawStackFrame>,
+) -> Arc<ErrorObject> {
     Arc::new(ErrorObject::in_vat(
         system_iotas::INTERNAL_ID,
         caller_vat,

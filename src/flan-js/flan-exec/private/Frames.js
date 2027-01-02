@@ -28,10 +28,17 @@ import { CallSite } from '#p/CallSite';
  */
 
 /**
- * @typedef {{ side: VatSide, outer: ?VatCall }} VatCall
- * A call into a vat, from another or from the host, which is being evaluated:
- * the called vat's `side`, and the `outer` such call which this one is inside,
- * or `null` for none.
+ * @typedef {{
+ *   side:   VatSide,
+ *   outer:  ?VatCall,
+ *   held:   ?{ flush: () => void },
+ *   isDone: boolean
+ * }} VatCall
+ * A call into a vat, from another or from the host: the called vat's `side`;
+ * the `outer` such call which this one is inside, or `null` for none; what
+ * holds back output which was printed in it, if anything does, or `null`; and
+ * whether it is done. A tool's `OutputBuffer` sets `held`, and
+ * `VatSides.writeOut()` has it write out what it holds.
  */
 
 /**

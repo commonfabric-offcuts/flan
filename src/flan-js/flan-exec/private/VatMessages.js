@@ -187,8 +187,18 @@ export class VatMessages {
 
         this.#handling = message;
         this.#hasError = (message.unhandled !== null);
-        this.#settle(
-          message, VatSides.deliver(message, isDone ? null : current));
+
+        const { failed, unwritten } =
+          VatSides.deliver(message, isDone ? null : current);
+
+        try {
+          this.#settle(message, failed);
+        } finally {
+          if (unwritten !== null) {
+            VatMessages.#sendUp(
+              new UnhandledError(unwritten), message.from, message.step);
+          }
+        }
       }
     } finally {
       this.#handling = null;

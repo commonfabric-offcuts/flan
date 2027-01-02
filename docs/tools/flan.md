@@ -183,7 +183,9 @@ start: a read of it is the error ``Cannot read from `stdin`: it is closed.``,
 not the end of the input. `flan` writes the program's output in batches, and
 before each read of `stdin`, or of a file the program opens, writes out what it
 has held back, so that a prompt the program writes comes out before the program
-waits for input.
+waits for input. It does that before the return of a call into a vat, too, [if
+anything was printed in
+it](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail-among-vats).
 
 The program opens files through `fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), which `flan`

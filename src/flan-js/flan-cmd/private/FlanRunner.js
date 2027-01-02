@@ -110,7 +110,8 @@ export class FlanRunner {
   static run(args, io, bufferSize) {
     const streams = new StandardStreams(io);
     const buffer  =
-      new OutputBuffer((text) => streams.write(1, text), bufferSize);
+      new OutputBuffer((text) => streams.write(1, text), bufferSize,
+        Vat.currentCall);
     const flush   = () => buffer.flush();
 
     // Text for stderr, and bytes for either stream, go after the text held,

@@ -1,0 +1,82 @@
+#
+# Writes to stdout which fail where several vats print to it. What is printed in
+# a call into a vat is written out before the call returns, so a failure is of
+# the vat which printed the text, or of the call into it. Stdout is open only to
+# read here, so every write to it fails.
+#
+
+#
+# What each call gives or raises. The program states what each part is for.
+#
+$ flan calls.flan 1< /dev/null
+--
+stderr:
+print raises: Cannot write to `stdout`: EBADF.
+printMore gives caught inside
+printRead gives caught inside
+read gives done
+silent, after a print gives done
+read, after that raises: Cannot write to `stdout`: EBADF.
+read, after nothing gives done
+print, after a print raises: Cannot write to `stdout`: EBADF.
+read, after that gives done
+fail raises: #my.Problem@1{}
+a print after that, and a read raises: Cannot write to `stdout`: EBADF.
+fail raises: #my.Problem@1{}
+read, after that raises: Cannot write to `stdout`: EBADF.
+print, by way of another vat gives caught inside
+init raises: Cannot write to `stdout`: EBADF.
+its ending gives @core.problem.VatInitFailed@1
+exit raises: The vat has ended: The vat's program called `exit` with status 3.
+read, after that raises: Cannot write to `stdout`: EBADF.
+--
+
+#
+# The failure is located at the call, and has the calling program's stack.
+#
+$ flan --eval \
+    'vats.make('\
+'dataFormats.flanCode.parse("stdout.printStr(\"x\")"), grant: { :stdout }'\
+').init()' \
+    1< /dev/null
+--
+stderr:
+(program):1:1-90: Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# What was printed in a call which raised an error of its own is the caller's. If
+# the caller prints and reads nothing more, that fails at the end of the run,
+# after the report of the error, if nothing caught it.
+#
+$ flan --eval \
+    'vats.make('\
+'dataFormats.flanCode.parse("stdout.printStr(\"x\"); throw #my.Problem@1 {}")'\
+', grant: { :stdout }).init()' \
+    1< /dev/null
+--
+stderr:
+(text)@22+22: #my.Problem@1{}
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# What a supervisor's method prints is written out as the method ends. No vat
+# made that call, so a failure is an unhandled error. Here, nothing handles the
+# two there are, so `flan` reports them.
+#
+$ flan supervisor.flan 1< /dev/null
+--
+stderr:
+exit raises: The vat has ended: The vat's program called `exit` with status 3.
+read, after that gives void
+count gives 1
+exit, after a print raises: The vat has ended: The vat's program called `exit` with status 3.
+read, after that raises: Cannot write to `stdout`: EBADF.
+count gives 2
+Cannot write to `stdout`: EBADF.
+Cannot write to `stdout`: EBADF.
+--
+exit 1

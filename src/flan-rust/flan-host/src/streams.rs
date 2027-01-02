@@ -19,8 +19,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use flan::exec::{
-    ByteSource, CloseError, FileKind, FileOpenError, FileOpener, IoTarget, StreamReadError,
-    StreamWriteError, StreamWriter, io_error_to_stream_error, io_failure_message,
+    ByteSource, CallId, CloseError, FileKind, FileOpenError, FileOpener, HeldOutput, IoTarget,
+    StreamReadError, StreamWriteError, StreamWriter, current_call, io_error_to_stream_error,
+    io_failure_message, note_output, note_output_of_call_from, running_call_of,
 };
 use flan::tty::{Palette, RenderWidth, Rgb, StreamFacts, StreamStyles};
 use flan::util::FlanString;
@@ -359,6 +360,12 @@ struct StreamsInner {
     hold_stdout: bool,
     held_target: HeldTarget,
     stdout_buf: Vec<u8>,
+    /// The parts of `stdout_buf` which were printed in different calls into vats, each
+    /// where it starts, and in which call. Each call but the first is inside the one
+    /// before it.
+    held_parts: Vec<(CallId, usize)>,
+    /// The failures which are yet to be raised, each with the call whose text it's of.
+    held_failures: Vec<(CallId, StreamWriteError)>,
     partial: Option<PartialLineFlag>,
     batch_partial: Option<BatchPartialLine>,
     stdout_closed: bool,
@@ -430,17 +437,99 @@ impl StreamsInner {
         ))
     }
 
+    /// Holds text which is printed in the current call into a vat, or outside any, and
+    /// writes out all that's held if there is enough. Output is written out before a call
+    /// into a vat returns, if anything was printed in it, so whatever is held is of the
+    /// current call, or of those which that is inside.
+    fn hold(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        let call = current_call();
+        if self.held_parts.last().is_none_or(|&(last, _)| last != call) {
+            self.begin_held_part(call)?;
+        }
+        self.stdout_buf.extend_from_slice(bytes);
+        if self.stdout_buf.len() >= STDOUT_BATCH_LIMIT {
+            self.flush_held_before(1, &[])?;
+        }
+        Ok(())
+    }
+
+    /// Gets ready to hold text of another call than the last text which is held, if any is.
+    /// A failure of the call's which is yet to be raised is raised now.
+    fn begin_held_part(&mut self, call: CallId) -> Result<(), StreamWriteError> {
+        if let Some(failure) = self.take_held_failure(call) {
+            return Err(failure);
+        }
+        match self.held_parts.last_mut() {
+            Some((last, _)) if running_call_of(*last) == call => *last = call,
+            _ => self.held_parts.push((call, self.stdout_buf.len())),
+        }
+        note_output();
+        Ok(())
+    }
+
+    /// Takes the failures of a call which are yet to be raised, and returns the first.
+    fn take_held_failure(&mut self, call: CallId) -> Option<StreamWriteError> {
+        let mut first = None;
+        self.held_failures.retain_mut(|(of, failure)| {
+            let is_other = running_call_of(*of) != call;
+            if !is_other && first.is_none() {
+                first = Some(failure.clone());
+            }
+            is_other
+        });
+        first
+    }
+
+    /// Writes out what is held. Text of calls which the current one is inside is written by
+    /// itself, and a failure to do that is kept, for the call which it's of.
     fn flush_held_before(
         &mut self,
         waiting_fd: i32,
         waiting_bytes: &[u8],
     ) -> Result<(), StreamWriteError> {
-        if self.stdout_buf.is_empty() {
+        if self.stdout_buf.is_empty() && self.held_failures.is_empty() {
             return Ok(());
         }
+        let current = current_call();
+        let failure = self.take_held_failure(current);
         let held = std::mem::take(&mut self.stdout_buf);
+        let parts = std::mem::take(&mut self.held_parts);
+        let mut at = 0;
+        while at < held.len() {
+            // What is from here on and of the same call.
+            let call_at = |start: usize| {
+                let after = parts.partition_point(|&(_, other)| other <= start);
+                running_call_of(parts[after - 1].0)
+            };
+            let call = call_at(at);
+            let end = parts
+                .iter()
+                .map(|&(_, start)| start)
+                .find(|&start| start > at && call_at(start) != call)
+                .unwrap_or(held.len());
+            match self.write_held(&held[at..end], waiting_fd, waiting_bytes) {
+                Err(failure @ StreamWriteError::Failed { .. }) if call != current => {
+                    self.held_failures.push((call, failure));
+                    note_output_of_call_from(call);
+                }
+                result => result?,
+            }
+            at = end;
+        }
+        failure.map_or(Ok(()), Err)
+    }
+
+    fn write_held(
+        &mut self,
+        held: &[u8],
+        waiting_fd: i32,
+        waiting_bytes: &[u8],
+    ) -> Result<(), StreamWriteError> {
         match &mut self.held_target {
-            HeldTarget::Stdout => match self.write_fd_tagged(1, &held) {
+            HeldTarget::Stdout => match self.write_fd_tagged(1, held) {
                 Ok(()) => Ok(()),
                 Err(StreamWriteError::ReaderGone) => {
                     // Deliver what the waiting write to the other healthy stream
@@ -460,7 +549,7 @@ impl StreamsInner {
                 let Some(f) = file.as_mut() else {
                     return Err(result_file_error(path, StreamWriteError::failed("EBADF")));
                 };
-                f.write_all_bytes(&held)
+                f.write_all_bytes(held)
                     .map_err(|e| result_file_error(path, e))
             }
         }
@@ -474,10 +563,7 @@ impl StreamsInner {
         if matches!(self.held_target, HeldTarget::Stdout) {
             return self.write_text_inner(1, bytes, note_batch_partial);
         }
-        self.stdout_buf.extend_from_slice(bytes);
-        if self.stdout_buf.len() >= STDOUT_BATCH_LIMIT {
-            self.flush_held_before(0, &[])?;
-        }
+        self.hold(bytes)?;
         if note_batch_partial && let Some(ref mut bp) = self.batch_partial {
             bp.note_target(PartialTarget::ResultFile, bytes);
         }
@@ -584,10 +670,7 @@ impl StreamsInner {
             flag.note_bytes(bytes);
         }
         if fd == 1 && self.hold_stdout {
-            self.stdout_buf.extend_from_slice(bytes);
-            if self.stdout_buf.len() >= STDOUT_BATCH_LIMIT {
-                self.flush_held_before(1, &[])?;
-            }
+            self.hold(bytes)?;
             if note_batch_partial {
                 self.note_batch_partial(fd, bytes);
             }
@@ -685,6 +768,8 @@ impl StandardStreams {
                 hold_stdout,
                 held_target: HeldTarget::Stdout,
                 stdout_buf: Vec::new(),
+                held_parts: Vec::new(),
+                held_failures: Vec::new(),
                 partial,
                 batch_partial: None,
                 stdout_closed: false,
@@ -1004,6 +1089,15 @@ impl StandardStreams {
         } else {
             CLOSE_FAILED_STATUS
         }
+    }
+}
+
+impl HeldOutput for StandardStreams {
+    fn write_out(&self) -> Result<(), StreamWriteError> {
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .flush()
     }
 }
 
@@ -1457,12 +1551,14 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use flan::exec::{CloseError, FileKind, FileOpener, StreamWriteError};
+    use flan::tty::{Palette, RenderWidth, StreamFacts};
     use flan::util::FlanString;
 
     use super::{
         CLOSE_FAILED_STATUS, OsFileOpener, READER_GONE_STATUS, RawFdIo, RunStatus, StandardStreams,
-        WRITE_FAILED_STATUS, result_of_close, target_of_fd,
+        StyleProvider, WRITE_FAILED_STATUS, result_of_close, target_of_fd,
     };
+    use crate::grants::make_session;
 
     #[derive(Clone, Default)]
     struct MockIoState {
@@ -1529,6 +1625,133 @@ mod tests {
         assert_eq!(kind_of(&format!("{this_file}/")), Ok(None));
         assert_eq!(kind_of("a\0b"), Err("EINVAL".to_string()));
         assert_eq!(kind_of(&"x".repeat(5000)), Err("ENAMETOOLONG".to_string()));
+    }
+
+    /// Runs a program which has `vat()`, which makes a vat of a text, and returns the
+    /// writes to `stdout`, each by itself, and what is written to `stderr`. Every write to
+    /// `stdout` which has an `!` in it fails.
+    fn run_with_vats(program: &str) -> (Vec<String>, String) {
+        #[derive(Default)]
+        struct Log {
+            writes: Vec<String>,
+            stderr: String,
+        }
+
+        struct LogIo(Arc<Mutex<Log>>);
+
+        impl RawFdIo for LogIo {
+            fn write_fd(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+                let mut log = self.0.lock().unwrap();
+                let text = String::from_utf8(bytes.to_vec()).unwrap();
+                if fd == 2 {
+                    log.stderr.push_str(&text);
+                } else if text.contains('!') {
+                    return Err(StreamWriteError::failed("EBADF"));
+                } else {
+                    log.writes.push(text);
+                }
+                Ok(())
+            }
+        }
+
+        let log = Arc::new(Mutex::new(Log::default()));
+        let streams = StandardStreams::with_io(Box::new(LogIo(Arc::clone(&log))), true, None);
+        let plain = StreamFacts {
+            is_terminal: false,
+            columns: None,
+        };
+        let mut session = make_session(
+            false,
+            true,
+            plain,
+            plain,
+            &streams,
+            Arc::new(NoStyles),
+            Vec::new(),
+            Vec::new(),
+            std::collections::BTreeMap::new(),
+        );
+        let program = format!(
+            "fn vat(text) => vats.make(dataFormats.flanCode.parse(text), \
+             grant: {{ :stderr, :stdout }}).init(); {program}"
+        );
+        session
+            .eval(&program, Some("test"), flan::ParseMode::Eval)
+            .unwrap();
+        assert_eq!(streams.finish_run(RunStatus::Exit(0)), 0);
+        let log = log.lock().unwrap();
+        (log.writes.clone(), log.stderr.clone())
+    }
+
+    struct NoStyles;
+
+    impl StyleProvider for NoStyles {
+        fn warm(&self) {}
+
+        fn stdout_style(&self) -> (Option<Palette>, RenderWidth) {
+            (None, RenderWidth::Unlimited)
+        }
+
+        fn defaults_for(
+            &self,
+            _is_stdout: bool,
+            _explicit_palette: bool,
+            explicit_width: Option<RenderWidth>,
+        ) -> (Option<Palette>, RenderWidth) {
+            (None, explicit_width.unwrap_or(RenderWidth::Unlimited))
+        }
+    }
+
+    #[test]
+    fn what_a_vat_printed_is_written_as_the_call_returns_and_otherwise_held() {
+        let (writes, _) = run_with_vats(
+            r#"
+            const silent = vat("=> fn () => 1")
+            const print  = vat("=> fn (text) { stdout.printStr(text) }")
+            stdout.printStr("a")
+            silent()
+            stdout.printStr("b")
+            silent()
+            print("c")
+            silent()
+            print("d")
+            stdout.printStr("e")
+            silent()
+            "#,
+        );
+        assert_eq!(writes, ["abc", "d", "e"]);
+    }
+
+    #[test]
+    fn a_failure_to_write_is_of_the_vat_which_printed_or_of_the_call_into_it() {
+        let (writes, stderr) = run_with_vats(
+            r#"
+            const print = vat("=> fn (text) { stdout.printStr(text) }")
+            const other = vat("=> fn () { stderr.printStr(\"in \") }")
+            const both  = vat("""
+              => fn (text) {
+                stdout.printStr(text)
+                stderr.printStr("in ")
+              }
+              """)
+            let notes = ""
+            fn note(func) {
+              const result = try { func(); => "ok" } catch (e) { => e.problem.payload[@code] }
+              notes = `${notes}${result} `
+            }
+            note(fn () { print("a!") })
+            stdout.printStr("b!")
+            note(fn () { other() })
+            note(fn () { other() })
+            stdout.printStr("c!")
+            note(fn () { both("d") })
+            stdout.printStr("e")
+            note(fn () { both("f!") })
+            stderr.printStr(notes)
+            "#,
+        );
+        assert_eq!(writes, ["d", "e"]);
+        assert_eq!(stderr, "in in in @EBADF @EBADF ok @EBADF @EBADF ");
     }
 
     #[test]

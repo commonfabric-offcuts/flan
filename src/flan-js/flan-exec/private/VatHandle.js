@@ -541,11 +541,12 @@ export class VatHandle {
     const callSite    = state.callSite;
     const iotaFactory = state.iotaFactory;
     const vatCall     = state.vatCall;
+    const call        = { side, outer: vatCall, held: null, isDone: false };
 
     state.top         = null;
     state.callSite    = null;
     state.iotaFactory = null;
-    state.vatCall     = { side, outer: vatCall };
+    state.vatCall     = call;
     callerSide.block();
 
     let result;
@@ -565,6 +566,11 @@ export class VatHandle {
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
       state.vatCall     = vatCall;
+      call.isDone       = true;
+    }
+
+    if (call.held !== null) {
+      VatSides.writeOut(call, callerSide);
     }
 
     return VatSides.resultFor(result, side, callerSide);

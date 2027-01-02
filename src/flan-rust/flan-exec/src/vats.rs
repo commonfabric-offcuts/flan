@@ -9,6 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use flan_data_model::{FabricPickle, Problem, RuntimeError};
@@ -20,6 +21,7 @@ use crate::session::EvalError;
 use crate::streams::FileSystemHandle;
 use crate::system_iotas;
 use crate::system_modules::ModuleLibrary;
+use crate::vat_calls::HeldOutput;
 use crate::vat_code::VatCode;
 use crate::vat_messages::{Supervision, VatMessages};
 
@@ -1042,6 +1044,8 @@ pub(crate) struct VatTable {
     /// Number of ended vats currently still in `vats` (used for O(1) skip of
     /// ended-vat reachability tracking when no vats have ended).
     ended_vat_count: usize,
+    /// What the host holds back output with, if it does.
+    pub(crate) held_output: Option<Rc<dyn HeldOutput>>,
     /// Errors which no call raised and no supervisor handled, in order, for the host to take.
     pub(crate) unhandled_errors: Vec<EvalError>,
     /// What the system has to tell supervisors, if there is anything.
@@ -1091,6 +1095,7 @@ impl VatTable {
             module_library: ModuleLibrary::embedded(),
             remade_origin: HashMap::new(),
             ended_vat_count: 0,
+            held_output: None,
             unhandled_errors: Vec::new(),
             messages: None,
         }

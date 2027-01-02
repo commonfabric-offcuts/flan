@@ -1,0 +1,99 @@
+// Calls vats where `stdout` can't be written, and prints to `stderr`, at the end, what
+// came of each call. Each read is of a file which has not been read before.
+
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+let notes = []
+
+fn note(name, func) {
+  const what = try {
+    => `gives ${func() ?? "void"}`
+  } catch (e) {
+    => `raises: ${messageOf(e)}`
+  }
+
+  notes = [...notes, `${name} ${what}\n`]
+}
+
+fn vatOf(text) => vats.make(
+  flanCode.parse(text),
+  grant: { :fileSystem, :stdout }
+)
+
+// What each of these gives says whether its own code caught anything.
+const face = vatOf("""
+  fn tried(func) => try { func(); => "done" } catch { => "caught inside" }
+
+  => {
+    fail:      fn () { stdout.printStr("f"); throw #my.Problem@1 {} },
+    passOn:    fn (func) => tried(fn () { func() }),
+    print:     fn () => tried(fn () { stdout.printStr("p") }),
+    printMore: fn () => tried(fn () {
+      let i = 0
+
+      while (i < 70000) {
+        stdout.printStr("p")
+        i += 1
+      }
+    }),
+    printRead: fn () => tried(fn () {
+      stdout.printStr("p")
+      fileSystem.openRead("text.txt").readByte()
+    }),
+    read:      fn () => tried(fn () { fileSystem.openRead("text.txt").readByte() }),
+    silent:    fn () => "done"
+  }
+  """).init()
+
+const other = vatOf("""
+  => fn (func) => (try { func(); => "done" } catch { => "caught inside" })
+  """).init()
+
+// What is printed in a call fails the call, and its own code can't catch that. But the
+// code can catch what fails within the call.
+note("print", fn () => face[@print]())
+note("printMore", fn () => face[@printMore]())
+note("printRead", fn () => face[@printRead]())
+
+// Nothing is held back by now.
+note("read", fn () => face[@read]())
+
+// What the caller printed fails the call, if the call has it written out. The called vat
+// observes nothing of that.
+stdout.printStr("c")
+note("silent, after a print", fn () => face[@silent]())
+note("read, after that", fn () => face[@read]())
+note("read, after nothing", fn () => face[@read]())
+
+stdout.printStr("c")
+note("print, after a print", fn () => face[@print]())
+note("read, after that", fn () => face[@read]())
+
+// An error of the called vat's own is what the call raises. What was printed is the
+// caller's then.
+note("fail", fn () => face[@fail]())
+note("a print after that, and a read", fn () {
+  stdout.printStr("c")
+  fileSystem.openRead("text.txt").readByte()
+})
+note("fail", fn () => face[@fail]())
+note("read, after that", fn () => face[@read]())
+
+// What one vat prints fails the call of the vat which called that one.
+note("print, by way of another vat", fn () => other(face[@print]))
+
+// A vat whose initialization fails ends, and one which ends raises that.
+const first = vatOf("stdout.printStr(\"i\"); => 1")
+
+note("init", fn () => first.init())
+note("its ending", fn () => first.endReason.tag)
+
+const second = vatOf("""
+  => fn () { stdout.printStr("e"); intrinsics.exit.break(3) }
+  """).init()
+
+note("exit", fn () => second())
+note("read, after that", fn () => face[@read]())
+
+notes.forEach(fn (-, text) { stderr.printStr(text) })
