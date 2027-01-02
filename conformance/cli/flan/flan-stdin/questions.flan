@@ -1,0 +1,16 @@
+import { debug } from core:dataFormats
+
+const answers = fileSystem.openRead("answers")
+
+fn ask(from, question) => {
+  stdout.printStr(question)
+  => from.readBytes(4)
+}
+
+const replies = [
+  ask(stdin, "One? "),
+  ask(answers, "Two? "),
+  ask(stdin, "Three? ")
+]
+
+debug.write(stdout, replies, layout: @compact)

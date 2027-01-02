@@ -32,6 +32,24 @@ reads](./RewindableInputStream.flan#mixing-reads)).
 A program which is to read in one format and then go back wraps the stream in a
 [`RewindableInputStream`](./RewindableInputStream.flan).
 
+### Reading ahead
+
+A stream asks the host for a block of its input at a time. What a read doesn't
+take of that is kept for the reads after it, so only some reads ask the host for
+more, and may have to wait. How large a block is, is not specified, and the host
+may give less, as a pipe does which has less so far. So the stream may have
+taken more of the input than its reads have given:
+
+* **Reads in several [vats](../../../../../docs/flan/vats.md)** still get the
+  bytes in order, since what stands for the stream in another vat shares what
+  this one has taken.
+* **Another process with the same standard input** gets only what the stream
+  hasn't taken, as `cat` does in `(flan prog.flan; cat) <in.txt`.
+* **At a terminal,** the host gives a line at a time. In an [interactive
+  session](../../../../../docs/tools/flan.md#printing-errors-and-leaving), what
+  an entry's read of `stdin` leaves of a line is there for the next read of
+  `stdin`, and doesn't appear at the next prompt.
+
 ### The name of the source
 
 A stream has a name, its `iota`'s: `stdin`, or for a file, the file's path. An

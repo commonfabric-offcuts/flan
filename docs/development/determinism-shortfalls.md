@@ -114,9 +114,9 @@ when it releases each mark.
 ## Writes in batches
 
 `flan` and `fvi` hold back the text written to `stdout` and write it out in
-batches: before each read, before anything else is written to either standard
-stream, before a call into a vat in which something was printed returns, and at
-the end of the run, as [writes which
+batches: before a read which asks the host for more input, before anything else
+is written to either standard stream, before a call into a vat in which
+something was printed returns, and at the end of the run, as [writes which
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
 states; and otherwise, as the manual leaves to the implementation, once it
 reaches a size. That is 65,536 bytes of UTF-8 in both the JS (the limit of the
@@ -138,6 +138,15 @@ A value which is written as it is made (with `incrementalWrites: true`, or as
 text, and so the same goes for where one ends and the next begins. In both, each
 but the last is as many characters as fit in 65,536 bytes of UTF-8
 (`TextBatcher`, in `@this/output`, and `IncrementalTextSink`, in `flan-exec`).
+
+Which read asks the host for more, and so can find the failure, depends on how
+the input arrives, and can differ from one run to the next. That is so of a read
+of any kind: of bytes from a plain stream, or of a value or a line through a
+`RewindableInputStream`. Both the JS (`InputStreamState`, in `@this/std-core`)
+and the Rust (`InputStreamState`, in `flan-exec`) ask for 65,536 bytes at a time,
+and a pipe gives what it has. If six lines come at once, a program which prints
+something after reading each of them finds no failure at any read, and if there's
+a pause after the third, it finds one at the fourth.
 
 Only the vat which printed the text observes this, or the one which called it,
 and not another whose reads or prints have the text written out. What is printed

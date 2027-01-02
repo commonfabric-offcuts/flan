@@ -5916,6 +5916,65 @@ fn input_stream_and_rewindable_multi_block_limits_and_errors() {
 }
 
 #[test]
+fn input_stream_asks_its_source_only_for_what_it_has_not_read() {
+    use std::sync::atomic::Ordering;
+
+    let show = |sess: &mut Session, code: &str| {
+        let val = sess.eval(code, Some("t"), ParseMode::Repl).unwrap();
+        stringify_runtime_debug(&val.unwrap(), Layout::Compact).unwrap()
+    };
+    let (mut sess, reads, closed) = session_with_stdin(
+        vec![
+            Ok(b"abcdef".to_vec()),
+            Ok(b"ghi".to_vec()),
+            Err(crate::StreamReadError::failed("EIO")),
+            Ok(b"jkl".to_vec()),
+        ],
+        false,
+    );
+
+    // Each read, what it gives, and how often the source has been read by then.
+    for (code, expected, count) in [
+        ("stdin.readByte()", "97", 1),
+        ("stdin.readBytes(2)", "#0x[6263]", 1),
+        ("stdin.readSome(2)", "#0x[6465]", 1),
+        // It gives what there is, and asks for no more.
+        ("stdin.readSome(100)", "#0x[66]", 1),
+        ("stdin.readBytes(2)", "#0x[6768]", 2),
+        // What was read before a failure is kept.
+        (
+            "try { => stdin.readBytes(2) } catch (e) { => e.problem.payload[@code] }",
+            "@EIO",
+            3,
+        ),
+        ("stdin.readBytes(2)", "#0x[696a]", 4),
+        ("stdin.readBytes(0)", "#0x[]", 4),
+    ] {
+        assert_eq!(show(&mut sess, code), expected, "{code}");
+        assert_eq!(reads.load(Ordering::SeqCst), count, "{code}");
+    }
+
+    // What is left is let go of when the stream closes.
+    assert!(!closed.load(Ordering::SeqCst));
+    assert_eq!(
+        show(
+            &mut sess,
+            "stdin.close(); try { => stdin.readByte() } catch (e) { => e.problem }"
+        ),
+        "#core.problem.StreamClosed@1{kind:@input,objectName:@stdin}"
+    );
+    assert!(closed.load(Ordering::SeqCst));
+    assert_eq!(reads.load(Ordering::SeqCst), 4);
+
+    // The end of the input is asked for once.
+    let (mut sess2, reads2, _) = session_with_stdin(vec![Ok(b"ab".to_vec())], false);
+    assert_eq!(show(&mut sess2, "stdin.readBytes(3)"), "#0x[6162]");
+    assert_eq!(show(&mut sess2, "stdin.readByte() ?? @end"), "@end");
+    assert_eq!(show(&mut sess2, "stdin.readAll()"), "#0x[]");
+    assert_eq!(reads2.load(Ordering::SeqCst), 2);
+}
+
+#[test]
 fn format_readers_slow_chunks_split_crlf_and_utf8_locations() {
     // Slow chunked source: fval1.reader returns `123` on chunk 1 without pulling chunk 2.
     let (mut sess, reads, _) = session_with_stdin(

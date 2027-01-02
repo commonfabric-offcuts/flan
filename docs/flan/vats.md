@@ -780,8 +780,10 @@ These are gaps in the specification, which it has yet to close:
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
   reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
-* `flan` and `fvi` write the standard output in batches, and how large a batch
-  grows before it is written out is not specified. So neither is which of a vat's
+* `flan` and `fvi` write the standard output in batches. How large a batch grows
+  before it is written out is not specified, nor [which reads ask for more
+  input](../../src/flan-system/skeletons/core/base/InputStream.flan#reading-ahead),
+  before which it is written out too. So neither is which of a vat's
   calls finds a failure in writing what the vat printed, which its code can
   catch, though it is always that vat which finds it, or [the one which called
   it](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail-among-vats).

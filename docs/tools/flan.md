@@ -181,11 +181,9 @@ program's text and then closes it, so `stdin` is
 [closed](../../src/flan-system/skeletons/core/base/InputStream.flan) from the
 start: a read of it is the error ``Cannot read from `stdin`: it is closed.``,
 not the end of the input. `flan` writes the program's output in batches, and
-before each read of `stdin`, or of a file the program opens, writes out what it
-has held back, so that a prompt the program writes comes out before the program
-waits for input. It does that before the return of a call into a vat, too, [if
-anything was printed in
-it](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail-among-vats).
+[writes out what it has held
+back](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+whenever the program might wait for input, so that a prompt comes out first.
 
 The program opens files through `fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), which `flan`
@@ -544,8 +542,10 @@ That is so even if the terminal is
 [asked](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)
 for its background color in the meantime, as the session asks when it starts,
 and as an entry may with `terminal.queryBackground()`. The input which the
-asking reads is kept for stdin, which the session reads at its prompt. So any of
-it which an entry does not read from `stdin` appears at the next prompt.
+asking reads is kept for stdin, which the session reads at its prompt. So if no
+entry reads `stdin` first, it appears at the next prompt. An entry's read of
+`stdin` takes [all that there is of a
+line](../../src/flan-system/skeletons/core/base/InputStream.flan#reading-ahead).
 
 A reply which the terminal sends after the asking has stopped waiting for it is
 left on the terminal's input (see [asking the
