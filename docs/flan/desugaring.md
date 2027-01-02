@@ -557,8 +557,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   whose arguments are the function it emits its results with and, when it
   runs against a value, that value (`fvi`'s `it`), and in which each
   expression statement _expr_ is a call of the emit function with the
-  optional argument <code>?<i>expr</i></code>. The [AST
-  page](./ast/from-text.md) gives the shape.
+  optional argument <code>?<i>expr</i></code>. The argument of the emit function
+  has no name (see [`VarIdAst`](./ast/VarIdAst.md)); `emit`, where the program
+  uses it, is a `const` which is bound to it. The [AST page](./ast/from-text.md)
+  gives the shape.
 * When a [vat](./vats.md) is made from a program, the program's body becomes the
   vat's **init function**. `vat.init(...)` calls that function with the
   arguments which `init` is given, and the result is the vat's **face**. The

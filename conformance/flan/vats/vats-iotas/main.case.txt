@@ -1,8 +1,8 @@
 #
 # Within a vat, no two `iota`s have the same number. What a top-level
-# program's vat has for running it, which includes the emit function,
-# `#ident("emit result")`, is numbered below what the program makes, and takes
-# no number of the vat's sequence. (`identity-numbers` has the numbers.)
+# program's vat has for running it, which includes the emit function, `emit`, is
+# numbered below what the program makes, and takes no number of the vat's
+# sequence. (`identity-numbers` has the numbers.)
 #
 
 # The emit function is the face's, the same in every run; the program's

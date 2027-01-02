@@ -108,7 +108,7 @@ pub enum FieldType {
     Symbol,
     /// A `VarId` (`Block.breakerId`).
     VarId,
-    /// A `Symbol` or a `VarId` (`VarRef.id`).
+    /// A `Symbol` or a `VarId` (`VarRef.id` and `Arg.id`).
     Id,
     /// A `String` (`source`, `doc`, `resultDoc`).
     String,
@@ -196,7 +196,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: false,
         null_payload: false,
         fields: &[
-            opt("id", FieldType::Symbol),
+            opt("id", FieldType::Id),
             req("kind", FieldType::Symbol),
             opt("key", FieldType::Symbol),
             opt("guard", FieldType::Child(Want::VarRef)),

@@ -5,7 +5,7 @@ import {
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
   Call, FlanAst, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
-  Message, Program, VarDef
+  Message, Program, VarDef, VarId
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -237,7 +237,7 @@ describe('FlanParser', () => {
       expect(parsed).toBeInstanceOf(Program);
       expect(program).toBeInstanceOf(FunctionNode);
       expect(program.args.map((a) => a.id))
-        .toStrictEqual([FunctionNode.EMIT_NAME]);
+        .toStrictEqual([VarId.EMIT]);
       expect(body.vars).toHaveLength(1);
       expect(body.vars[0]).toBeInstanceOf(VarDef);
       expect(body.statements).toHaveLength(2);
@@ -250,7 +250,7 @@ describe('FlanParser', () => {
 
       expect(/** @type {FunctionNode} */ (program.body).args
         .map((a) => a.id))
-        .toStrictEqual([FunctionNode.EMIT_NAME, 'it']);
+        .toStrictEqual([VarId.EMIT, 'it']);
       expect(FreeVariables.of(program)).toStrictEqual([]);
       expect(FreeVariables.of(FlanParser.parseTopLevelProgram('it.length')))
         .toStrictEqual(['it']);

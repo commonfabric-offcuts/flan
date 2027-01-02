@@ -7,7 +7,7 @@
 import { FabricClass, FabricInt } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  Arg, Block, FreeVariables, Function as FunctionNode, Program
+  Arg, Block, FreeVariables, Function as FunctionNode, Program, VarId
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -278,7 +278,7 @@ describe('flat closures', () => {
     const vat      = new Vat(ImportSources.CORE);
     const program  = Program.of([],
       FunctionNode.of(null,
-        [Arg.of(FunctionNode.EMIT_NAME, 'required'),
+        [Arg.of(VarId.EMIT, 'required'),
           Arg.of(null, 'required')],
         Block.of([], null)));
     const prepared = vat.prepareTopLevelProgram(program);

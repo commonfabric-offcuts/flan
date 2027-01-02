@@ -1,7 +1,7 @@
 #
 # A top-level program emits each expression statement's result, as it is
 # produced, and `fvi` writes it: the program is a function of the emit
-# function (`#ident("emit result")`) and of `it`, the value read.
+# function (`emit`) and of `it`, the value read.
 #
 
 #
@@ -63,19 +63,73 @@ $ fvi --write-format=compact --read-from=records.fval 'it[@a]'
 --
 
 #
-# The emit function is reachable as `#ident("emit result")`, with the usual
-# caveat: calling it emits what it is given, and calling it with nothing
-# emits nothing.
+# The emit function is `emit`: calling it emits what it is given, and calling it
+# with nothing emits nothing.
 #
 
-$ fvi --no-read --write-format=compact '1; #ident("emit result")(2); #ident("emit result")(); 3'
+$ fvi --no-read --write-format=compact '1; emit(2); emit(); 3'
 1
 2
 3
 --
 
-$ fvi --no-read --write-format=compact '#ident("emit result").class.name'
+$ fvi --no-read --write-format=compact 'emit.class.name'
 @Function
+--
+
+#
+# A program may have an `emit` of its own, as it may an `exit`. Before its
+# declaration, the name is the emit function's. Either way, the statements' values
+# are emitted, whatever names the program has.
+#
+
+$ fvi --no-read --write-format=compact 'const emit = 2; emit'
+2
+--
+
+$ fvi --no-read --write-format=compact 'emit(1); const emit = 2; emit'
+1
+2
+--
+
+$ fvi --no-read --write-format=compact 'emit(1); const exit = 2; emit(exit)'
+1
+2
+--
+
+$ fvi --no-read --write-format=compact 'const f = exit; emit(1); fn emit(x) => x; emit(2); f.break(3)'
+1
+2
+--
+exit 3
+
+$ fvi --no-read --write-format=compact 'import { Int: emit } from core:base; emit.name; 1'
+@Int
+1
+--
+
+$ fvi --no-read --write-format=compact 'fn emit(x) => x + 1; const #ident("emit result") = 5; emit(#ident("emit result")); throw #a@1(1)'
+6
+--
+stderr:
+(program):1:84-96: #a@1(1)
+--
+exit 1
+
+$ flan --eval '=> emit'
+--
+stderr:
+(program):1:4-7: Unbound variable: `emit`.
+--
+exit 1
+
+#
+# Without an emit function, a program which is a function is no top-level program,
+# whatever its argument is called.
+#
+
+$ flan --eval '=> fn (#ident("emit result")) { [#ident("emit result")] }'
+#Function(10)
 --
 
 #

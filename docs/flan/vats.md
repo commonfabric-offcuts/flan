@@ -126,7 +126,7 @@ These are only for the writing, and the program cannot reach them. If it uses
 one of their names free, that is the grant's entry, as for any other name. The
 face is an object with one method, [`.run()`](#run).
 
-The emit function, `#ident("emit result")`, writes a result from anywhere,
+The emit function, `emit`, writes a result from anywhere,
 such as a nested function or a loop, at once: the results and what the
 program writes itself come out in the order they are made. An error which a
 statement raises and does not catch ends the run. The results written before it

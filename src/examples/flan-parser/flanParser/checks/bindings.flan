@@ -8,8 +8,7 @@ import { shownVariable, stop } from module:problems
 import {
   itemsOf, ownNameOf, partsOf, sharedOf, startOf, walk, withNames
 } from module:scopes
-import { EMIT_NAME } from module:specialNames
-import { CLASS_ID, nameOf } from module:varIds
+import { CLASS_ID, EMIT_ID, nameOf } from module:varIds
 
 ---
 What kind of thing the name of a static member class is of, as a message says it.
@@ -375,8 +374,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       ? body.payload[@args][0]
       : void)
     const isTop   = ((body.tag == @core.flan.ast.Block@1)
-      || (first?
-        && ((first.payload[@id] ?? @"") == (EMIT_NAME as Symbol))))
+      || (first? && ((first.payload[@id] ?? @none) :==: EMIT_ID)))
     let scope     = { intrinsics: true };
 
     (payload[@imports] ?? []).forEach(fn (-, node) {

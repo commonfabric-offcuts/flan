@@ -879,14 +879,15 @@ a declaration at the program's top of a name an import binds, the program's
 own or the universal prelude's, "declared twice", as the parser does for
 text; nothing is renamed or hidden.
 
-The top-level form's `exit` is not an import:
-`FlanParser.parseTopLevelProgram()` puts a span-less
-`const exit = intrinsics.exit` first in the body of a top-level program which
-refers to `exit` free and imports no `exit`, so that the name is the vat's own
-exit breaker in whichever vat runs it, with no source of per-vat members
-(`core:` stays pure) and no change to the top-level form's function or its
-runner. A program which declares `exit` itself refers to its own, and gets
-nothing added.
+The names of the top-level form's prelude, `emit` and `exit`, are not imports:
+`FlanParser.parseTopLevelProgram()` puts a span-less `const` declaration of each
+first in the body of a top-level program which refers to it free and imports
+nothing of the name. That of `exit` is `const exit = intrinsics.exit`, so that
+the name is the vat's own exit breaker in whichever vat runs it, with no source
+of per-vat members (`core:` stays pure). That of `emit` is of the program's
+argument, whose id is `VarId.EMIT`. Neither changes the top-level form's
+function or its runner. A program which declares one of the names itself refers
+to its own, and gets nothing added.
 
 The command-line prelude (the imports a program given on a command line has
 without writing them, after the universal prelude's) is imports of the
@@ -1884,10 +1885,7 @@ has no record of which names were made up.
 A variable which the language makes for a form of its own, such as the breaker
 of a `block` or what `this` refers to, has no made-up name. Its id is a `VarId`,
 which says what it is for (see ["Roles, not
-names"](./coding-guidelines/README.md#roles-not-names)). One still has a fixed
-name in place of that: the function which a top-level program's statements are
-given to (`emit result`). A program which declares a variable of that name, by
-`#ident(...)` or in an AST, gets whatever results from that.
+names"](./coding-guidelines/README.md#roles-not-names)).
 
 ## Coercion: syntax, not methods
 

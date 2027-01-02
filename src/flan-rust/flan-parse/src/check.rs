@@ -8,8 +8,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
 
 use flan_ast::core_ast::{
-    CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar, CoreExpr,
-    CoreFunction, CoreImport, CoreNode, CoreProgram, CoreVarDef, CoreVarRef, CoreVarSet,
+    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
+    CoreClassVar, CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreVarDef,
+    CoreVarRef, CoreVarSet,
 };
 use flan_ast::{Id, VarId};
 use flan_data_model::{Problem, RuntimeError, Value};
@@ -577,17 +578,18 @@ pub(crate) fn push_core_expr_children<'a, T>(
 }
 
 // ---------------------------------------------------------------------------
-// 1. LoopBreaks and EscapeTargets (iterative, over CoreProgram)
+// 1. LoopBreaks and VarIdUses (iterative, over CoreProgram)
 // ---------------------------------------------------------------------------
 
-/// What [`check_core_breakers`] checks of the references to the breakers which a `return`, a
-/// `break`, and a `continue` end.
+/// What [`check_core_breakers`] checks of the breakers which a `return`, a `break`, and a
+/// `continue` end, and of the other variables which the language makes.
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum BreakerRule {
     /// That a `break` or `continue` has a loop around it in its own function.
     Loops,
     /// That each is the target of a call of `break`, and a `return`'s is in the function which it
-    /// ends, as of any which a program's text has.
+    /// ends, as of any which a program's text has; and that only a top-level program's function
+    /// declares an emit function.
     Targets,
 }
 
@@ -616,8 +618,8 @@ pub(crate) fn check_core_loop_breaks_node(root: &CoreNode) -> Result<(), CoreChe
     check_core_breakers_node(root, BreakerRule::Loops)
 }
 
-/// Checks an AST given as data as JS `EscapeTargets` does.
-pub(crate) fn check_core_escape_targets_node(root: &CoreNode) -> Result<(), CoreCheckProblem> {
+/// Checks an AST given as data as JS `VarIdUses` does.
+pub(crate) fn check_core_var_id_uses_node(root: &CoreNode) -> Result<(), CoreCheckProblem> {
     check_core_breakers_node(root, BreakerRule::Targets)
 }
 
@@ -638,6 +640,32 @@ fn check_core_breakers_node(root: &CoreNode, rule: BreakerRule) -> Result<(), Co
     check_core_breakers(work, rule, &mut Err)
 }
 
+/// The message for a misplaced emit function (`VarIdUses.#MISPLACED_EMIT`).
+const MISPLACED_EMIT: &str = "Cannot declare an emit function except as the first argument of a top-level program's function.";
+
+/// The message for a function with an emit function which has another form than a top-level
+/// program's (`VarIdUses.#TOP_LEVEL_FORM`).
+const TOP_LEVEL_FORM: &str = "A top-level program's function has one or two arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block` as its `expr`.";
+
+fn is_emit_arg(arg: &CoreArg) -> bool {
+    arg.id == Some(Id::Var(VarId::Emit))
+}
+
+/// Returns what is wrong with a function's declaration of an emit function, if anything, and where
+/// (`VarIdUses.#problemOfArgs`). If `is_top`, the function may be a top-level program's.
+fn problem_of_args(f: &CoreFunction, is_top: bool) -> Option<(&'static str, NodePtr)> {
+    let mut args = f.args.iter().enumerate();
+    if let Some((_, arg)) = args.find(|(i, arg)| is_emit_arg(arg) && !(is_top && *i == 0)) {
+        return Some((MISPLACED_EMIT, NodePtr::Arg(arg)));
+    }
+    let is_required = |a: &CoreArg| a.kind == CoreArgKind::Required && a.guard.is_none();
+    let has_form = f.args.len() <= 2
+        && f.args.iter().all(is_required)
+        && f.result_guard.is_none()
+        && matches!(f.expr.as_ref(), CoreExpr::Block(_));
+    (f.is_top_level_program() && !has_form).then_some((TOP_LEVEL_FORM, NodePtr::Function(f)))
+}
+
 fn check_core_breakers(
     root: BreakerWork<'_>,
     rule: BreakerRule,
@@ -645,6 +673,11 @@ fn check_core_breakers(
 ) -> Result<(), CoreCheckProblem> {
     let mut scopes: UndoScopeMap<(), VarId> = UndoScopeMap::new();
     scopes.push_scope();
+    // The function which may be a top-level program's: the program's, or what is checked by itself.
+    let top = match root {
+        BreakerWork::Expr(CoreExpr::Function(f), _) => Some(f.as_ref()),
+        _ => None,
+    };
     let mut stack = vec![root];
     let mut fn_boundary: usize = 1;
 
@@ -665,7 +698,7 @@ fn check_core_breakers(
      -> Option<String> {
         let role = id.role();
         match (rule, id) {
-            (_, VarId::Breaker(_) | VarId::This | VarId::Class)
+            (_, VarId::Breaker(_) | VarId::This | VarId::Class | VarId::Emit)
             | (BreakerRule::Loops, VarId::Return) => None,
             (BreakerRule::Loops, VarId::Break | VarId::Continue) => {
                 if !is_outside(id, scopes, boundary) {
@@ -736,6 +769,12 @@ fn check_core_breakers(
             }
             BreakerWork::FnDef(fn_def, outer) => {
                 let here = opt_span_or(fn_def.span.as_ref(), outer);
+                if matches!(rule, BreakerRule::Targets) {
+                    let is_top = top.is_some_and(|f| std::ptr::eq(f, fn_def));
+                    if let Some((message, target)) = problem_of_args(fn_def, is_top) {
+                        on_problem(make_problem(message, here, Some(target)))?;
+                    }
+                }
                 stack.push(BreakerWork::LeaveFn(fn_boundary));
                 stack.push(BreakerWork::Expr(&fn_def.expr, here));
                 stack.push(BreakerWork::EnterFn);
@@ -811,6 +850,13 @@ fn check_core_breakers(
                         stack.push(BreakerWork::PushScope);
                     }
                     CoreExpr::Try(t) => {
+                        if matches!(rule, BreakerRule::Targets)
+                            && let Some(ref arg) = t.catch_arg
+                            && is_emit_arg(arg)
+                        {
+                            let target = Some(NodePtr::Arg(arg));
+                            on_problem(make_problem(MISPLACED_EMIT, here, target))?;
+                        }
                         if let Some(ref fin) = t.finally_expr {
                             stack.push(BreakerWork::Expr(fin, here));
                         }
@@ -1208,7 +1254,7 @@ fn line_ended_escape_of(statement: &CoreExpr, locator: &LineLocator<'_>) -> Opti
     let form = match target.id.var_id()? {
         VarId::Breaker(name) => format!("break {}", reference_text_of(name)),
         id @ (VarId::Return | VarId::Break) => id.role().to_string(),
-        VarId::Continue | VarId::This | VarId::Class => return None,
+        _ => return None,
     };
     is_at_line_end(locator.text_from(span.end_index()?).chars()).then_some(form)
 }
@@ -1533,7 +1579,7 @@ fn escape_of(id: &VarId) -> Option<(&'static str, String)> {
             Some((VALUE_OF_BREAK, format!("break {}", reference_text_of(name))))
         }
         VarId::Break | VarId::Continue => Some((VALUE_OF_BREAK, "break".to_string())),
-        VarId::This | VarId::Class => None,
+        VarId::This | VarId::Class | VarId::Emit => None,
     }
 }
 
@@ -1713,7 +1759,7 @@ fn check_core_own_declaration_uses_impl(
                 stack.push(OwnUseWork::PopScope);
                 stack.push(OwnUseWork::Expr(&fn_def.expr, here));
                 for a in &fn_def.args {
-                    if let Some(ref n) = a.id {
+                    if let Some(n) = a.name() {
                         stack.push(OwnUseWork::AddShadow(n.clone()));
                     }
                 }
@@ -1804,7 +1850,7 @@ fn check_core_own_declaration_uses_impl(
                             stack.push(OwnUseWork::PopScope);
                             stack.push(OwnUseWork::Expr(h, here));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref cn) = ca.id
+                                && let Some(cn) = ca.name()
                             {
                                 stack.push(OwnUseWork::AddShadow(cn.clone()));
                             }
@@ -1978,14 +2024,9 @@ fn core_unused_bindings_impl(
             }
         }
 
-        // A top-level program's synthetic function (`emit result`, optional itemName)
-        // does not count its arguments as unused bindings.
+        // The function which a top-level program is does not count its arguments as unused bindings.
         if let CoreExpr::Function(f) = program.body.as_ref()
-            && f.args
-                .first()
-                .and_then(|a| a.id.as_ref())
-                .and_then(FlanStringAtom::as_ascii)
-                == Some("emit result")
+            && f.is_top_level_program()
         {
             stack.push(UnusedWork::FnDef(f, false, false, program.span.as_ref()));
         } else {
@@ -2211,7 +2252,7 @@ fn core_unused_bindings_impl(
                 stack.push(UnusedWork::PopScope);
                 stack.push(UnusedWork::Expr(&fn_def.expr, here));
                 for a in fn_def.args.iter().rev() {
-                    if let Some(ref n) = a.id {
+                    if let Some(n) = a.name() {
                         stack.push(UnusedWork::Declare {
                             name: n.clone(),
                             what: if args_count { Some("argument") } else { None },
@@ -2331,7 +2372,7 @@ fn core_unused_bindings_impl(
                             stack.push(UnusedWork::PopScope);
                             stack.push(UnusedWork::Expr(h, here));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref cn) = ca.id
+                                && let Some(cn) = ca.name()
                             {
                                 stack.push(UnusedWork::Declare {
                                     name: cn.clone(),
@@ -2771,9 +2812,9 @@ fn bindings_in<'a>(
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::Expr(&fn_def.expr));
                 for a in &fn_def.args {
-                    if let Some(ref n) = a.id {
+                    if let Some(ref id) = a.id {
                         stack.push(UnboundWork::Declare {
-                            id: Id::Name(n.clone()),
+                            id: id.clone(),
                             is_mutable: false,
                         });
                     }
@@ -2877,7 +2918,7 @@ fn bindings_in<'a>(
                         stack.push(UnboundWork::PopScope);
                         stack.push(UnboundWork::Expr(h));
                         if let Some(ref ca) = t.catch_arg
-                            && let Some(ref cn) = ca.id
+                            && let Some(cn) = ca.name()
                         {
                             stack.push(UnboundWork::Declare {
                                 id: Id::Name(cn.clone()),

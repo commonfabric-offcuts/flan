@@ -9,8 +9,9 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
-    CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
-    CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet, StaticMessage,
+    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
+    CoreClassVar, CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
+    StaticMessage,
 };
 use flan_ast::{Id, VarId, shown_name_of};
 use flan_util::{FlanStringAtom, Span, lone_name_text_of_atom, name_text_of_atom};
@@ -2745,7 +2746,7 @@ fn check_core_classes_in_expr(
                                 );
                                 checker.check_guard_ref(g, gspan, Some(class_idx));
                             }
-                            if let Some(ref n) = p.id
+                            if let Some(n) = p.name()
                                 && let Some(&idx) =
                                     checker.active_classes[class_idx].ivar_indices.get(n)
                             {
@@ -2775,7 +2776,7 @@ fn check_core_classes_in_expr(
 
                         let mark = checker.scope.mark();
                         for p in &fn_def.args {
-                            if let Some(ref n) = p.id {
+                            if let Some(n) = p.name() {
                                 checker.scope.push(n.clone(), ScopeBinding::Local);
                             }
                         }
@@ -2817,7 +2818,7 @@ fn check_core_classes_in_expr(
                                 unreachable!("checked by has_init_phase");
                             };
                             let ctor_arg_names: HashSet<&FlanStringAtom> =
-                                fn_def.args.iter().filter_map(|p| p.id.as_ref()).collect();
+                                fn_def.args.iter().filter_map(CoreArg::name).collect();
                             stack.push(Frame::CtorInitPhaseStep {
                                 class_idx,
                                 statements: &b.statements,
@@ -2900,7 +2901,7 @@ fn check_core_classes_in_expr(
                     | ClassPart::StaticFunc => {
                         let mark = checker.scope.mark();
                         for p in &fn_def.args {
-                            if let Some(ref n) = p.id {
+                            if let Some(n) = p.name() {
                                 checker.scope.push(n.clone(), ScopeBinding::Local);
                             }
                         }
@@ -3390,7 +3391,7 @@ fn check_core_classes_in_expr(
                 stack.push(Frame::RestoreScope(mark));
                 stack.push(Frame::Expr(&f.expr, fspan));
                 for p in &f.args {
-                    if let Some(ref n) = p.id {
+                    if let Some(n) = p.name() {
                         stack.push(Frame::ShadowLocal(Id::Name(n.clone())));
                     }
                 }
@@ -3531,7 +3532,7 @@ fn check_core_classes_in_expr(
                             stack.push(Frame::RestoreScope(mark));
                             stack.push(Frame::Expr(h, here));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref name) = ca.id
+                                && let Some(name) = ca.name()
                             {
                                 stack.push(Frame::ShadowLocal(Id::Name(name.clone())));
                             }

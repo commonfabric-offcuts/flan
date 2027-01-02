@@ -129,7 +129,7 @@ export class Try extends FabricPickle {
    * `catchArg`'s, or `null` for none.
    */
   get catchName() {
-    return this.#catchArg?.id ?? null;
+    return this.#catchArg?.name ?? null;
   }
 
   /** @returns {?FlanExpression} The `finally` expression, or `null`. */

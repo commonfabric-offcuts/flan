@@ -44,20 +44,23 @@ results with, the emit function. When the program runs against a value (as `fvi`
 runs it against each value read), it has another, `it`, which is that value, and
 which the program refers to as it does any variable. The program's statements
 are the function's body, in which each expression statement is a call of the
-emit function (see [desugaring](./desugaring.md#programs-and-imports)). The emit
-function's argument name is `emit result`, which no identifier can write, so a
-program can refer to it only as `#ident("emit result")`. A program may call it:
-`#ident("emit result")(5)` emits `5`, as the statement `5` would. An expression
-statement which produces `void` emits nothing.
+emit function (see [desugaring](./desugaring.md#programs-and-imports)). An
+expression statement which produces `void` emits nothing.
 
-The **top-level form's prelude** gives a top-level program one name: `exit`, its
-vat's [exit
-breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
-`intrinsics.exit`. If the program uses `exit` where it has not bound the name
-itself, its body begins with `const exit = intrinsics.exit`, which the program
-does not write. A program which binds `exit` itself refers to its own from there
-on: a declaration's name is in scope only after it, so a use of `exit` before
-the program's `const exit` is of the prelude's.
+The **top-level form's prelude** gives a top-level program two names:
+
+* `emit`: the emit function. `emit(5)` emits `5`, as the statement `5` would,
+  and may be called from anywhere in the program.
+* `exit`: its vat's [exit
+  breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
+  `intrinsics.exit`.
+
+If the program uses either where it has not bound the name itself, its body
+begins with a `const` declaration of it, which the program does not write: for
+`exit`, `const exit = intrinsics.exit`. A program which binds one of the names
+itself refers to its own from there on: a declaration's name is in scope only
+after it, so a use of `exit` before the program's `const exit` is of the
+prelude's. What the program's statements emit does not go by the name `emit`.
 
 The rest of this section's rules hold for a top-level program and for the
 statements of a block alike; they are stated for an expression, and a

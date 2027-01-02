@@ -65,14 +65,14 @@ Adds the names which some nodes bind to those of a scope.
 
 * args:
   * scope: The scope: a record of what the checks have of each name, by name.
-  * nodes: The nodes. One may have no id.
+  * nodes: The nodes. One may have no name.
 * returns: The scope with them, each `true`.
 ---
 export fn withNames(scope :: Record, nodes :: Array) :: Record {
   let result = scope
 
   nodes.forEach(fn (-, node) {
-    const ?name = node.payload[@id]
+    const ?name = nameOf(node)
 
     if (name?) {
       result = { ...result, (name): true }

@@ -120,8 +120,9 @@ pub struct CoreVarRef {
 /// `core.flan.ast.Arg@1`.
 #[derive(Clone, Debug)]
 pub struct CoreArg {
-    /// The id it binds, or `None` for a placeholder (`-`).
-    pub id: Option<FlanStringAtom>,
+    /// The id it binds, or `None` for a placeholder (`-`). It's a name, but for the emit function
+    /// of a top-level program.
+    pub id: Option<Id>,
     /// Argument kind.
     pub kind: CoreArgKind,
     /// External keyword for `Keyword` / `OptKeyword`, or `None`.
@@ -918,6 +919,13 @@ impl CoreResultGuard {
     }
 }
 
+impl CoreArg {
+    /// Returns the name it binds, if it binds one.
+    pub fn name(&self) -> Option<&FlanStringAtom> {
+        self.id.as_ref()?.name()
+    }
+}
+
 impl CoreVarRef {
     /// Returns the name of the variable, for a guard, which always refers to one which a program
     /// names.
@@ -956,6 +964,13 @@ impl CoreCheckGuard {
 }
 
 impl CoreFunction {
+    /// Returns whether it is the function which a top-level program is: one whose first argument is
+    /// the function which it calls with each result to emit.
+    pub fn is_top_level_program(&self) -> bool {
+        let first = self.args.first();
+        first.is_some_and(|arg| arg.id == Some(Id::Var(VarId::Emit)))
+    }
+
     /// Returns what this function is called where something says which it is,
     /// as a stack does: its id, or for a method, its name.
     pub fn shown_name(&self) -> Option<&FlanStringAtom> {

@@ -1,0 +1,50 @@
+// What is wrong with each of these programs' ASTs, which declare an emit function
+// where only the function of a top-level program does, or as no such function
+// does.
+
+import { fval1 } from core:dataFormats
+
+const guard = #core.flan.ast.VarRef@1 { id: @Int }
+const emit  = #core.flan.ast.Arg@1 {
+  id: #core.flan.ast.VarId@1 { role: @emit }, kind: @required
+}
+const it    = #core.flan.ast.Arg@1 { id: @it, kind: @required, unused: true }
+const none  = #core.flan.ast.Block@1 { statements: [] }
+
+fn functionOf(args, expr, ...fields) => #core.flan.ast.Function@1 {
+  :args, :expr, resultOpt: true, ...(fields[0] ?? {})
+}
+
+fn whyOf(body) {
+  return try {
+    vats.make(#core.flan.ast.Program@1 { :body })
+    => "It was made."
+  } catch (e) {
+    => e.problem.payload[@why]
+  }
+}
+
+const bodies = [
+  functionOf([emit], none),
+  functionOf([emit, it], none),
+
+  // Where it may not be.
+  functionOf([it, emit], none),
+  functionOf([emit, emit], none),
+  #core.flan.ast.Block@1 { statements: [functionOf([emit], none)] },
+  #core.flan.ast.Try@1 { body: none, catchArg: emit, handler: none },
+  functionOf(
+    [#core.flan.ast.Arg@1 {
+      id: #core.flan.ast.VarId@1 { role: @this }, kind: @required
+    }],
+    none),
+
+  // What the function may not be.
+  functionOf([emit, it, #core.flan.ast.Arg@1 { kind: @required }], none),
+  functionOf([emit, #core.flan.ast.Arg@1 { kind: @rest }], none),
+  functionOf([emit, #core.flan.ast.Arg@1 { :guard, kind: @required }], none),
+  functionOf([emit], #core.flan.ast.Literal@1 { value: 1 }),
+  functionOf([emit], none, { resultGuard: guard })
+]
+
+bodies.forEach(fn (-, body) { fval1.write(stdout, whyOf(body)) })

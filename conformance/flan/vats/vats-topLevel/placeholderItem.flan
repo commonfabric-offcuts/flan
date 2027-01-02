@@ -1,16 +1,16 @@
-const emit = #core.flan.ast.VarRef@1 { id: @"emit result" }
+const emitId = #core.flan.ast.VarId@1 { role: @emit }
 
 const program = #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
     args: [
-      #core.flan.ast.Arg@1 { kind: @required, id: @"emit result" },
+      #core.flan.ast.Arg@1 { kind: @required, id: emitId },
       #core.flan.ast.Arg@1 { kind: @required }
     ],
     resultOpt: true,
     expr: #core.flan.ast.Block@1 {
       statements: [
         #core.flan.ast.Call@1 {
-          target: emit,
+          target: #core.flan.ast.VarRef@1 { id: emitId },
           message: #core.flan.ast.Message@1 {
             name: @"op ()",
             args: [#core.flan.ast.Literal@1 { value: 7 }]

@@ -10,12 +10,12 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use flan_ast::VarId;
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall,
     CoreCheckGuard, CoreClass, CoreExpr, CoreFunction, CoreImport, CoreImportBinding, CoreProgram,
     CoreResultGuard, CoreVarDef, CoreVarRef, CoreVarSet,
 };
+use flan_ast::{Id, VarId};
 use flan_data_model::{ArrayItem, Problem, RuntimeError, Value};
 use flan_util::{FlanStringAtom, Span};
 use num_bigint::BigInt;
@@ -25,9 +25,6 @@ use crate::parser::{ParseMode, parse_program};
 
 /// Name of the top-level entry function (`main`).
 pub const MAIN_NAME: &str = "main";
-
-/// Name of the emit function parameter of a top-level program (`emit result`).
-pub const EMIT_NAME: &str = "emit result";
 
 /// Name of the class that a top-level program's face class extends.
 const OBJECT_NAME: &str = "Object";
@@ -207,17 +204,7 @@ pub fn declares_main(program: &CoreProgram) -> bool {
 /// Returns `true` if `body` is a top-level program's body function
 /// (`VatMains.#isTopLevel`).
 fn is_top_level_expr(body: &CoreExpr) -> bool {
-    let CoreExpr::Function(f) = body else {
-        return false;
-    };
-    let args = &f.args;
-    (1..=2).contains(&args.len())
-        && args[0].id.as_ref().and_then(FlanStringAtom::as_ascii) == Some(EMIT_NAME)
-        && f.result_guard.is_none()
-        && args
-            .iter()
-            .all(|a| a.kind == CoreArgKind::Required && a.guard.is_none())
-        && matches!(f.expr.as_ref(), CoreExpr::Block(_))
+    matches!(body, CoreExpr::Function(f) if f.is_top_level_program())
 }
 
 /// Returns `true` if `program` is a top-level program (`form: @topLevel`), as
@@ -455,7 +442,7 @@ fn anon_fn_with_span(args: Vec<CoreArg>, expr: CoreExpr, span: Option<Span>) -> 
 
 fn simple_arg(name: FlanStringAtom, kind: CoreArgKind, key: Option<&str>) -> CoreArg {
     CoreArg {
-        id: Some(name),
+        id: Some(Id::Name(name)),
         kind,
         key: key.map(FlanStringAtom::from),
         guard: None,
@@ -848,7 +835,7 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
                     names.insert(n.clone());
                 }
                 for a in &f.args {
-                    if let Some(ref n) = a.id {
+                    if let Some(n) = a.name() {
                         names.insert(n.clone());
                     }
                     if let Some(ref k) = a.key {
@@ -965,7 +952,7 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
                 }
                 CoreExpr::Try(t) => {
                     if let Some(ref ca) = t.catch_arg
-                        && let Some(ref cn) = ca.id
+                        && let Some(cn) = ca.name()
                     {
                         names.insert(cn.clone());
                     }
@@ -1106,7 +1093,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                 stack.push(FreeWork::PopScope);
                 stack.push(FreeWork::Expr(&f.expr));
                 for a in &f.args {
-                    if let Some(ref n) = a.id {
+                    if let Some(n) = a.name() {
                         stack.push(FreeWork::Declare(n.clone()));
                     }
                 }
@@ -1240,7 +1227,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     }
                     if let Some(ref h) = t.handler {
                         if let Some(ref ca) = t.catch_arg
-                            && let Some(ref cn) = ca.id
+                            && let Some(cn) = ca.name()
                         {
                             stack.push(FreeWork::PopScope);
                             stack.push(FreeWork::Expr(h));
@@ -1370,15 +1357,13 @@ mod tests {
         let vp = vat_program_of(colliding_main).expect("colliding main desugars");
         assert_eq!(
             vp.init_fn().args[0]
-                .id
-                .as_ref()
+                .name()
                 .and_then(FlanStringAtom::as_ascii),
             Some("vat args 2")
         );
         assert_eq!(
             vp.init_fn().args[1]
-                .id
-                .as_ref()
+                .name()
                 .and_then(FlanStringAtom::as_ascii),
             Some("vat keywords")
         );

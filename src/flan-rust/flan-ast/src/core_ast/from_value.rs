@@ -431,6 +431,17 @@ impl<'a> LiteralPart<'a> {
     }
 }
 
+/// Which field a `VarId` is read for, which has to do with what its `role` may be.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum IdPlace {
+    /// The `id` of a `VarRef`, which may have any.
+    Ref,
+    /// The `breakerId` of a `Block`.
+    Breaker,
+    /// The `id` of an `Arg`.
+    Arg,
+}
+
 struct Reader<'s> {
     track_paths: bool,
     /// Whether to keep the `path` of a span.
@@ -467,7 +478,7 @@ enum NodeState<'a> {
         rec: &'a FabricRecord,
         span: Option<Span>,
         kind: CoreArgKind,
-        id: Option<FlanStringAtom>,
+        id: Option<Id>,
     },
     Block {
         rec: &'a FabricRecord,
@@ -920,17 +931,17 @@ impl<'s> Reader<'s> {
         res
     }
 
-    /// Reads a field of the node here, which holds a `VarId`: if `for_breaker`, that of a breaker.
+    /// Reads a field of the node here, which holds a `VarId`.
     fn read_var_id(
         &mut self,
         value: &Value,
         field: &'static str,
         expected: &str,
-        for_breaker: bool,
+        place: IdPlace,
     ) -> Result<VarId, AstError> {
         let depth = self.path.len();
         self.push_static(field);
-        let result = self.read_var_id_at_cur(value, expected, for_breaker);
+        let result = self.read_var_id_at_cur(value, expected, place);
         self.path.truncate(depth);
         result
     }
@@ -940,7 +951,7 @@ impl<'s> Reader<'s> {
         &mut self,
         value: &Value,
         expected: &str,
-        for_breaker: bool,
+        place: IdPlace,
     ) -> Result<VarId, AstError> {
         let Value::Pickle(pickle) = value else {
             return Err(err_field_form(
@@ -977,22 +988,28 @@ impl<'s> Reader<'s> {
             _ => "",
         };
         let name_value = rec_get(rec, "name");
-        if role == VarId::BREAKER_ROLE {
+        if role == VarId::BREAKER_ROLE && place != IdPlace::Arg {
             let Some(name_value) = name_value else {
                 return Err(err_missing_field(self.cur_path(), "VarId", "name"));
             };
             self.push_static("name");
             return self.read_symbol_at_cur(name_value).map(VarId::Breaker);
         }
-        let id = VarId::of_role(role).filter(|id| id.is_breaker() || !for_breaker);
+        let id = VarId::of_role(role).filter(|id| match place {
+            IdPlace::Ref => true,
+            IdPlace::Breaker => id.is_breaker(),
+            IdPlace::Arg => *id == VarId::Emit,
+        });
         let Some(id) = id else {
             self.push_static("role");
             return Err(err_field_form(
                 self.cur_path(),
-                if for_breaker {
-                    "one of `@breaker`, `@break`, `@continue`, `@return`"
-                } else {
-                    "one of `@breaker`, `@break`, `@continue`, `@return`, `@this`, `@class`"
+                match place {
+                    IdPlace::Ref => {
+                        "one of `@breaker`, `@break`, `@continue`, `@return`, `@this`, `@class`, `@emit`"
+                    }
+                    IdPlace::Breaker => "one of `@breaker`, `@break`, `@continue`, `@return`",
+                    IdPlace::Arg => "one of `@emit`",
                 },
                 &self.got_value(role_value),
             ));
@@ -1642,9 +1659,12 @@ impl<'s> Reader<'s> {
             NodeKind::VarRef => {
                 let id = match rec_get(rec, "id").expect("required") {
                     Value::Symbol(s) => Id::Name(s.as_atom().clone()),
-                    value => {
-                        Id::Var(self.read_var_id(value, "id", "a `symbol` or a `VarId`", false)?)
-                    }
+                    value => Id::Var(self.read_var_id(
+                        value,
+                        "id",
+                        "a `symbol` or a `VarId`",
+                        IdPlace::Ref,
+                    )?),
                 };
                 Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::VarRef(
                     Box::new(CoreVarRef { id, span }),
@@ -1741,7 +1761,18 @@ impl<'s> Reader<'s> {
                     self.pop_steps(1);
                     return Err(err);
                 }
-                let id = self.read_opt_symbol_field(rec, "id")?;
+                let id = match rec_get(rec, "id") {
+                    Some(value @ Value::Pickle(_)) => {
+                        let expected = "a `symbol` or a `VarId`";
+                        Some(Id::Var(self.read_var_id(
+                            value,
+                            "id",
+                            expected,
+                            IdPlace::Arg,
+                        )?))
+                    }
+                    _ => self.read_opt_symbol_field(rec, "id")?.map(Id::Name),
+                };
                 if let Some(guard_val) = rec_get(rec, "guard") {
                     self.push_static("guard");
                     stack.push(Frame::Node {
@@ -2110,7 +2141,9 @@ impl<'s> Reader<'s> {
             }
             NodeKind::Block => {
                 let breaker_id = match rec_get(rec, "breakerId") {
-                    Some(value) => Some(self.read_var_id(value, "breakerId", "a `VarId`", true)?),
+                    Some(value) => {
+                        Some(self.read_var_id(value, "breakerId", "a `VarId`", IdPlace::Breaker)?)
+                    }
                     None => None,
                 };
                 if let Some(vars_val) = rec_get(rec, "vars") {
@@ -3594,7 +3627,7 @@ impl<'s> Reader<'s> {
         rec: &'a FabricRecord,
         span: Option<Span>,
         kind: CoreArgKind,
-        id: Option<FlanStringAtom>,
+        id: Option<Id>,
         guard: Option<CoreVarRef>,
     ) -> Result<NextAction<'a>, AstError> {
         if id.is_none()
@@ -3899,7 +3932,9 @@ impl<'s> Reader<'s> {
             {
                 self.push_static("args");
                 self.push_index(i);
-                let err = err_declared_twice(self.cur_path(), n);
+                let shown = n.variable_text();
+                let err =
+                    AstError::at_path(self.cur_path(), format!("Cannot declare `{shown}` twice."));
                 self.pop_steps(2);
                 return Err(err);
             }
@@ -4888,18 +4923,8 @@ impl<'s> Reader<'s> {
 fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&FlanStringAtom> {
     let mut result = Vec::new();
     let block_expr = match body {
-        CoreExpr::Function(f)
-            if f.args
-                .first()
-                .and_then(|a| a.id.as_ref())
-                .and_then(FlanStringAtom::as_ascii)
-                == Some("emit result") =>
-        {
-            for a in &f.args {
-                if let Some(ref n) = a.id {
-                    result.push(n);
-                }
-            }
+        CoreExpr::Function(f) if f.is_top_level_program() => {
+            result.extend(f.args.iter().filter_map(CoreArg::name));
             f.expr.as_ref()
         }
         other => other,
@@ -5460,7 +5485,7 @@ pub fn free_uses_of_core_expr(root: &CoreExpr) -> FreeUses {
             },
             Work::Func(f, binds_own) => {
                 let mut f_bound: Vec<FlanStringAtom> =
-                    f.args.iter().filter_map(|a| a.id.clone()).collect();
+                    f.args.iter().filter_map(CoreArg::name).cloned().collect();
                 if binds_own {
                     f_bound.extend(f.id.clone());
                 }
@@ -5633,7 +5658,7 @@ pub fn free_uses_of_core_expr(root: &CoreExpr) -> FreeUses {
                         stack.push(Work::Expr(fin));
                     }
                     if let Some(ref h) = t.handler {
-                        if let Some(cn) = t.catch_arg.as_ref().and_then(|a| a.id.clone()) {
+                        if let Some(cn) = t.catch_arg.as_ref().and_then(CoreArg::name).cloned() {
                             stack.push(Work::Unbind(cn.clone()));
                             stack.push(Work::Expr(h));
                             stack.push(Work::Bind(cn));

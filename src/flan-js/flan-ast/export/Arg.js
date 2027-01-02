@@ -2,8 +2,10 @@ import { FabricBoolean, FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { VarId } from '#x/VarId';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/VarId').Id} Id */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
@@ -57,8 +59,9 @@ export class Arg extends FabricPickle {
   #span;
 
   /**
-   * @type {?string} The id it binds, which may be any string, or `null`
-   * for a placeholder, which binds none.
+   * @type {?Id} The id it binds, or `null` for a placeholder, which binds none.
+   * It is a name, which may be any string, but for the first argument of a
+   * top-level program's function, whose id is `VarId.EMIT`.
    */
   #id;
 
@@ -83,7 +86,7 @@ export class Arg extends FabricPickle {
    * Constructs an instance. Use {@link Arg.of} rather than calling this
    * directly.
    *
-   * @param {?string} id The id it binds, or `null` for a placeholder.
+   * @param {?Id} id The id it binds, or `null` for a placeholder.
    * @param {ArgKind} argKind Its kind.
    * @param {ArgOptions} [options] What else it has.
    */
@@ -94,8 +97,8 @@ export class Arg extends FabricPickle {
     const isKeyword =
       (argKind === 'keyword') || (argKind === 'optKeyword');
 
-    if ((id !== null) && (typeof id !== 'string')) {
-      throw FlanArgError.mustBe('id', 'string or null');
+    if ((id !== null) && (typeof id !== 'string') && (id !== VarId.EMIT)) {
+      throw FlanArgError.mustBe('id', 'string, `VarId.EMIT`, or null');
     } else if (!Arg.#KINDS.has(argKind)) {
       throw FlanArgError.mustBeOneOf('argKind', [...Arg.#KINDS]);
     } else if ((id === null) && ((doc !== null) || unused)) {
@@ -133,7 +136,8 @@ export class Arg extends FabricPickle {
     fields.push(['kind', AstPayload.symbol(argKind)]);
 
     if (id !== null) {
-      fields.push(['id', AstPayload.symbol(id)]);
+      fields.push(['id',
+        (typeof id === 'string') ? AstPayload.symbol(id) : id]);
     }
 
     if (unused) {
@@ -181,11 +185,19 @@ export class Arg extends FabricPickle {
   }
 
   /**
-   * @returns {?string} The id it binds, or `null` for a placeholder, which
+   * @returns {?Id} The id it binds, or `null` for a placeholder, which
    * binds none.
    */
   get id() {
     return this.#id;
+  }
+
+  /**
+   * @returns {?string} The name it binds, or `null` if it binds none, as a
+   * placeholder doesn't, nor what has a `VarId`.
+   */
+  get name() {
+    return (typeof this.#id === 'string') ? this.#id : null;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -235,7 +247,7 @@ export class Arg extends FabricPickle {
   /**
    * Makes a pickle.
    *
-   * @param {?string} id The id it binds, or `null` for a placeholder.
+   * @param {?Id} id The id it binds, or `null` for a placeholder.
    * @param {ArgKind} argKind Its kind.
    * @param {ArgOptions} [options] What else it has.
    * @returns {Arg} The instance.

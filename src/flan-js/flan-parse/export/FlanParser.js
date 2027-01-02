@@ -2,7 +2,7 @@ import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
   Call, ClassChecks, Completion, FlanAst, FreeVariables, IgnoredResults, Import,
   LoopBreaks, OwnDeclarationUses, PlainVoids, Program, UniversalPrelude,
-  UnusedBindings, VarDef, VarRef
+  UnusedBindings, VarDef, VarId, VarRef
 } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
@@ -66,18 +66,20 @@ export class FlanParser {
   // Static members
   //
 
-  /** @type {string} The name the top-level form binds its vat's exit to. */
-  static #EXIT_NAME = 'exit';
-
   /**
-   * @type {VarDef} The declaration of the top-level form's `exit`, which a
-   * top-level program has when it uses the name without binding it: the
-   * vat's own exit breaker, from its intrinsics, without a span, since the
-   * program does not write it.
+   * @type {ReadonlyArray<VarDef>} The top-level form's prelude: the
+   * declarations which a top-level program has where it uses their names
+   * without binding them. They have no spans, since the program does not write
+   * them.
+   *
+   * * `emit`: the function which its statements' values are given to.
+   * * `exit`: the vat's own exit breaker, from its intrinsics.
    */
-  static #EXIT_DECLARATION = VarDef.of(FlanParser.#EXIT_NAME,
-    Call.of(VarRef.of(UniversalPrelude.INTRINSICS_NAME),
-      `get ${FlanParser.#EXIT_NAME}`, []));
+  static #TOP_LEVEL_PRELUDE = Object.freeze([
+    VarDef.of('emit', VarRef.of(VarId.EMIT)),
+    VarDef.of('exit', Call.of(VarRef.of(UniversalPrelude.INTRINSICS_NAME),
+      'get exit', []))
+  ]);
 
   /**
    * Parses the text of one expression. A line break in it is whitespace like
@@ -147,12 +149,11 @@ export class FlanParser {
     let   body     = parser.topLevelProgramOf(
       /** @type {*} */ (statements), bodySpan, itemName);
 
-    if (FlanParser.#usesExit(body, [...whole, ...imports])) {
-      // The top-level form's prelude: `exit`, the vat's own exit breaker,
-      // for a program which uses the name where it does not bind it.
+    const used = FlanParser.#topLevelPreludeOf(body, [...whole, ...imports]);
+
+    if (used.length !== 0) {
       body = parser.topLevelProgramOf(
-        /** @type {*} */ (statements), bodySpan, itemName,
-        FlanParser.#EXIT_DECLARATION);
+        /** @type {*} */ (statements), bodySpan, itemName, used);
     }
 
     return FlanParser.#rooted(parser,
@@ -507,24 +508,21 @@ export class FlanParser {
   }
 
   /**
-   * Indicates whether a top-level program's body uses `exit` without
-   * binding it: whether it refers to the name free, and no import (the
-   * prelude's or its own) binds it.
+   * Gets the declarations of the top-level form's prelude which a top-level
+   * program uses without binding their names: those of the names which it
+   * refers to free, and which no import (the prelude's or its own) binds.
    *
    * @param {FlanFunction} body The program's body.
    * @param {ReadonlyArray<Import>} imports The program's imports, the
    *   prelude's and its own.
-   * @returns {boolean} The result.
+   * @returns {Array<VarDef>} The declarations, in order.
    */
-  static #usesExit(body, imports) {
-    const name = FlanParser.#EXIT_NAME;
+  static #topLevelPreludeOf(body, imports) {
+    const free = FreeVariables.of(body);
 
-    if (!FreeVariables.of(body).includes(name)) {
-      return false;
-    }
-
-    return !imports.some((node) => (node.namespace === name)
-      || node.bindings.some((b) => b.id === name));
+    return FlanParser.#TOP_LEVEL_PRELUDE.filter(({ id }) => free.includes(id)
+      && !imports.some((node) => (node.namespace === id)
+        || node.bindings.some((b) => b.id === id)));
   }
 
   /**

@@ -201,10 +201,18 @@ enum FieldValue<'a> {
     MessageKeywords(&'a [(FlanStringAtom, CoreExpr)]),
 }
 
+/// Gives the value of a field which has an id.
+fn id_field(id: &Id) -> FieldValue<'_> {
+    match id {
+        Id::Name(name) => FieldValue::Symbol(name.clone()),
+        Id::Var(id) => FieldValue::VarId(id),
+    }
+}
+
 fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
     match (node, field.name) {
         // Arg
-        (NodeRef::Arg(n), "id") => opt_sym(n.id.as_ref()),
+        (NodeRef::Arg(n), "id") => n.id.as_ref().map_or(FieldValue::Absent, id_field),
         (NodeRef::Arg(n), "kind") => FieldValue::Symbol(FlanStringAtom::from(n.kind.as_str())),
         (NodeRef::Arg(n), "key") => opt_sym(n.key.as_ref()),
         (NodeRef::Arg(n), "guard") => opt_child(n.guard.as_ref().map(NodeRef::VarRef)),
@@ -384,10 +392,7 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::VarDef(n), "doc") => opt_str(n.doc.as_ref()),
 
         // VarRef
-        (NodeRef::VarRef(n), "id") => match &n.id {
-            Id::Name(name) => FieldValue::Symbol(name.clone()),
-            Id::Var(id) => FieldValue::VarId(id),
-        },
+        (NodeRef::VarRef(n), "id") => id_field(&n.id),
 
         // VarSet
         (NodeRef::VarSet(n), "id") => FieldValue::Symbol(n.id.clone()),

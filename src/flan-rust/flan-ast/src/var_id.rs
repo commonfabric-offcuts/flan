@@ -33,6 +33,8 @@ pub enum VarId {
     This,
     /// What `class` refers to in `class.<name>`: in the code of a class's object, the class.
     Class,
+    /// The function which a top-level program emits its results with.
+    Emit,
 }
 
 impl Id {
@@ -111,6 +113,7 @@ impl VarId {
             Self::Return => "return",
             Self::This => "this",
             Self::Class => "class",
+            Self::Emit => "emit",
         }
     }
 
@@ -122,6 +125,7 @@ impl VarId {
             Self::Return,
             Self::This,
             Self::Class,
+            Self::Emit,
         ];
         ids.into_iter().find(|id| id.role() == role)
     }
@@ -131,7 +135,7 @@ impl VarId {
     pub fn is_breaker(&self) -> bool {
         match self {
             Self::Breaker(_) | Self::Break | Self::Continue | Self::Return => true,
-            Self::This | Self::Class => false,
+            Self::This | Self::Class | Self::Emit => false,
         }
     }
 }

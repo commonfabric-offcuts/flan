@@ -99,7 +99,8 @@ status 4
 ### `exit` in a top-level program
 
 A top-level program (as `fvi` runs one, or `flanCode.parse()` makes with
-`form: @topLevel`) has `exit` as part of the top-level form's prelude: a program
+`form: @topLevel`) has `exit` as part of the [top-level form's
+prelude](../../../../../docs/flan/programs.md#top-level-programs): a program
 which uses the name `exit` without declaring or importing it is given it, bound
 to the vat's exit breaker, `intrinsics.exit`. A program which binds the name
 itself has its own. A plain program (one `flan` runs, or a module) has no such

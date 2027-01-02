@@ -71,6 +71,14 @@ other means. Before it is evaluated, the value is checked against the
   `return` here: no block which it ends encloses it in this function.`` The
   breaker of a `block` may be referred to anywhere, as `breaker k` does. This is
   checked after the references to loops' breakers.
+* Only the first argument of a `Function` which is a `Program`'s `body` may have
+  the `VarId` of an emit function (``At `<path>`: Cannot declare an emit
+  function except as the first argument of a top-level program's function.``).
+  Then the program is a [top-level program](../programs.md#top-level-programs),
+  and it is an error if the `Function` has another form than one's does (``At
+  `body`: A top-level program's function has one or two arguments, each
+  `@required` with no `guard`, no `resultGuard`, and a `Block` as its
+  `expr`.``). This is checked along with the above.
 * Every stated result is used, as for a program's text (see
   [blocks](../blocks.md#blocks)): it is an error if a `Block`'s `result`, or a
   `Call` of `break` on the `VarRef` of a breaker with an argument (or whose

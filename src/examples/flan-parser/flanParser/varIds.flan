@@ -20,6 +20,12 @@ export const THIS_ID = #core.flan.ast.VarId@1 { role: @this }
 export const CLASS_ID = #core.flan.ast.VarId@1 { role: @class }
 
 ---
+The id of the argument which a top-level program is given the function which
+writes a result as.
+---
+export const EMIT_ID = #core.flan.ast.VarId@1 { role: @emit }
+
+---
 Makes the id of the breaker of a `block`.
 
 * args:
@@ -30,16 +36,17 @@ export fn breakerIdOf(name :: String) :: Pickle => (
   #core.flan.ast.VarId@1 { name: name as Symbol, role: @breaker })
 
 ---
-Gets the name of the variable which a reference is to.
+Gets the name of the variable which a node declares or refers to.
 
 * args:
-  * ref: The reference's node, a `VarRef`.
-* returns: The name, or `void` if the variable is one which the language makes.
+  * node: The node.
+* returns: The name, or `void` if the variable is one which the language makes,
+  or there is none.
 ---
-export fn nameOf(ref :: Pickle) :: ?Symbol {
-  const id = ref.payload[@id]
+export fn nameOf(node :: Pickle) :: ?Symbol {
+  const ?id = node.payload[@id]
 
-  return ?((id instanceof Symbol) ? id : void)
+  return ?((id? && (id instanceof Symbol)) ? id : void)
 }
 
 ---

@@ -1,7 +1,6 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
-import { Function } from '#x/Function';
 import { TopLevelBlocks } from '#x/TopLevelBlocks';
 import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarId } from '#x/VarId';
@@ -478,8 +477,7 @@ export class UnusedBindings {
       }
     }
 
-    if ((body.kind === 'function')
-        && (body.args[0]?.id === Function.EMIT_NAME)) {
+    if ((body.kind === 'function') && body.isTopLevelProgram) {
       // A top-level program's function, whose arguments its run binds.
       this.#walkFunction(body, [...path, 'body'], span, false);
     } else {
@@ -540,8 +538,8 @@ export class UnusedBindings {
 
     for (const [i, a] of node.args.entries()) {
       // A placeholder binds no name.
-      if (a.id !== null) {
-        this.#declare(a.id, argsCount ? 'argument' : null, a.unused,
+      if (a.name !== null) {
+        this.#declare(a.name, argsCount ? 'argument' : null, a.unused,
           [...path, 'args', i], a.span ?? span);
       }
     }

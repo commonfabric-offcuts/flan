@@ -417,18 +417,8 @@ export class VatMains {
    * @returns {boolean} Whether it is.
    */
   static #isTopLevel(body) {
-    if (body.kind !== 'function') {
-      return false;
-    }
-
-    const fn       = /** @type {FunctionNode} */ (body);
-    const argDecls = fn.args;
-
-    return (argDecls.length >= 1) && (argDecls.length <= 2)
-      && (argDecls[0].id === FunctionNode.EMIT_NAME)
-      && (fn.resultGuard === null)
-      && argDecls.every((a) => (a.argKind === 'required') && (a.guard === null))
-      && (fn.expr instanceof Block);
+    return (body.kind === 'function')
+      && /** @type {FunctionNode} */ (body).isTopLevelProgram;
   }
 
   /**

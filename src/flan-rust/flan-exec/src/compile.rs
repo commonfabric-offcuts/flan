@@ -15,9 +15,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::core_ast::{
-    CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
-    CoreExpr, CoreFunction, CoreIf, CoreMessage, CoreProgram, CoreResultGuard, CoreVarDef,
-    CoreVarRef, CoreVarSet,
+    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
+    CoreClassVar, CoreExpr, CoreFunction, CoreIf, CoreMessage, CoreProgram, CoreResultGuard,
+    CoreVarDef, CoreVarRef, CoreVarSet,
 };
 use flan_ast::{BinaryOp, Id, UnaryOp, VarId};
 use flan_data_model::Value;
@@ -1279,13 +1279,15 @@ struct Boundary {
     block_stack: Vec<BlockScope>,
     captures: Vec<CaptureSpec>,
     capture_map: HashMap<FlanStringAtom, (u32, bool)>, // name -> (cap_idx, is_cell)
-    /// The captures of blocks' breakers.
-    breaker_captures: HashMap<VarId, u32>,
+    /// The captures of blocks' breakers, and of the emit function.
+    var_id_captures: HashMap<VarId, u32>,
     /// The captures of `THIS_LEVEL_SLOT` and `CLASS_LEVEL_SLOT` made by
     /// `resolve_level_slot`.
     level_captures: [Option<u32>; 2],
     self_name: Option<FlanStringAtom>,
     self_capture_slot: Option<u32>,
+    /// Where the emit function is, in the function which a top-level program is.
+    emit_slot: Option<u32>,
     has_return_breaker: bool,
     return_breaker_pre_slot: Option<u32>,
     return_breaker_used: bool,
@@ -1318,10 +1320,11 @@ impl Boundary {
             }],
             captures: Vec::new(),
             capture_map: HashMap::new(),
-            breaker_captures: HashMap::new(),
+            var_id_captures: HashMap::new(),
             level_captures: [None; 2],
             self_name,
             self_capture_slot: None,
+            emit_slot: None,
             has_return_breaker: false,
             return_breaker_pre_slot: None,
             return_breaker_used: false,
@@ -2095,23 +2098,30 @@ impl<'a> Compiler<'a> {
         origin
     }
 
-    /// Resolves a reference to a block's breaker, making the block bind it if it doesn't yet.
-    fn resolve_breaker(&mut self, id: &VarId) -> VarLoc {
+    /// Resolves a reference to a variable which the language makes. If it's a block's breaker, this
+    /// makes the block bind it if it doesn't yet.
+    fn resolve_var_id(&mut self, id: &VarId) -> VarLoc {
+        match id {
+            VarId::This => return self.resolve_level_slot(THIS_LEVEL_SLOT),
+            VarId::Class => return self.resolve_level_slot(CLASS_LEVEL_SLOT),
+            _ => {}
+        }
         let top = self.boundaries.len() - 1;
         let found = (0..=top)
             .rev()
-            .find_map(|b| Some((b, self.breaker_origin_at(b, id)?)));
+            .find_map(|b| Some((b, self.var_id_origin_at(b, id)?)));
         let Some((from, origin)) = found else {
             return VarLoc::Unbound;
         };
         let origin = self.carry_in(origin, from, top, |boundary, cap_idx| {
-            boundary.breaker_captures.insert(id.clone(), cap_idx);
+            boundary.var_id_captures.insert(id.clone(), cap_idx);
         });
         origin.loc(false)
     }
 
-    /// Gives where a breaker is in a boundary, if it's made or already captured there.
-    fn breaker_origin_at(&mut self, boundary_idx: usize, id: &VarId) -> Option<CaptureOrigin> {
+    /// Gives where a breaker or the emit function is in a boundary, if it's made or already captured
+    /// there.
+    fn var_id_origin_at(&mut self, boundary_idx: usize, id: &VarId) -> Option<CaptureOrigin> {
         let boundary = &mut self.boundaries[boundary_idx];
         if let Some(brk) = boundary.lookup_breaker(id) {
             let slot = brk.slot;
@@ -2122,12 +2132,15 @@ impl<'a> Compiler<'a> {
             }
             return Some(CaptureOrigin::Local(slot));
         }
-        if let Some(&cap_idx) = boundary.breaker_captures.get(id) {
+        if let Some(&cap_idx) = boundary.var_id_captures.get(id) {
             return Some(boundary.capture_origin(cap_idx));
         }
         if *id == VarId::Return && boundary.has_return_breaker {
             boundary.return_breaker_used = true;
             return boundary.return_breaker_pre_slot.map(CaptureOrigin::Local);
+        }
+        if *id == VarId::Emit {
+            return boundary.emit_slot.map(CaptureOrigin::Local);
         }
         None
     }
@@ -2849,22 +2862,23 @@ impl<'a> Compiler<'a> {
                     let mut arg_guard_checks = Vec::new();
 
                     for (p, gidx_opt) in fn_def.args.iter().zip(param_guard_indices) {
-                        let slot = if let Some(ref pname) = p.id {
-                            let s = self
-                                .boundaries
-                                .last_mut()
-                                .expect("fn boundary")
-                                .alloc_slot();
-                            self.insert_binding(
-                                pname.clone(),
-                                LocalBinding {
-                                    slot: s,
-                                    is_mutable: false,
-                                    is_opt: true,
-                                    is_cell: false,
-                                    promotables: Vec::new(),
-                                },
-                            );
+                        let slot = if let Some(ref id) = p.id {
+                            let boundary = self.boundaries.last_mut().expect("fn boundary");
+                            let s = boundary.alloc_slot();
+                            if let Id::Name(name) = id {
+                                self.insert_binding(
+                                    name.clone(),
+                                    LocalBinding {
+                                        slot: s,
+                                        is_mutable: false,
+                                        is_opt: true,
+                                        is_cell: false,
+                                        promotables: Vec::new(),
+                                    },
+                                );
+                            } else {
+                                boundary.emit_slot = Some(s);
+                            }
                             Some(s)
                         } else if gidx_opt.is_some() {
                             Some(
@@ -3581,17 +3595,13 @@ impl<'a> Compiler<'a> {
                 let (loc, name) = match vr.id {
                     Id::Name(ref name) => (self.resolve_var(name, target_id), name.clone()),
                     Id::Var(ref id) => {
-                        let loc = match id {
-                            VarId::This => self.resolve_level_slot(THIS_LEVEL_SLOT),
-                            VarId::Class => self.resolve_level_slot(CLASS_LEVEL_SLOT),
-                            _ => {
-                                if !is_break_target {
-                                    self.note_reachable_breaker(id);
-                                }
-                                self.resolve_breaker(id)
-                            }
-                        };
-                        (loc, FlanStringAtom::from(id.to_string()))
+                        if !is_break_target {
+                            self.note_reachable_breaker(id);
+                        }
+                        (
+                            self.resolve_var_id(id),
+                            FlanStringAtom::from(id.to_string()),
+                        )
                     }
                 };
                 self.exprs[target_id.0 as usize] = CompiledExpr::Var {
@@ -3817,7 +3827,7 @@ impl<'a> Compiler<'a> {
                 let body_id = self.reserve_expr();
                 let handler_id = t.handler.as_ref().map(|_| self.reserve_expr());
                 let finally_id = t.finally_expr.as_ref().map(|_| self.reserve_expr());
-                let catch_slot = t.catch_arg.as_ref().and_then(|ca| ca.id.as_ref()).map(|_| {
+                let catch_slot = t.catch_arg.as_ref().and_then(CoreArg::name).map(|_| {
                     self.boundaries
                         .last_mut()
                         .expect("active boundary")
@@ -3840,10 +3850,9 @@ impl<'a> Compiler<'a> {
                     });
                 }
                 if let (Some(h), Some(hid)) = (t.handler.as_deref(), handler_id) {
-                    if let (Some(cname), Some(slot)) = (
-                        t.catch_arg.as_ref().and_then(|ca| ca.id.as_ref()),
-                        catch_slot,
-                    ) {
+                    if let (Some(cname), Some(slot)) =
+                        (t.catch_arg.as_ref().and_then(CoreArg::name), catch_slot)
+                    {
                         stack.push(CompileWork::PopBlockScope);
                         stack.push(CompileWork::Expr {
                             ast: h,
@@ -4736,10 +4745,7 @@ impl<'a> Compiler<'a> {
             .map(|ctor| {
                 ctor.args
                     .iter()
-                    .filter_map(|p| {
-                        p.id.as_ref()
-                            .map(|n| (n, self.resolve_span(p.span.as_ref())))
-                    })
+                    .filter_map(|p| p.name().map(|n| (n, self.resolve_span(p.span.as_ref()))))
                     .collect()
             })
             .unwrap_or_default();
@@ -4901,16 +4907,8 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
         && ctor.args[0].guard.is_none()
         && ctor.args[1].kind == CoreArgKind::KeywordRest
         && ctor.args[1].guard.is_none();
-    let args_name = if two_rests {
-        ctor.args[0].id.as_ref()
-    } else {
-        None
-    };
-    let kw_name = if two_rests {
-        ctor.args[1].id.as_ref()
-    } else {
-        None
-    };
+    let args_name = if two_rests { ctor.args[0].name() } else { None };
+    let kw_name = if two_rests { ctor.args[1].name() } else { None };
     let pass = matches!(
         (args_name, kw_name),
         (Some(an), Some(kn)) if !ivar_names.contains(an) && !ivar_names.contains(kn)

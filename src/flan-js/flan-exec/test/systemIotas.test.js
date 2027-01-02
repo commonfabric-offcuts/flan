@@ -136,7 +136,7 @@ describe('what a top-level program\'s vat has for running it', () => {
     const got     = [];
     const written = [];
     const { caller, face } = makeTopLevel(
-      'it(#ident("emit result")); #ident("emit result").iota.sequence',
+      'it(emit); emit.iota.sequence',
       (value) => written.push(value));
 
     face.forward('run', [

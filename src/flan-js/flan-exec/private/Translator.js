@@ -2,8 +2,7 @@ import { SystemIotas } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
   Block, BreakPaths, Call, Class, ClassRefs, FlanAst, FreeVariables,
-  Function as FunctionNode, Intrinsics, TailBreaks, UniversalPrelude, VarId,
-  VarRef
+  Intrinsics, TailBreaks, UniversalPrelude, VarId, VarRef
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -404,7 +403,7 @@ export class Translator {
 
     const argDecls = func.args;
     const saved    = scope.enterBlock();
-    const emitSlot = scope.declareLocal(FunctionNode.EMIT_NAME);
+    const emitSlot = scope.declareLocal(VarId.EMIT);
     const itemName = (argDecls.length === 2) ? argDecls[1].id : null;
     const itemSlot = (itemName !== null) ? scope.declareLocal(itemName) : -1;
     const body     = Translator.#located(
@@ -2669,8 +2668,8 @@ export class Translator {
       && (argDecls[1].argKind === 'keywordRest')
       && (argDecls[1].guard === null);
     // The names the arguments are passed on by (none for a placeholder).
-    const argsName     = twoRests ? argDecls[0].id : null;
-    const keywordsName = twoRests ? argDecls[1].id : null;
+    const argsName     = twoRests ? argDecls[0].name : null;
+    const keywordsName = twoRests ? argDecls[1].name : null;
     const pass         = (argsName !== null) && (keywordsName !== null)
       && !names.has(argsName) && !names.has(keywordsName);
 

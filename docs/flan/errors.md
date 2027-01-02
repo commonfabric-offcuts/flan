@@ -951,6 +951,12 @@ keyword:
   function.`` -- a reference to the breaker of a `break`, a `continue`, or a
   `return` which no text would be parsed to (see [ASTs from
   data](./ast/from-data.md)); located at the reference.
+* ``Cannot declare an emit function except as the first argument of a top-level
+  program's function.`` and ``A top-level program's function has one or two
+  arguments, each `@required` with no `guard`, no `resultGuard`, and a `Block`
+  as its `expr`.`` -- an `Arg` whose `id` is the [`VarId`](./ast/VarIdAst.md) of
+  the `role` `@emit`, where it may not be, or of a `Function` which no top-level
+  program would be parsed to; located at the `Arg`, or at the `Function`.
 
 ## JSON syntax errors
 
