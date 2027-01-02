@@ -192,7 +192,7 @@ export class CallExec {
     const target = this.#target;
 
     return ((name === Block.BREAK_METHOD) && (target instanceof VarRefExec)
-        && (target.id instanceof VarId))
+        && (target.id instanceof VarId) && target.id.isBreaker)
       ? MethodCaller.escapeValueUse()
       : MethodCaller.argUseOf(name);
   }

@@ -10,12 +10,12 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+use flan_ast::VarId;
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall,
     CoreCheckGuard, CoreClass, CoreExpr, CoreFunction, CoreImport, CoreImportBinding, CoreProgram,
     CoreResultGuard, CoreVarDef, CoreVarRef, CoreVarSet,
 };
-use flan_ast::{CLASS_NAME, THIS_NAME, VarId};
 use flan_data_model::{ArrayItem, Problem, RuntimeError, Value};
 use flan_util::{FlanStringAtom, Span};
 use num_bigint::BigInt;
@@ -1166,8 +1166,6 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     stack.push(FreeWork::Declare(v.id.clone()));
                 }
                 stack.extend(c.id.clone().map(FreeWork::Declare));
-                stack.push(FreeWork::Declare(FlanStringAtom::from(CLASS_NAME)));
-                stack.push(FreeWork::Declare(FlanStringAtom::from(THIS_NAME)));
                 stack.push(FreeWork::PushScope);
                 stack.push(FreeWork::Expr(&c.superclass));
             }

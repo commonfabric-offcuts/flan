@@ -26,10 +26,7 @@ use crate::core_ast::{
     NodeKind, NodeSpec, StaticMessage, VAR_ID_TAG, Want, normalize_span,
 };
 use crate::stand_ins::class_text_of;
-use crate::{
-    CLASS_NAME, Id, NotInProject, Project, StandIns, THIS_NAME, VarId, reference_text_of,
-    variable_text_of,
-};
+use crate::{Id, NotInProject, Project, StandIns, VarId, reference_text_of, variable_text_of};
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
 const MAX_SAFE_SPAN_INT: u64 = 9_007_199_254_740_991;
@@ -923,22 +920,28 @@ impl<'s> Reader<'s> {
         res
     }
 
-    /// Reads a field of the node here, which holds a `VarId`.
+    /// Reads a field of the node here, which holds a `VarId`: if `for_breaker`, that of a breaker.
     fn read_var_id(
         &mut self,
         value: &Value,
         field: &'static str,
         expected: &str,
+        for_breaker: bool,
     ) -> Result<VarId, AstError> {
         let depth = self.path.len();
         self.push_static(field);
-        let result = self.read_var_id_at_cur(value, expected);
+        let result = self.read_var_id_at_cur(value, expected, for_breaker);
         self.path.truncate(depth);
         result
     }
 
     /// Helps [`Self::read_var_id`], which puts the path back as it was.
-    fn read_var_id_at_cur(&mut self, value: &Value, expected: &str) -> Result<VarId, AstError> {
+    fn read_var_id_at_cur(
+        &mut self,
+        value: &Value,
+        expected: &str,
+        for_breaker: bool,
+    ) -> Result<VarId, AstError> {
         let Value::Pickle(pickle) = value else {
             return Err(err_field_form(
                 self.cur_path(),
@@ -981,11 +984,16 @@ impl<'s> Reader<'s> {
             self.push_static("name");
             return self.read_symbol_at_cur(name_value).map(VarId::Breaker);
         }
-        let Some(id) = VarId::of_role(role) else {
+        let id = VarId::of_role(role).filter(|id| id.is_breaker() || !for_breaker);
+        let Some(id) = id else {
             self.push_static("role");
             return Err(err_field_form(
                 self.cur_path(),
-                "one of `@breaker`, `@break`, `@continue`, `@return`",
+                if for_breaker {
+                    "one of `@breaker`, `@break`, `@continue`, `@return`"
+                } else {
+                    "one of `@breaker`, `@break`, `@continue`, `@return`, `@this`, `@class`"
+                },
                 &self.got_value(role_value),
             ));
         };
@@ -1634,7 +1642,9 @@ impl<'s> Reader<'s> {
             NodeKind::VarRef => {
                 let id = match rec_get(rec, "id").expect("required") {
                     Value::Symbol(s) => Id::Name(s.as_atom().clone()),
-                    value => Id::Var(self.read_var_id(value, "id", "a `symbol` or a `VarId`")?),
+                    value => {
+                        Id::Var(self.read_var_id(value, "id", "a `symbol` or a `VarId`", false)?)
+                    }
                 };
                 Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::VarRef(
                     Box::new(CoreVarRef { id, span }),
@@ -2100,7 +2110,7 @@ impl<'s> Reader<'s> {
             }
             NodeKind::Block => {
                 let breaker_id = match rec_get(rec, "breakerId") {
-                    Some(value) => Some(self.read_var_id(value, "breakerId", "a `VarId`")?),
+                    Some(value) => Some(self.read_var_id(value, "breakerId", "a `VarId`", true)?),
                     None => None,
                 };
                 if let Some(vars_val) = rec_get(rec, "vars") {
@@ -4784,7 +4794,11 @@ impl<'s> Reader<'s> {
         declared_names: HashSet<FlanStringAtom>,
         body: CoreExpr,
     ) -> Result<NextAction<'a>, AstError> {
-        let (free, uses_super) = free_vars_of_core_expr(&body);
+        let FreeUses {
+            names: free,
+            uses_class,
+            uses_super,
+        } = free_uses_of_core_expr(&body);
         let namespaces: HashSet<&FlanStringAtom> = imports
             .iter()
             .filter_map(|imp| imp.namespace.as_ref())
@@ -4806,7 +4820,7 @@ impl<'s> Reader<'s> {
             return Err(err);
         }
 
-        if free.iter().any(|n| n.as_ascii() == Some(CLASS_NAME)) {
+        if uses_class {
             self.push_static("body");
             let err = AstError::at_path(
                 self.cur_path(),
@@ -4868,7 +4882,7 @@ impl<'s> Reader<'s> {
 
 // ---------------------------------------------------------------------------
 // Iterative helpers: `top_names_of_core_expr`, `export_problem_of_core`,
-// `has_top_result`, `check_void_function`, `free_vars_of_core_expr`
+// `has_top_result`, `check_void_function`, `free_uses_of_core_expr`
 // ---------------------------------------------------------------------------
 
 fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&FlanStringAtom> {
@@ -5381,10 +5395,19 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
     Ok(())
 }
 
-/// Iteratively computes the free variables of `root` in order of first
-/// appearance, and whether it uses `super` outside the code of every class in
-/// it, matching JS `FreeVariables.usesOf(node)`.
-pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
+/// What an expression uses of what is around it.
+pub struct FreeUses {
+    /// The names of the variables, in order of first appearance.
+    pub names: Vec<FlanStringAtom>,
+    /// Whether it uses `class` outside the code of every class in it.
+    pub uses_class: bool,
+    /// Whether it uses `super` so.
+    pub uses_super: bool,
+}
+
+/// Iteratively computes what `root` uses of what is around it, matching JS
+/// `FreeVariables.usesOf(node)`.
+pub fn free_uses_of_core_expr(root: &CoreExpr) -> FreeUses {
     enum Work<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction, bool), // (fn, binds_own_name)
@@ -5398,6 +5421,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
     }
 
     let mut class_depth: usize = 0;
+    let mut uses_class = false;
     let mut uses_super = false;
     let mut bound: HashMap<FlanStringAtom, usize> = HashMap::new();
     let mut seen: HashSet<FlanStringAtom> = HashSet::new();
@@ -5458,11 +5482,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 }
             }
             Work::Class(c) => {
-                let mut c_bound: Vec<FlanStringAtom> = vec![
-                    FlanStringAtom::from(THIS_NAME),
-                    FlanStringAtom::from(CLASS_NAME),
-                ];
-                c_bound.extend(c.id.clone());
+                let mut c_bound: Vec<FlanStringAtom> = c.id.iter().cloned().collect();
                 for v in &c.instance_vars {
                     c_bound.push(v.id.clone());
                 }
@@ -5520,12 +5540,12 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
             }
             Work::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
-                // A breaker which no block around it has isn't a name.
-                CoreExpr::VarRef(vr) => {
-                    if let Some(name) = vr.id.name() {
-                        record(name.clone(), &bound);
+                CoreExpr::VarRef(vr) => match vr.id {
+                    Id::Name(ref name) => record(name.clone(), &bound),
+                    Id::Var(ref id) => {
+                        uses_class |= class_depth == 0 && *id == VarId::Class;
                     }
-                }
+                },
                 CoreExpr::Call(c) => {
                     stack.push(Work::Expr(&c.message));
                     stack.push(Work::Expr(&c.target));
@@ -5629,7 +5649,11 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
         }
     }
 
-    (out, uses_super)
+    FreeUses {
+        names: out,
+        uses_class,
+        uses_super,
+    }
 }
 
 #[cfg(test)]

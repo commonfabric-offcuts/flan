@@ -205,11 +205,12 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   so even when `statements` is empty, so that the static initializers and the
   static block stay distinct. The `Block` is empty if there are neither.
 
-  `this` is a `VarRef` of `class this`. A class-side reference,
+  `this` is a `VarRef` whose `id` is the [`VarId`](./VarIdAst.md) of the `role`
+  `@this`. A class-side reference,
   <code>class.<i>name</i></code> or <code>class.<i>name</i>(<i>args</i>)</code>,
   is a getter call or a method call, as <code><i>x</i>.<i>name</i></code> or
-  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is, with a `VarRef` of
-  `class class` (spanning the word) in place of _x_. Once the class's body is
+  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is, with a `VarRef` of the
+  `role` `@class` (spanning the word) in place of _x_. Once the class's body is
   complete, one which reaches its static state (by `class`, or by the class's
   name) is a `StaticRef`, or the `Call` of `op ()` on one, as above.
 

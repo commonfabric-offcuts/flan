@@ -613,14 +613,10 @@ their `captures` array without copying it:
   class's own static or instance code) resolve what `this` is (and the
   superclass, for the first two) through `LexicalScope` at translation time, so
   nested closures inside methods automatically capture them in their flat
-  capture arrays. They resolve `LexicalScope.SELF` and
-  `LexicalScope.SUPERCLASS`, which are not names, so that no variable hides what
-  they stand for. The words `this` and `class` themselves refer to names,
-  `class this` and `class class` (see [names a desugaring
-  makes](#names-a-desugaring-makes)). If a program has a binding of its own of
-  `#ident("class this")` in scope, `this` refers to that binding. Even so, a
-  `super.<name>()` has the receiver which its method's code relies on, with no
-  check of it at run time.
+  capture arrays. They resolve `VarId.THIS`, as the word `this` does, and
+  `LexicalScope.SUPERCLASS`. Neither is a name, so no variable hides what they
+  stand for, and a `super.<name>()` has the receiver which its method's code
+  relies on, with no check of it at run time.
 * **Unassigned variables.** The `Cell` of a class's variable knows that it is
   unassigned until its first assignment, apart from whether it holds `void`, and
   a read asks it only once it has found no value. An assignment asks it too, but
@@ -1886,13 +1882,12 @@ mark, since an AST read as data is checked as the parse it came from was, and
 has no record of which names were made up.
 
 A variable which the language makes for a form of its own, such as the breaker
-of a `block`, has no made-up name. Its id is a `VarId`, which says what it is
-for (see ["Roles, not names"](./coding-guidelines/README.md#roles-not-names)).
-Three still have a fixed name in place of one: what `this` and `class` refer to
-in a class's code (`class this` and `class class`), and the function which a
-top-level program's statements are given to (`emit result`). A program which
-declares a variable of such a name, by `#ident(...)` or in an AST, gets whatever
-results from that.
+of a `block` or what `this` refers to, has no made-up name. Its id is a `VarId`,
+which says what it is for (see ["Roles, not
+names"](./coding-guidelines/README.md#roles-not-names)). One still has a fixed
+name in place of that: the function which a top-level program's statements are
+given to (`emit result`). A program which declares a variable of that name, by
+`#ident(...)` or in an AST, gets whatever results from that.
 
 ## Coercion: syntax, not methods
 

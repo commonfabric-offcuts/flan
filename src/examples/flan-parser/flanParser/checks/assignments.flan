@@ -6,9 +6,8 @@ import { ListBuilder } from module:lists
 import { guardsOf } from module:nodes
 import { RETURN_REFUSALS, shownVariable, stop } from module:problems
 import { partsOf, startOf, walk, withNames } from module:scopes
-import { CLASS_NAME, THIS_NAME } from module:specialNames
 import { Steps } from module:steps
-import { nameOf, NO_BREAKERS, RETURN_BREAKER } from module:varIds
+import { CLASS_ID, nameOf, NO_BREAKERS, RETURN_BREAKER } from module:varIds
 import { Completion } from this:completion
 
 ---
@@ -543,14 +542,12 @@ export class AssignmentChecker {
       })
     }
 
-    // What `this` and `class` refer to in its code is its own.
-    const around  = { ...scope, (CLASS_NAME): true, (THIS_NAME): true }
-    const inClass = { ...around, (payload[@id]): true }
+    const inClass = { ...scope, (payload[@id]): true }
 
     // What is bound in its static initialization, where its members' names are
     // its own, if of the wrong side.
     const inner = withNames(
-      around,
+      scope,
       [
         ...vars, ...(payload[@instanceVars] ?? []),
         ...(payload[@instanceFuncs] ?? [])
@@ -670,7 +667,7 @@ export class AssignmentChecker {
         }
       } else if (tag == @core.flan.ast.StaticRef@1) {
         if (isStatic && var? && !assigned[name]?
-            && isOwnClass(payload[@target], bound)) {
+            && isOwnClass(payload[@target], item)) {
           stop(unassignedMessage(name), at)
         }
       } else if (bound[name]?) {
@@ -726,18 +723,25 @@ export class AssignmentChecker {
 
   * args:
     * target: The node of what it is of.
-    * scope: What is bound there.
+    * item: The `StaticRef`'s item.
   * returns: Whether it is.
   ---
-  fn isOwnClass(target :: Pickle, scope :: Record) :: Boolean {
-    const ?name   = nameOf(target)
+  fn isOwnClass(target :: Pickle, item :: Record) :: Boolean {
+    const ?name = nameOf(target)
+
+    if (!name?) {
+      // In a class within this one, `class` is that one's.
+      return ((target.payload[@id] :==: CLASS_ID)
+        && !(item[@isNested] ?? false))
+    }
+
     const members = [
       ...(own[@instanceVars] ?? []), ...(own[@instanceFuncs] ?? []),
       ...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])
     ]
 
-    return (name? && ((name == CLASS_NAME) || (own[@id]? && (name == own[@id])))
-      && !scope[name]? && !withNames({ (THIS_NAME): true }, members)[name]?)
+    return (own[@id]? && (name == own[@id]) && !item[@scope][name]?
+      && !withNames({}, members)[name]?)
   }
 
   ---

@@ -2608,7 +2608,7 @@ export class LanguageParser extends LanguageValueParser {
 
       throw FlanSyntaxError.notAssignable(shown, 'import', first.location);
     } else if (target.id instanceof VarId) {
-      // A breaker, which no `let` can declare.
+      // What the language makes, which no `let` can declare.
       throw FlanSyntaxError.notAssignable(VarRef.variableTextOf(target.id),
         /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(null)),
         first.location);
@@ -5554,7 +5554,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const start  = keyword.position;
-    const target = VarRef.of(Class.CLASS_NAME, this.#spanOf(start));
+    const target = VarRef.of(VarId.CLASS, this.#spanOf(start));
 
     if (this._prot_next().isPunctuation('(')) {
       // The application of a message to the class, `class(*<message>)`.
@@ -6559,7 +6559,7 @@ export class LanguageParser extends LanguageValueParser {
             throw FlanSyntaxError.thisNotAllowed(token.location);
           }
 
-          return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
+          return VarRef.of(VarId.THIS, this.#spanOf(token.position));
         } else if (token.text === Class.SUPER_KEYWORD) {
           return this.#parseSuperRest(token);
         } else if ((token.text === Class.KEYWORD) && this.#isSideRefAhead()) {

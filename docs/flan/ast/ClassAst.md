@@ -46,7 +46,7 @@ a class statement or expression down to this one (see [class
 initialization](../initialization.md#class-initialization)), which that class
 makes. A part is a scope inside the one that class's code runs in:
 
-* In it, `class this` is bound to this class, and each of that class's
+* In it, `this` refers to this class, and each of that class's
   `staticVars` to a variable of its own (this class's slot of it).
 * Each of that class's `staticFuncs` is made in it, as a block's `funcs` are.
 * Each of that class's `staticMethods` is made in it, as a `Function` would be.
@@ -63,8 +63,8 @@ steps:
 1. It makes a new object, which takes the next `iota` sequence number, named
    `id` too.
 2. It makes a scope inside the one the code of the class's objects runs in. In
-   it, `class this` is bound to the object, `class class` to the class, and each
-   instance variable to a variable of its own (the object's slot of it). Each
+   it, `this` refers to the object, and `class` to the class. It has each
+   instance variable as a variable of its own (the object's slot of it). Each
    helper function is made in it as a block's `funcs` are, so that they can call
    each other.
 3. It makes each method in that scope, as a `Function` would be, and binds it to
@@ -213,24 +213,24 @@ part at the end of the static declaration phase (just before the static
 block), in `staticMethods`-then-`staticFuncs` order. Instance member names are
 not allowed in `instanceMethods` or `instanceFuncs` guards.
 
-The names which are bound in the class's code:
+What is bound in the class's code:
 
 * In its instance code (that of `instanceConstructor`, `instanceMethods`, and
-  `instanceFuncs`): `class this` and `class class` (which `this` and `class`
-  refer to; see [from text](./from-text.md)), the names in `instanceVars`, and
-  the names in `instanceFuncs`.
+  `instanceFuncs`): what `this` and `class` refer to, whose ids are the
+  [`VarId`](./VarIdAst.md)s of the `role`s `@this` and `@class`; the names in
+  `instanceVars`; and the names in `instanceFuncs`.
 * In its static code (that of `staticConstructor`, `staticMethods`, and
-  `staticFuncs`): `class this`, the names in `staticVars`, and the names in
-  `staticFuncs`.
+  `staticFuncs`): what `this` refers to, the names in `staticVars`, and the
+  names in `staticFuncs`.
 
-A `VarRef` of `class class` may appear only as the `target` of a `Call` or of a
+A `VarRef` of `class` may appear only as the `target` of a `Call` or of a
 [`StaticRef`](./StaticRefAst.md), and only in the instance code. A `Super` may
 appear only as the `target` of a `Call`, in either code, by the rules of
 [subclasses](../classes.md#subclasses). A `SuperConstruct` may appear only as a
 statement of `instanceConstructor`. Inside a class nested in this one's code,
 each of these refers to the nested class.
 
-A `Call` whose `target` is a `VarRef` of `class class`, or of the class's `id`
+A `Call` whose `target` is a `VarRef` of `class`, or of the class's `id`
 where that refers to this class (no node between declares the name anew), is a
 [class-side reference](../classes.md#class-side-references) to a method of the
 class object, called as any call is. A read of the class's private static state

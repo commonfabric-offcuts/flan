@@ -9,11 +9,12 @@ import { Literal } from '#x/Literal';
 import { StaticRef } from '#x/StaticRef';
 import { SuperConstruct } from '#x/SuperConstruct';
 import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
 
 // Small builders for hand-made trees.
-const ref   = (/** @type {string} */ name) => VarRef.of(name);
+const ref   = (/** @type {import('#x/VarId').Id} */ id) => VarRef.of(id);
 const one   = () => Literal.of(new FabricInt(1n));
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
   FunctionNode.methodOf(name, [], body);
@@ -41,7 +42,7 @@ const classOf = (name, methods, staticMethods) => Class.of(name, [],
 describe('ClassRefs.staticRefsOf()', () => {
   test('gives where each reference to the class is', () => {
     const own      = StaticRef.of(ref('K'), 'v');
-    const objects  = StaticRef.of(ref(Class.CLASS_NAME), 'v');
+    const objects  = StaticRef.of(ref(VarId.CLASS), 'v');
     const nested   = StaticRef.of(ref('K'), 'v');
     const inner    = classOf('J', [named('g', nested)], []);
     const holder   = Block.of([], Literal.of(new FabricInt(2n)), null, null,

@@ -95,7 +95,7 @@ fval1: #core.flan.ast.Program@1 {
                                 name: @"op new"
                               },
                               target: #core.flan.ast.VarRef@1 {
-                                id: @"class this"
+                                id: #core.flan.ast.VarId@1 { role: @this }
                               }
                             }
                           }

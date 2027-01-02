@@ -285,7 +285,7 @@ export class PlainVoids {
    */
   static #isEscape(node) {
     return (node.target.kind === 'varRef') && (node.name === Block.BREAK_METHOD)
-      && (node.target.id instanceof VarId);
+      && (node.target.id instanceof VarId) && node.target.id.isBreaker;
   }
 
   /**

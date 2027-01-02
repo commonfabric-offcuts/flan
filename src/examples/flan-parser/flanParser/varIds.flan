@@ -13,6 +13,13 @@ export const LOOP_CONTINUE = #core.flan.ast.VarId@1 { role: @continue }
 export const RETURN_BREAKER = #core.flan.ast.VarId@1 { role: @return }
 
 ---
+The ids of what `this` refers to in a class's code, and of what the `class` of
+`class.<name>` does.
+---
+export const THIS_ID = #core.flan.ast.VarId@1 { role: @this }
+export const CLASS_ID = #core.flan.ast.VarId@1 { role: @class }
+
+---
 Makes the id of the breaker of a `block`.
 
 * args:

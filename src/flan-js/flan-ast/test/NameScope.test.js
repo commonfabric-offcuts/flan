@@ -55,6 +55,14 @@ describe('NameScope', () => {
     ]);
   });
 
+  test('has an id which is not a breaker\'s, as it does a name', () => {
+    const scope = new NameScope(new NameScope(null, [VarId.THIS]), [], null,
+      true);
+
+    expect(scope.bindingOf(VarId.THIS)).toBe('declaration');
+    expect(scope.has(VarId.CLASS)).toBe(false);
+  });
+
   test('throws for what is not an id', () => {
     const scope = new NameScope(null);
 

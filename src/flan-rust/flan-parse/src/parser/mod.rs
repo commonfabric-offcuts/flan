@@ -1214,7 +1214,7 @@ struct Parser<'a> {
     /// `class.<name>`, included) or as what is assigned, in ascending order per
     /// name, used by `check_initializer_names` and `check_member_order` to skip
     /// walking nested subtrees that cannot reference what they look for.
-    var_ref_positions: HashMap<FlanStringAtom, Vec<usize>>,
+    var_ref_positions: HashMap<Id, Vec<usize>>,
     /// Whether any parsed class had static members (gating the single post-parse
     /// `rewrite_all_state_refs` pass).
     has_class_with_statics: bool,
@@ -1531,10 +1531,10 @@ impl<'a> Parser<'a> {
     }
 
     #[inline]
-    pub(super) fn record_var_ref(&mut self, name: &FlanStringAtom, byte_pos: usize) {
+    pub(super) fn record_var_ref(&mut self, id: impl Into<Id>, byte_pos: usize) {
         let cp = self.byte_to_cp(byte_pos);
         self.var_ref_positions
-            .entry(name.clone())
+            .entry(id.into())
             .or_default()
             .push(cp);
     }
@@ -1545,19 +1545,15 @@ impl<'a> Parser<'a> {
         start_cp: usize,
         end_cp: usize,
     ) -> bool {
-        names
-            .iter()
-            .any(|name| !self.var_refs_in_cp_range(name, start_cp, end_cp).is_empty())
+        names.iter().any(|&name| {
+            let id = Id::Name(name.clone());
+            !self.var_refs_in_cp_range(&id, start_cp, end_cp).is_empty()
+        })
     }
 
-    /// Gets those of the `var_ref_positions` of a name which are in a range.
-    pub(super) fn var_refs_in_cp_range(
-        &self,
-        name: &FlanStringAtom,
-        start_cp: usize,
-        end_cp: usize,
-    ) -> &[usize] {
-        let positions = self.var_ref_positions.get(name).map_or(&[][..], |v| v);
+    /// Gets those of the `var_ref_positions` of an id which are in a range.
+    pub(super) fn var_refs_in_cp_range(&self, id: &Id, start_cp: usize, end_cp: usize) -> &[usize] {
+        let positions = self.var_ref_positions.get(id).map_or(&[][..], |v| v);
         let from = positions.partition_point(|&p| p < start_cp);
         let to = from + positions[from..].partition_point(|&p| p < end_cp);
         &positions[from..to]
@@ -1602,7 +1598,7 @@ impl<'a> Parser<'a> {
             let (key, _) = self.parse_member_name()?;
             return Ok(self.namespace_ref_of(name, key, start));
         }
-        self.record_var_ref(&name, start);
+        self.record_var_ref(name.clone(), start);
         Ok(PrimaryResult::plain(Expr::Var {
             id: Id::Name(name),
             span: self.span_from(start),

@@ -16,10 +16,10 @@ use flan_ast::core_ast::{
     CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, non_empty_span,
 };
 use flan_ast::{
-    ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CLASS_NAME, CallArg, CheckGuard, ClassDef,
+    ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CallArg, CheckGuard, ClassDef,
     ClassVarDecl, Expr, FnDef, GuardRef, Id, ImportDecl, KeywordArgValue, MessageName, ParamDecl,
     ParamKind, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
-    THIS_NAME, UnaryOp, VarId,
+    UnaryOp, VarId,
 };
 use flan_data_model::{FabricArrayBuilder, FabricRecord, FabricSymbol, Value};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
@@ -529,8 +529,6 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     stack.push(Work::Bind(v.id.clone()));
                 }
                 stack.extend(c.id.clone().map(Work::Bind));
-                stack.push(Work::Bind(FlanStringAtom::from(CLASS_NAME)));
-                stack.push(Work::Bind(FlanStringAtom::from(THIS_NAME)));
                 stack.push(Work::PushScope);
                 stack.push(Work::Expr(&c.superclass));
             }

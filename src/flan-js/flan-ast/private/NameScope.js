@@ -17,16 +17,16 @@ import { VarId } from '#x/VarId';
 
 /**
  * The variables bound by one construct of a tree of AST nodes, and by what is
- * around it: the names which are declared, and the breakers of blocks. It
+ * around it: what is declared, and the breakers of blocks. It
  * refers to those around it, and does not copy them, so that a scope in one
  * with very many costs no more than one in any other.
  */
 export class NameScope {
-  /** @type {?NamesInScope} The names declared around it, or `null` for none. */
+  /** @type {?NamesInScope} What is declared around it, or `null` for none. */
   #around;
 
-  /** @type {Set<string>} The names declared here. */
-  #names;
+  /** @type {Set<Id>} The ids declared here, but for a breaker's. */
+  #ids;
 
   /** @type {?VarId} The id of the block's breaker, if it is one with one. */
   #breakerId;
@@ -37,17 +37,18 @@ export class NameScope {
   /**
    * Constructs an instance.
    *
-   * @param {?NamesInScope} around The names declared around it, or `null` for
+   * @param {?NamesInScope} around What is declared around it, or `null` for
    *   none.
-   * @param {Iterable<string>} [names] The names declared here; none by default.
+   * @param {Iterable<Id>} [ids] The ids declared here, but for a breaker's;
+   *   none by default.
    * @param {?VarId} [breakerId] The id of the breaker of the block which this
    *   is the scope of, or `null` (the default) for none.
    * @param {boolean} [isOfFunction] Whether this is the scope of a function's
    *   expression. It is not by default.
    */
-  constructor(around, names = [], breakerId = null, isOfFunction = false) {
+  constructor(around, ids = [], breakerId = null, isOfFunction = false) {
     this.#around       = around;
-    this.#names        = new Set(names);
+    this.#ids          = new Set(ids);
     this.#breakerId    = breakerId;
     this.#isOfFunction = isOfFunction;
   }
@@ -58,7 +59,7 @@ export class NameScope {
    * @param {string} name The name.
    */
   add(name) {
-    this.#names.add(name);
+    this.#ids.add(name);
   }
 
   /**
@@ -68,13 +69,14 @@ export class NameScope {
    * @returns {?NameBinding} What does, or `null` if it is not in scope.
    */
   bindingOf(id) {
-    const isName  = !(VarId.check(id) instanceof VarId);
+    VarId.check(id);
+
     let isOutside = false;
     /** @type {?NamesInScope} */
     let at        = this;
 
     while (at instanceof NameScope) {
-      if (isName && at.#names.has(/** @type {string} */ (id))) {
+      if (at.#ids.has(id)) {
         return 'declaration';
       } else if (at.#breakerId === id) {
         return isOutside ? 'outerBreaker' : 'breaker';

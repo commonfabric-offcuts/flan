@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
+use flan_ast::{Id, VarId};
 use flan_data_model::Value;
 use flan_fval1::Layout;
 use flan_parse::ParseMode;
@@ -696,12 +697,9 @@ fn enforces_tag_place_and_reserved_reference_words() {
         );
     }
 
-    assert_eq!(flan_parse::reference_text_of(&"class this".into()), "this");
-    assert_eq!(
-        flan_parse::reference_text_of(&"class class".into()),
-        "class"
-    );
-    for word in ["this", "super", "class", "import"] {
+    assert_eq!(Id::Var(VarId::This).reference_text(), "this");
+    assert_eq!(Id::Var(VarId::Class).variable_text(), "class");
+    for word in ["this", "super", "class", "import", "class this"] {
         assert_eq!(
             flan_parse::reference_text_of(&word.into()),
             format!("#ident(\"{word}\")")
@@ -711,7 +709,7 @@ fn enforces_tag_place_and_reserved_reference_words() {
         ("a", "a"),
         ("a b", "\"a b\""),
         ("import", "\"import\""),
-        ("class this", "this"),
+        ("class this", "\"class this\""),
         ("break k", "\"break k\""),
     ] {
         assert_eq!(flan_parse::variable_text_of(&name.into()), expected);

@@ -3,7 +3,8 @@ Flan AST types: `VarIdAst`
 
 ```ts
 type VarIdAst = #core.flan.ast.VarId@1 {
-  role :: @breaker | @break | @continue | @return, name :: ?Symbol
+  role :: @breaker | @break | @continue | @return | @this | @class,
+  name :: ?Symbol
 }
 ```
 
@@ -23,9 +24,16 @@ form of the language which is for that.
     [`while`](../blocks.md#while) is made of.
   * `@return`: the breaker of the `Block` around the body of a
     [function](../functions.md#functions) which uses `return`.
+  * `@this`: what `this` refers to in a class's code: in that of an object, the
+    object, and in the [static code](../classes.md#static-members), the class.
+  * `@class`: what `class` refers to in a [class-side
+    reference](../classes.md#class-side-references),
+    <code>class.<i>name</i></code>: the class, in the code of an object of it.
 * `name`: for a `@breaker`, the name of the `block`, which may be any name. Not
   present for any other.
 
-A `VarId` stands only as the `breakerId` of a [`Block`](./BlockAst.md) and as
-the `id` of a [`VarRef`](./VarRefAst.md) which is an expression. What may refer
-to each is in [ASTs from data](./from-data.md).
+A `VarId` stands only as the `breakerId` of a [`Block`](./BlockAst.md), where it
+is that of a breaker, and as the `id` of a [`VarRef`](./VarRefAst.md) which is
+an expression. No node has the last two to bind them, as each
+[`Class`](./ClassAst.md) does so in its code. Where there may be a reference to
+each is in [ASTs from data](./from-data.md) and [`Class`](./ClassAst.md).

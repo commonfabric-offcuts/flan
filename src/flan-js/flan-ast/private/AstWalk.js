@@ -1,7 +1,7 @@
 import { FlanInternalError } from '@this/error';
 
 import { NameScope } from '#p/NameScope';
-import { Class } from '#x/Class';
+import { VarId } from '#x/VarId';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 /** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
@@ -162,7 +162,7 @@ export class AstWalk {
         // in the class).
         // The class's own name, if it has one, is bound in its code too (as a
         // function's is in its expression): a class expression's only there.
-        const inner = plus(() => [Class.THIS_NAME, Class.CLASS_NAME,
+        const inner = plus(() => [VarId.THIS, VarId.CLASS,
           ...((node.id === null) ? [] : [node.id]),
           ...node.instanceVars.map((/** @type {*} */ v) => v.id),
           ...node.instanceFuncs.map((/** @type {*} */ f) => f.id),

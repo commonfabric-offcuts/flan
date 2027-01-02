@@ -951,7 +951,7 @@ impl<'a> Parser<'a> {
             self.check_assignable(&name, kind, first_pos, None)?;
         }
 
-        self.record_var_ref(&name, first_pos);
+        self.record_var_ref(name.clone(), first_pos);
 
         let op_tok = self.lexer.next_token()?;
         let op_str = match op_tok.kind {
@@ -1138,7 +1138,7 @@ impl<'a> Parser<'a> {
         {
             return Err(self.namespace_as_value(&name, tok.pos));
         }
-        self.record_var_ref(&name, tok.pos);
+        self.record_var_ref(name.clone(), tok.pos);
         Ok(GuardRef {
             name,
             span: self.span_from(tok.pos),

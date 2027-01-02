@@ -112,7 +112,8 @@ export class Block extends FabricPickle {
       throw FlanArgError.mustBe('funcs', 'Array<Function|Class>, each with an id');
     } else if ((result !== null) && !AstPayload.isExpression(result)) {
       throw FlanArgError.mustBe('result', Block.#RESULT);
-    } else if ((breakerId !== null) && !(breakerId instanceof VarId)) {
+    } else if ((breakerId !== null)
+        && !((breakerId instanceof VarId) && breakerId.isBreaker)) {
       throw FlanArgError.mustBe('breakerId', 'VarId|null');
     } else if ((typeof resultOpt !== 'boolean')
         || (resultOpt && (result === null))) {

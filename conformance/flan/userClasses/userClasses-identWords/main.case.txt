@@ -471,33 +471,38 @@ $ flan --eval "$(cat constructors.flan)"
 --
 
 #
-# What `this` and `class` refer to has a name of its own, as a breaker has. A
-# program which declares that name hides them, but not what `super` or the
-# class's static state is about.
+# What `this` and `class` refer to has no name, so there is none which a program
+# can declare in its place.
 #
 
-$ flan --eval "$(cat hidden.flan)"
+$ flan --eval "$(cat names.flan)"
 [
   [
+    @A,
     5,
     @baseClass,
     1,
     [
+      @A,
       @baseClass,
       1
     ]
   ],
   [
+    @A,
     5,
+    6,
     @base,
     1,
     1,
     [
+      @A,
       @base,
       1
     ]
   ],
   [
+    @Made,
     @Made,
     5,
     6
@@ -505,17 +510,18 @@ $ flan --eval "$(cat hidden.flan)"
 ]
 --
 
-$ flan --eval "$(cat hiddenMember.flan)"
+$ flan --eval "$(cat nameOfMember.flan)"
 [
+  @Outer,
   1,
   @Member
 ]
 --
 
-$ flan --eval 'class C { static const x = 1; const #ident("class class") = "abc"; public m() => [#ident("class class"), class.length, C.x] }; => new C().m()'
+$ flan --eval 'class C { static const x = 1; const #ident("class class") = "abc"; public m() => [#ident("class class"), class.x, C.x] }; => new C().m()'
 [
   "abc",
-  3,
+  1,
   1
 ]
 --
@@ -523,7 +529,7 @@ $ flan --eval 'class C { static const x = 1; const #ident("class class") = "abc"
 $ flan --eval 'class C { class D { unused static const k :: #ident("class class") = 1 }; const #ident("class class") = 1; public m() => [D, #ident("class class")] }; => new C().m()'
 --
 stderr:
-(program):1:46: Cannot use `class` except to begin a class or `class.<name>`.
+(program):1:46: Cannot use instance variable `"class class"` before its declaration.
 --
 exit 1
 
@@ -534,9 +540,16 @@ $ flan --eval 'class #ident("class this") { static const x = 1; public m() => [t
 ]
 --
 
-$ flan --eval "$(cat hiddenClass.flan)"
+$ flan --eval 'class C { const #ident("class this") = 1; public m() => this.class }; => new C().m().name'
 --
 stderr:
-(program):5:20-41: Cannot get `.x` of `"class this"`: it has no such getter.
+(program):1:11: Unused instance variable `"class this"`: use it, or mark it `unused`.
 --
 exit 1
+
+$ flan --eval "$(cat nameOfClass.flan)"
+[
+  1,
+  1
+]
+--

@@ -20,15 +20,6 @@ pub use project::{
 pub use stand_ins::StandIns;
 pub use var_id::{Id, VarId};
 
-/// The name which `this` refers to, bound in a class's code. It is neither an
-/// identifier nor a reserved word, so a program's own `#ident("this")` is another
-/// variable.
-pub const THIS_NAME: &str = "class this";
-
-/// The name which `class` refers to in `class.<name>`, bound in an object's code,
-/// of the kind that [`THIS_NAME`] is.
-pub const CLASS_NAME: &str = "class class";
-
 /// Gets what the `.name` of a function or a class is, and what a message calls it, given the name it
 /// has, if it has one. No variable has the name `(anonymous)` for that.
 pub fn shown_name_of(name: Option<&FlanStringAtom>) -> FlanStringAtom {
@@ -40,25 +31,17 @@ pub fn shown_name_of(name: Option<&FlanStringAtom>) -> FlanStringAtom {
 /// kind of thing it names, or where only a name can be meant: as it is, if a program can write it
 /// so, and otherwise as a string literal (`VarRef.variableTextOf`).
 pub fn variable_text_of(name: &FlanStringAtom) -> String {
-    match name.as_ascii() {
-        Some(THIS_NAME) => "this".to_string(),
-        Some(CLASS_NAME) => "class".to_string(),
-        _ => lone_name_text_of_atom(name),
-    }
+    lone_name_text_of_atom(name)
 }
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`), for a message's text of a
 /// program. Where a message has the name alone, [`variable_text_of`] gives its text.
 pub fn reference_text_of(name: &FlanStringAtom) -> String {
-    if let Some(s) = name.as_ascii() {
-        if is_identifier(s) && !is_reserved_word(s) {
-            return s.to_string();
-        }
-        match s {
-            THIS_NAME => return "this".to_string(),
-            CLASS_NAME => return "class".to_string(),
-            _ => {}
-        }
+    if let Some(s) = name.as_ascii()
+        && is_identifier(s)
+        && !is_reserved_word(s)
+    {
+        return s.to_string();
     }
     format!("#ident(\"{}\")", content_of_string(name))
 }

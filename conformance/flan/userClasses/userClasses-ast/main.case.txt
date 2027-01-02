@@ -102,7 +102,9 @@ $ flan --debug-ast small.flan
           #core.flan.ast.Function@1 {
             args: [],
             expr: #core.flan.ast.VarRef@1 {
-              id: @"class this",
+              id: #core.flan.ast.VarId@1 {
+                role: @this
+              },
               span: {
                 length: 4,
                 start: 95

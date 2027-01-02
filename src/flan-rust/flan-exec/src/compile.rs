@@ -19,7 +19,7 @@ use flan_ast::core_ast::{
     CoreExpr, CoreFunction, CoreIf, CoreMessage, CoreProgram, CoreResultGuard, CoreVarDef,
     CoreVarRef, CoreVarSet,
 };
-use flan_ast::{BinaryOp, CLASS_NAME, Id, THIS_NAME, UnaryOp, VarId};
+use flan_ast::{BinaryOp, Id, UnaryOp, VarId};
 use flan_data_model::Value;
 use flan_parse::{BindingKind, VatProgram};
 use flan_util::{FlanStringAtom, Span};
@@ -2133,10 +2133,8 @@ impl<'a> Compiler<'a> {
     }
 
     /// Resolves `THIS_LEVEL_SLOT` or `CLASS_LEVEL_SLOT` of the class whose code
-    /// is being compiled, for a form of the language which needs what is there
-    /// without naming it. It is found by its slot, since a program may declare a
-    /// variable of any name within the class's code, that which `this` refers to
-    /// (`#ident("class this")`) included.
+    /// is being compiled: what `this` or `class` refers to, for a reference, or a
+    /// form of the language which needs it.
     fn resolve_level_slot(&mut self, slot: u32) -> VarLoc {
         let level_idx = self
             .boundaries
@@ -2265,9 +2263,6 @@ impl<'a> Compiler<'a> {
         let CoreExpr::VarRef(vr) = target else {
             return StaticRefContext::Nested;
         };
-        let Some(tname) = vr.id.name() else {
-            return StaticRefContext::Nested;
-        };
         let Some(lvl_idx) = self.boundaries.iter().rposition(|b| {
             matches!(
                 b.kind,
@@ -2281,9 +2276,11 @@ impl<'a> Compiler<'a> {
         } else {
             StaticRefContext::Instance
         };
-        if tname.as_ascii() == Some(CLASS_NAME) {
-            return side;
-        }
+        let tname = match &vr.id {
+            Id::Var(VarId::Class) => return side,
+            Id::Var(_) => return StaticRefContext::Nested,
+            Id::Name(name) => name,
+        };
         for b in &self.boundaries[(lvl_idx + 1)..] {
             if b.self_name.as_ref().is_some_and(|sn| sn == tname) {
                 return StaticRefContext::Nested;
@@ -3116,32 +3113,12 @@ impl<'a> Compiler<'a> {
                         .expect("instance level boundary")
                         .alloc_slot();
                     debug_assert_eq!(this_slot, THIS_LEVEL_SLOT);
-                    self.insert_binding(
-                        FlanStringAtom::from(THIS_NAME),
-                        LocalBinding {
-                            slot: this_slot,
-                            is_mutable: false,
-                            is_opt: true,
-                            is_cell: false,
-                            promotables: Vec::new(),
-                        },
-                    );
                     let class_slot = self
                         .boundaries
                         .last_mut()
                         .expect("instance level boundary")
                         .alloc_slot();
                     debug_assert_eq!(class_slot, CLASS_LEVEL_SLOT);
-                    self.insert_binding(
-                        FlanStringAtom::from(CLASS_NAME),
-                        LocalBinding {
-                            slot: class_slot,
-                            is_mutable: false,
-                            is_opt: true,
-                            is_cell: false,
-                            promotables: Vec::new(),
-                        },
-                    );
 
                     let mut vars = Vec::with_capacity(class_def.instance_vars.len());
                     for v in &class_def.instance_vars {
@@ -3285,32 +3262,12 @@ impl<'a> Compiler<'a> {
                         .expect("static level boundary")
                         .alloc_slot();
                     debug_assert_eq!(static_this_slot, THIS_LEVEL_SLOT);
-                    self.insert_binding(
-                        FlanStringAtom::from(THIS_NAME),
-                        LocalBinding {
-                            slot: static_this_slot,
-                            is_mutable: false,
-                            is_opt: true,
-                            is_cell: false,
-                            promotables: Vec::new(),
-                        },
-                    );
                     let static_class_slot = self
                         .boundaries
                         .last_mut()
                         .expect("static level boundary")
                         .alloc_slot();
                     debug_assert_eq!(static_class_slot, CLASS_LEVEL_SLOT);
-                    self.insert_binding(
-                        FlanStringAtom::from(CLASS_NAME),
-                        LocalBinding {
-                            slot: static_class_slot,
-                            is_mutable: false,
-                            is_opt: true,
-                            is_cell: false,
-                            promotables: Vec::new(),
-                        },
-                    );
 
                     let mut static_vars = Vec::with_capacity(class_def.static_vars.len());
                     let mut static_member_names =
@@ -3624,13 +3581,17 @@ impl<'a> Compiler<'a> {
                 let (loc, name) = match vr.id {
                     Id::Name(ref name) => (self.resolve_var(name, target_id), name.clone()),
                     Id::Var(ref id) => {
-                        if !is_break_target {
-                            self.note_reachable_breaker(id);
-                        }
-                        (
-                            self.resolve_breaker(id),
-                            FlanStringAtom::from(id.to_string()),
-                        )
+                        let loc = match id {
+                            VarId::This => self.resolve_level_slot(THIS_LEVEL_SLOT),
+                            VarId::Class => self.resolve_level_slot(CLASS_LEVEL_SLOT),
+                            _ => {
+                                if !is_break_target {
+                                    self.note_reachable_breaker(id);
+                                }
+                                self.resolve_breaker(id)
+                            }
+                        };
+                        (loc, FlanStringAtom::from(id.to_string()))
                     }
                 };
                 self.exprs[target_id.0 as usize] = CompiledExpr::Var {
@@ -4247,7 +4208,7 @@ impl<'a> Compiler<'a> {
             let is_escape_call = msg.name.as_ascii() == Some("break")
                 && matches!(
                     &*call.target,
-                    CoreExpr::VarRef(v) if v.id.var_id().is_some()
+                    CoreExpr::VarRef(v) if v.id.var_id().is_some_and(VarId::is_breaker)
                 );
             if is_escape_call
                 && msg.keywords.is_empty()

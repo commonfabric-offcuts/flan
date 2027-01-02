@@ -10,7 +10,9 @@ describe('VarId', () => {
   test.each(/** @type {Cases} */ ([
     ['BREAK', VarId.BREAK, 'break'],
     ['CONTINUE', VarId.CONTINUE, 'continue'],
-    ['RETURN', VarId.RETURN, 'return']
+    ['RETURN', VarId.RETURN, 'return'],
+    ['THIS', VarId.THIS, 'this'],
+    ['CLASS', VarId.CLASS, 'class']
   ]))('`%s` has its role, and no name', (label_unused, id, role) => {
     expect(id).toBeInstanceOf(FabricPickle);
     expect(id.role).toBe(role);
@@ -21,7 +23,17 @@ describe('VarId', () => {
 
   test('has `ROLES`, those and that of a `block`\'s breaker', () => {
     expect(VarId.ROLES)
-      .toStrictEqual(['breaker', 'break', 'continue', 'return']);
+      .toStrictEqual(['breaker', 'break', 'continue', 'return', 'this', 'class']);
+  });
+
+  test('`isBreaker` tells the ids of breakers', () => {
+    for (const id of [VarId.ofBreaker('k'), VarId.BREAK, VarId.CONTINUE,
+      VarId.RETURN]) {
+      expect(id.isBreaker).toBe(true);
+    }
+
+    expect(VarId.THIS.isBreaker).toBe(false);
+    expect(VarId.CLASS.isBreaker).toBe(false);
   });
 
   describe('ofBreaker()', () => {
@@ -55,6 +67,7 @@ describe('VarId', () => {
     expect(VarId.ofRoleElseNull('break')).toBe(VarId.BREAK);
     expect(VarId.ofRoleElseNull('continue')).toBe(VarId.CONTINUE);
     expect(VarId.ofRoleElseNull('return')).toBe(VarId.RETURN);
+    expect(VarId.ofRoleElseNull('this')).toBe(VarId.THIS);
     expect(VarId.ofRoleElseNull('breaker')).toBeNull();
     expect(VarId.ofRoleElseNull('x')).toBeNull();
   });
