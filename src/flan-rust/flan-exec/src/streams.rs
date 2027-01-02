@@ -406,7 +406,9 @@ impl InputStreamState {
         path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
-        self.fill(count.min(MAX_BLOB_LENGTH + 1), path)?;
+        // One byte more than a `blob` may have is enough to find that there are too many. It
+        // saturates because the limit is `usize::MAX` where that is 32 bits, as in WASM.
+        self.fill(count.min(MAX_BLOB_LENGTH.saturating_add(1)), path)?;
         match self.available() {
             0 => Ok(None),
             available => self.take(count.min(available)).map(Some),
