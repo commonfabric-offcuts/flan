@@ -25,6 +25,10 @@ inputs:
       Whether to install what the Rust build adds to the `rust` scope: the
       `wasm32-wasip2` target and `wasm-tools`.
     default: 'false'
+  wasm-run:
+    description: >-
+      Whether to install `wasmtime`, which runs the WASM build of `fvi`.
+    default: 'false'
 
 runs:
   using: composite
@@ -139,7 +143,28 @@ runs:
       run: |
         dir="${HOME}/.local/wasm-tools"
         if [[ ${CACHE_HIT} != 'true' ]]; then
-          node src/tester/build/wasm-tools.js --fetch "${dir}"
+          node src/tester/build/wasm-tools.js --fetch wasm-tools "${dir}"
+        fi
+        echo "${dir}" >> "${GITHUB_PATH}"
+
+    # Likewise.
+    - name: Cache wasmtime
+      id: wasmtime-cache
+      if: inputs.wasm-run == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.local/wasmtime
+        key: wasmtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/tester/build/WasmToolsRelease.js') }}
+
+    - name: Install wasmtime
+      if: inputs.wasm-run == 'true'
+      shell: bash
+      env:
+        CACHE_HIT: ${{ steps.wasmtime-cache.outputs.cache-hit }}
+      run: |
+        dir="${HOME}/.local/wasmtime"
+        if [[ ${CACHE_HIT} != 'true' ]]; then
+          node src/tester/build/wasm-tools.js --fetch wasmtime "${dir}"
         fi
         echo "${dir}" >> "${GITHUB_PATH}"
 

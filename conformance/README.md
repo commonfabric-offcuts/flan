@@ -9,7 +9,9 @@ writes case files follows this document.
 
 Every case is for every implementation. Nothing marks a case or a command as one
 implementation's own, and a run skips a command only where the implementation
-has no `flan` to run (see [the harness](#the-harness)), or, in the [in-process
+has no `flan` to run (see [the harness](#the-harness)), where what the
+implementation runs on can't do what the command needs (see [what a command
+needs of its host](#what-a-command-needs-of-its-host)), or, in the [in-process
 run](#the-in-process-run), where the command is not of the shape that run reads.
 So a case checks only what the manual requires of every implementation. The
 manual leaves some things to each implementation, such as the figures of
@@ -359,6 +361,10 @@ the status must be 0. Each of these follows the one before it directly, in that
 order, with no blank line or comment between them. Outside a block, a `stderr:`
 line or an `exit` line anywhere else is an error.
 
+Directly before the `$` line may come a line <code>requires <i>need</i>
+...</code>, with what the command needs of its host: see
+[below](#what-a-command-needs-of-its-host).
+
 Here is a case file exercising every form. (If `indented.fval` were a file of
 its own in a case directory, the case file would have no section for it, and
 would otherwise be the same.)
@@ -409,7 +415,49 @@ $ fvi --tty='{ color: @ansi16 }' --write-format=compact 'it["a"]' < value.fval \
 [\e[31m1\e[0m,\e[32m"x"\e[0m]
 """
 --
+
+requires readOnlyStdoutErrors
+$ fvi --read-value=1 it 1< /dev/null
+--
+stderr:
+Cannot write to `stdout`: EBADF.
+--
+exit 1
 ```
+
+### What a command needs of its host
+
+An implementation runs on a host, such as an operating system or a WASM runtime,
+and a host may be unable to do something which a command relies on. Such a
+command names it on its `requires` line, as one or more of these, separated by
+spaces:
+
+* `nonUtf8Args`: a host which gives a program arguments and environment
+  variables which aren't UTF-8.
+* `readOnlyStdoutErrors`: a host which reports an error for a write to a
+  standard output which is open only to read.
+
+Any other name is an error, and so is one given twice. A command with no such
+line is for every host.
+
+A run on a host which lacks something skips each command which needs it, which
+is neither a pass nor a failure, and says how many it skipped for what. Whoever
+starts the run says what its host lacks (see `scripts/dev-conformance`). Of the
+hosts which we run on, only `wasmtime` lacks any of these, and it lacks both.
+
+So that a need doesn't outlast its reason, a run does run the commands which it
+skips, and fails if one passes: then either the host has gained what it lacked,
+or the command doesn't need it.
+
+A need is a fact about the command, and of the host alone:
+
+* It isn't for what an implementation hasn't done yet, or does wrong. That is a
+  failure, and stays one until the implementation does it.
+* A name says what the command needs, and not which host or implementation lacks
+  it.
+* A command which a run on such a host doesn't reach, such as one of `flan`
+  where there's none, has no line for it, as nothing would show whether it's
+  right.
 
 ## The harness
 
@@ -588,7 +636,8 @@ expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
 and nothing else in the file is touched. With an option which leaves out some of
 a file's commands (`--flan-only`, `--shell-only`, or a line in `--only-file`),
-the expectations of those stay as they are. An update writes no file but case
+the expectations of those stay as they are. So do those of a command which needs
+what the host lacks. An update writes no file but case
 files: the other files of a case stay as they are. Two expectations are not
 rewritten: one taken from one of the case's files
 (<code>-- &lt; <i>name</i></code>) stays as the reference when the output

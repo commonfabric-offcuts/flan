@@ -331,10 +331,10 @@ In short:
   pins it, and the binary is checked against the SHA-256 in source for that
   version and the platform (see "The Tree-sitter CLI" below).
 * Rust crates: their versions and checksums, in `Cargo.lock`.
-* The `wasm-tools` which CI runs: one version, named in source with the SHA-256
-  of its archive for each kind of runner (see "Updating the supported versions of
-  Rust and the WASM tools" below). Any other machine has its own, which is not
-  pinned.
+* The `wasm-tools` and the `wasmtime` which CI runs: one version of each, named
+  in source with the SHA-256 of its archive for each kind of runner (see
+  "Updating the supported versions of Rust and the WASM tools" below). Any other
+  machine has its own, which are not pinned.
 * The Node of the standalone binary: one version, named in source with the
   SHA-256 of its official archive for each platform (see "The Node of the
   standalone build" below).
@@ -595,7 +595,7 @@ Install them:
 ### Updating the supported versions of Rust and the WASM tools
 
 The oldest supported versions are `rustMinVersion` and `wasmtimeMinVersion` in
-`scripts/lib/dev-common.sh`, and `VERSION` in
+`scripts/lib/dev-common.sh`, and that of `wasm-tools` in
 `src/tester/build/WasmToolsRelease.js`, plus the text of the two sections above.
 
 * When a tool's own project drops a version, raise the oldest supported
@@ -605,16 +605,19 @@ The oldest supported versions are `rustMinVersion` and `wasmtimeMinVersion` in
 * When the project comes to use a feature that the oldest supported version
   lacks, raise it to the version with the feature, and name the feature in
   the tool's section as what sets it.
-* To change that of `wasm-tools`, run <code>node src/tester/build/wasm-tools.js
-  --digests <i>version</i></code>, which fetches the archive of that release for
-  each kind of runner, checks that its SHA-256 is the one which GitHub lists for
-  it in the release, and prints the `VERSION` and `ARCHIVES` to put in
-  `WasmToolsRelease.js`. CI runs that version, downloaded by the same script,
-  which checks the archive against the SHA-256 there and against nothing fetched
-  with it; if they differ, that is an error, and nothing is kept. The project
-  also publishes an attestation of how each archive was built, which
-  <code>gh attestation verify <i>archive</i> --repo
-  bytecodealliance/wasm-tools</code> checks, given a downloaded archive.
+* Once that of `wasmtime` is changed, so is the one which CI runs, to the newest
+  release of the same number (the newest 51.0, for 51). It is in
+  `WasmToolsRelease.js` too.
+* To change that of `wasm-tools`, or the `wasmtime` which CI runs, run
+  <code>node src/tester/build/wasm-tools.js --digests <i>tool</i>
+  <i>version</i></code>, which fetches the archive of that release for each kind
+  of runner, checks that its SHA-256 is the one which GitHub lists for it in the
+  release, and prints what to put in `WasmToolsRelease.js`. CI runs that
+  version, downloaded by the same script, which checks the archive against the
+  SHA-256 there and against nothing fetched with it; if they differ, that is an
+  error, and nothing is kept. The project also publishes an attestation of how
+  each archive was built, which <code>gh attestation verify <i>archive</i>
+  --repo bytecodealliance/<i>tool</i></code> checks, given a downloaded archive.
 * To lower one, run the checks that use the tool on the older version
   first (`scripts/dev-check --full`), and only to a version its own project
   still supports.
@@ -764,8 +767,9 @@ need is in place (see "Scopes"), so that one message lists anything missing.
   builds everything, the Rust WASM builds included, and besides the steps of the
   everyday set it runs the whole conformance suite against the standalone binary
   and against the JS build, each as an update (`scripts/dev-conformance --update
-  --sea` and `--update --js`), and regenerates the cases made from the `labs`
-  fixtures at the `labs` commit the last import recorded
+  --sea` and `--update --js`), and by the Rust `fvi` built for WASM
+  (`scripts/dev-conformance --wasm`), and regenerates the cases made from the
+  `labs` fixtures at the `labs` commit the last import recorded
   (`scripts/dev-sync-labs-fixtures --recorded`, as CI runs it; see "Syncing the
   labs fixtures" below), checks the Rust `flan` against the JS and over long
   runs (`scripts/dev-check-rust`; see "Checking the Rust `flan` at length"
@@ -894,7 +898,8 @@ steps, with networking denied as it is locally:
   examples by the Rust, `scripts/dev-lint --rust-examples` (see "Command
   examples" below). They come after `scripts/dev-build --js --rust-gc-stress`
   with `--rust-native`, or outside the everyday set with `--rust`, and share one
-  Cargo build. The WASM builds are built there, and nothing runs them.
+  Cargo build. Daily, the whole suite by the Rust `fvi` built for WASM too,
+  `scripts/dev-conformance --wasm`. (Nothing runs the component, `flan.wasm`.)
 * Editor grammars: `scripts/dev-check-editors`, with the runner's own C
   compiler.
 * Parser in Flan: `scripts/dev-check-flan-parser --files` (see "Checking the
@@ -941,13 +946,13 @@ organization provides. It is billed by the minute, where the standard runners
 cost a public repository nothing, so the other jobs keep to the standard ones,
 and every job for a pull request from a fork runs on a standard runner.
 
-Node is of the release line that the standalone binary holds (see "The
-Node of the standalone build" below), the Rust toolchain is `rustup`'s
-`stable`, and `wasm-tools` is the oldest supported version (see "WASM
-tooling" above). The runs cache what `scripts/dev-install-deps` installs,
-and Cargo's build output, keyed on the lockfiles. The install step checks
-what a cache restored against the lockfiles as they stand, so a stale cache
-costs time and nothing else.
+Node is of the release line that the standalone binary holds (see "The Node of
+the standalone build" below), the Rust toolchain is `rustup`'s `stable`,
+`wasm-tools` is the oldest supported version, and `wasmtime` the newest release
+of the oldest supported number (see "WASM tooling" above). The runs cache what
+`scripts/dev-install-deps` installs, and Cargo's build output, keyed on the
+lockfiles. The install step checks what a cache restored against the lockfiles
+as they stand, so a stale cache costs time and nothing else.
 
 To run a set by hand on the head of a branch, with no check for an earlier
 run:
@@ -1516,7 +1521,9 @@ which takes a second. (`wasmtime` would otherwise compile it for each command,
 since it keeps what it compiles in the home directory, and each case has one of
 its own.) A program under `wasmtime` has only the files and the environment
 variables which it is given: here, the files of the case's directory, and the
-environment of the command line.
+environment of the command line. There are two things which it can't do, and the
+few commands which need one of them say so, and are skipped (see "What a command
+needs of its host" in `conformance/README.md`).
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that

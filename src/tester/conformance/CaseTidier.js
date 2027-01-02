@@ -290,6 +290,7 @@ export class CaseTidier {
         && (command.status === other.status)
         && (command.stdoutReference === other.stdoutReference)
         && (command.stderrReference === other.stderrReference)
+        && (command.needs.join(' ') === other.needs.join(' '))
         && CaseTidier.#bytesEqual(command.stdout, other.stdout)
         && CaseTidier.#bytesEqual(command.stderr, other.stderr);
 

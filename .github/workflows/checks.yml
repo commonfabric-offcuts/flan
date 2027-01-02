@@ -25,7 +25,9 @@
 #   the manual's examples by the Rust `fvi` and `flan` (`scripts/dev-lint
 #   --rust-examples`); after `scripts/dev-build --js --rust-gc-stress` with
 #   `--rust-native` in the everyday set, and otherwise with `--rust`, which
-#   builds for WASM too. They are together so that they share one Cargo build.
+#   builds for WASM too. In the full set, the whole suite by that build of `fvi`
+#   too (`scripts/dev-conformance --wasm`). They are together so that they share
+#   one Cargo build.
 # * `editors` (everyday, main, full): `scripts/dev-check-editors`, the editor
 #   tooling's grammars checked against the repository, so that a change to
 #   the syntax which leaves them behind fails.
@@ -197,6 +199,7 @@ jobs:
           # `js` for the conformance runner, which is part of the JS build.
           scopes: js rust
           wasm-build: ${{ inputs.set != 'everyday' }}
+          wasm-run: ${{ inputs.set == 'full' }}
       - name: Build
         run: >-
           scripts/dev-build --js --rust-gc-stress
@@ -209,6 +212,9 @@ jobs:
         run: scripts/dev-conformance --rust
       - name: Conformance (the Rust `flan`, collecting garbage at every chance)
         run: scripts/dev-conformance --rust --flan-only --gc-stress
+      - name: Conformance (the Rust `fvi`, built for WASM)
+        if: inputs.set == 'full'
+        run: scripts/dev-conformance --wasm
       - name: Examples (the Rust `fvi` and `flan`)
         run: scripts/dev-lint --rust-examples
 

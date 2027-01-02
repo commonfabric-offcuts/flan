@@ -385,7 +385,8 @@ wasmtimeMinVersion='51'
 # is missing, so this does not use it.
 function wasm-tools-min-version {
     local version
-    version="$(sed -n "s/^  static VERSION = '\([0-9.]*\)';\$/\1/p" \
+    version="$(sed -n \
+        "s/^.* = new WasmToolsRelease('wasm-tools', '\([0-9.]*\)', {\$/\1/p" \
         "${srcDir}/tester/build/WasmToolsRelease.js")"
 
     if [[ ${version} == '' ]]; then

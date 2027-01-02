@@ -27,6 +27,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `parseAll()` and `parseEach()` group a whole suite's files into cases. A
     parsed case holds its files, of both kinds, as `NamedFile`s, and its
     commands as `CommandSection`s.
+  * `HostNeeds.js`: the names of what a command may need of its host.
   * `CommandLine.js`: the partial command recognizer for the in-process run,
     reading the one shape of command line that `conformance/README.md`
     documents for it.
@@ -127,11 +128,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `tree-sitter-cli` package's version and checks it against the checksum in
   `TreeSitterCliRelease.js`; with `--digests`, gets the checksums of another
   version, for changing it.
-* `build/WasmToolsRelease.js`: the version of `wasm-tools` that CI runs, which
-  is the oldest that the project supports, and the SHA-256 of its archive for
-  each kind of runner.
+* `build/WasmToolsRelease.js`: the versions of `wasm-tools` and `wasmtime` that
+  CI runs, and the SHA-256 of the archive of each for each kind of runner.
 * `build/wasm-tools.js`: with `--fetch`, from `.github/actions/setup` only,
-  downloads that `wasm-tools` and checks it against the checksum in
+  downloads one of those tools and checks it against the checksum in
   `WasmToolsRelease.js`; with `--digests`, gets the checksums of another version,
   for changing it.
 * `lint/check-deps.js`: checks a product tree's package structure: every

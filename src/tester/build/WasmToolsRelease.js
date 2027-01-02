@@ -1,45 +1,128 @@
 /**
- * The release of `wasm-tools` that CI runs, which is the oldest that the
- * project supports: its version, with the SHA-256 of its archive for each kind
- * of runner. This is the one place where the version and the checksums are
- * written. `wasm-tools.js` downloads and checks by it, and
- * `scripts/lib/dev-common.sh` reads the version from the text of this file, to
- * check what is installed. "Updating the supported versions of Rust and the
+ * The release of each WASM tool that CI runs: its version, with the SHA-256 of
+ * its archive for each kind of runner. This is the one place where those are
+ * written. `wasm-tools.js` downloads and checks by it. That of `wasm-tools` is
+ * the oldest that the project supports, which `scripts/lib/dev-common.sh` reads
+ * from the text of this file, to check what is installed. That of `wasmtime` is
+ * the newest of the oldest line of releases that the project supports, which
+ * that script has itself. "Updating the supported versions of Rust and the
  * WASM tools" in `docs/development/building.md` states how to change them.
  */
 export class WasmToolsRelease {
-  //
-  // Static members
-  //
+  /** @type {string} The tool's name, which is its command's too. */
+  #tool;
 
   /** @type {string} The version. */
-  static VERSION = '1.262.0';
+  #version;
 
   /**
    * @type {Readonly<Record<string, string>>} The SHA-256, in lowercase hex,
    * of the release's archive for each supported platform, by
    * `<platform>-<arch>` as Node names them (`process.platform` and
-   * `process.arch`). See `archiveFor()` for the archives' names.
+   * `process.arch`). See {@link #archiveFor} for the archives' names.
    */
-  static ARCHIVES = Object.freeze({
-    'linux-arm64':
-      '729dc47a114305ed60873ce6199d403eed1da89c3aa2367eef292da358b1e8d3',
-    'linux-x64':
-      '655b8df67d54c3ef9b52fc237c4e94bbfbb5f5f43825245cb0940a7002a9ed65'
-  });
+  #archives;
 
   /**
-   * @type {ReadonlyArray<string>} The supported platforms, each as
+   * Constructs an instance. Use one of the static properties.
+   *
+   * @param {string} tool The tool's name.
+   * @param {string} version The version.
+   * @param {Record<string, string>} archives The SHA-256 of the archive for
+   *   each supported platform.
+   */
+  constructor(tool, version, archives) {
+    this.#tool     = tool;
+    this.#version  = version;
+    this.#archives = Object.freeze({ ...archives });
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * @returns {ReadonlyArray<string>} The supported platforms, each as
    * `<platform>-<arch>`.
    */
-  static PLATFORMS = Object.freeze(Object.keys(WasmToolsRelease.ARCHIVES));
+  get platforms() {
+    return Object.freeze(Object.keys(this.#archives));
+  }
+
+  /** @returns {string} The tool's name, which is its command's too. */
+  get tool() {
+    return this.#tool;
+  }
+
+  /** @returns {string} The version. */
+  get version() {
+    return this.#version;
+  }
 
   /**
-   * @type {string} Where the project's releases' files are, with no final
-   * slash.
+   * Gets the archive for a platform: the name of the directory in it which
+   * holds the tool, its own name, its URL, and its SHA-256.
+   *
+   * @param {string} platform The platform, as Node names it.
+   * @param {string} arch The architecture, likewise.
+   * @returns {?{ name: string, archiveName: string, url: string,
+   *   sha256: string }} The archive, or `null` if there is no checksum for the
+   *   platform.
    */
-  static BASE_URL =
-    'https://github.com/bytecodealliance/wasm-tools/releases/download';
+  archiveFor(platform, arch) {
+    const key = `${platform}-${arch}`;
+
+    if (!Object.hasOwn(this.#archives, key)) {
+      return null;
+    }
+
+    return Object.freeze({
+      ...this.namesFor(this.#version, platform, arch),
+      sha256: this.#archives[key]
+    });
+  }
+
+  /**
+   * Gets the names of a version's archive for a supported platform, whether or
+   * not the version is the one here.
+   *
+   * @param {string} version The version.
+   * @param {string} platform The platform, as Node names it.
+   * @param {string} arch The architecture, likewise.
+   * @returns {{ name: string, archiveName: string, url: string }} The names,
+   *   as from {@link #archiveFor}.
+   */
+  namesFor(version, platform, arch) {
+    const { prefix, suffix } = WasmToolsRelease.#NAMES[this.#tool];
+
+    const archName    = WasmToolsRelease.#ARCH_NAMES[arch];
+    const name        = `${prefix}${version}-${archName}-${platform}`;
+    const archiveName = `${name}${suffix}`;
+
+    return {
+      name,
+      archiveName,
+      url: `https://github.com/bytecodealliance/${this.#tool}/releases/`
+        + `download/v${version}/${archiveName}`
+    };
+  }
+
+  /**
+   * Makes the message for a platform which has no checksum here.
+   *
+   * @param {string} platform The platform, as Node names it.
+   * @param {string} arch The architecture, likewise.
+   * @returns {string} The message.
+   */
+  unsupportedMessage(platform, arch) {
+    return `Cannot download \`${this.#tool}\` for ${platform}-${arch}: the `
+      + `platform must be one of ${this.platforms.join(', ')}.`;
+  }
+
+  //
+  // Static members
+  //
 
   /**
    * @type {Readonly<Record<string, string>>} The architecture's name in the
@@ -48,27 +131,34 @@ export class WasmToolsRelease {
   static #ARCH_NAMES = Object.freeze({ arm64: 'aarch64', x64: 'x86_64' });
 
   /**
-   * Gets the archive for a platform: the name of the directory in it which
-   * holds `wasm-tools`, its own name, its URL, and its SHA-256.
-   *
-   * @param {string} platform The platform, as Node names it.
-   * @param {string} arch The architecture, likewise.
-   * @returns {?{ name: string, archiveName: string, url: string,
-   *   sha256: string }} The archive, or `null` if there is no checksum for the
-   *   platform.
+   * @type {Readonly<Record<string, { prefix: string, suffix: string }>>} What
+   * is before the version in the name of each tool's archives, and what is at
+   * the end.
    */
-  static archiveFor(platform, arch) {
-    const key = `${platform}-${arch}`;
+  static #NAMES = Object.freeze({
+    'wasm-tools': { prefix: 'wasm-tools-', suffix: '.tar.gz' },
+    'wasmtime':   { prefix: 'wasmtime-v', suffix: '.tar.xz' }
+  });
 
-    if (!Object.hasOwn(WasmToolsRelease.ARCHIVES, key)) {
-      return null;
-    }
+  /** @type {WasmToolsRelease} That of `wasm-tools`. */
+  static WASM_TOOLS = new WasmToolsRelease('wasm-tools', '1.262.0', {
+    'linux-arm64':
+      '729dc47a114305ed60873ce6199d403eed1da89c3aa2367eef292da358b1e8d3',
+    'linux-x64':
+      '655b8df67d54c3ef9b52fc237c4e94bbfbb5f5f43825245cb0940a7002a9ed65'
+  });
 
-    return Object.freeze({
-      ...WasmToolsRelease.namesFor(WasmToolsRelease.VERSION, platform, arch),
-      sha256: WasmToolsRelease.ARCHIVES[key]
-    });
-  }
+  /** @type {WasmToolsRelease} That of `wasmtime`. */
+  static WASMTIME = new WasmToolsRelease('wasmtime', '51.0.2', {
+    'linux-arm64':
+      'fdf4d72d805860fe370c1f97d4ff92558525f817a58d0f0020add8479bc6f875',
+    'linux-x64':
+      'e612cc8230a5c48671944e35d5f49ebe485c4280ab5caed201ec52b6e5f6ebfe'
+  });
+
+  /** @type {ReadonlyArray<WasmToolsRelease>} Both. */
+  static ALL =
+    Object.freeze([WasmToolsRelease.WASM_TOOLS, WasmToolsRelease.WASMTIME]);
 
   /**
    * Checks the SHA-256 of a downloaded archive against the one it must have.
@@ -87,37 +177,14 @@ export class WasmToolsRelease {
   }
 
   /**
-   * Gets the names of a version's archive for a supported platform, whether or
-   * not the version is the one here.
+   * Gets the release of a tool.
    *
-   * @param {string} version The version.
-   * @param {string} platform The platform, as Node names it.
-   * @param {string} arch The architecture, likewise.
-   * @returns {{ name: string, archiveName: string, url: string }} The names,
-   *   as from `archiveFor()`.
+   * @param {string} tool The tool's name.
+   * @returns {?WasmToolsRelease} The release, or `null` if there is no such
+   *   tool here.
    */
-  static namesFor(version, platform, arch) {
-    const archName    = WasmToolsRelease.#ARCH_NAMES[arch];
-    const name        = `wasm-tools-${version}-${archName}-${platform}`;
-    const archiveName = `${name}.tar.gz`;
-
-    return {
-      name,
-      archiveName,
-      url: `${WasmToolsRelease.BASE_URL}/v${version}/${archiveName}`
-    };
-  }
-
-  /**
-   * Makes the message for a platform which has no checksum here.
-   *
-   * @param {string} platform The platform, as Node names it.
-   * @param {string} arch The architecture, likewise.
-   * @returns {string} The message.
-   */
-  static unsupportedMessage(platform, arch) {
-    return `Cannot download \`wasm-tools\` for ${platform}-${arch}: the `
-      + `platform must be one of ${WasmToolsRelease.PLATFORMS.join(', ')}.`;
+  static ofTool(tool) {
+    return WasmToolsRelease.ALL.find((r) => r.tool === tool) ?? null;
   }
 
   static {
