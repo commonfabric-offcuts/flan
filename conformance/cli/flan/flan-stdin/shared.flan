@@ -1,0 +1,10 @@
+import { debug, flanCode } from core:dataFormats
+
+const other = vats.make(
+  flanCode.parse("=> fn () => stdin.readByte()"),
+  grant: { :stdin }
+).init()
+
+const bytes = [stdin.readByte(), other(), stdin.readByte()]
+
+debug.write(stdout, bytes, layout: @compact)

@@ -39,8 +39,9 @@ caught
 --
 
 #
-# Writing out held `stdout` fails before a read of `stdin`: the read raises
-# `IoFailed`, located at its call, and is not done.
+# Writing out held `stdout` fails before a read of `stdin` which asks the host
+# for more input: the read raises `IoFailed`, located at its call, and is not
+# done.
 #
 $ printf 'x' | flan --eval 'stdout.printStr("a"); stdin.readByte()' 1< /dev/null
 --
@@ -60,8 +61,31 @@ stderr:
 --
 
 #
-# Writing out held `stdout` fails before a read of a file: the read raises
-# `IoFailed`, located at its call, and is not done.
+# A read which the input already taken is enough for writes nothing out. So the
+# failure is found at the end of the run if the input came at once, and by the
+# second read if the rest of it came only after the first.
+#
+$ printf 'ab' | flan --eval \
+    'stdin.readByte(); stdout.printStr("x"); stdin.readByte()' 1< /dev/null
+--
+stderr:
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ mkfifo go; (printf 'a'; cat go; printf 'b') | flan --eval \
+    'stdin.readByte(); stdout.printStr("x"); '\
+'fileSystem.openWrite("go").close(); stdin.readByte()' 1< /dev/null
+--
+stderr:
+(program):1:77-92: Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# Writing out held `stdout` fails before a read of a file which asks the host
+# for more input: the read raises `IoFailed`, located at its call, and is not
+# done.
 #
 $ flan --eval \
     'const w = fileSystem.openWrite("in.txt"); w.printStr("x"); w.close(); '\

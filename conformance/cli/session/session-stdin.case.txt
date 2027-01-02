@@ -1,0 +1,19 @@
+#
+# Entries which read `stdin` in an interactive session.
+#
+
+# What an entry prints comes out before its read waits for a line to be typed.
+# What the read leaves of the line is there for the next entry's read, and does
+# not appear at the prompt.
+
+$ session flan --tty=none -- \
+  'stdout.printStr("go\n"); stdin.readByte()' Enter Line:go ab Enter \
+  'stdin.readBytes(2)' Enter Ctrl-D
+> stdout.printStr("go\n"); stdin.readByte()
+go
+ab
+97
+> stdin.readBytes(2)
+#0x[620a]
+>
+--

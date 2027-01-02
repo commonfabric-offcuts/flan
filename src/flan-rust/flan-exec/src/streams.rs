@@ -42,6 +42,10 @@ pub(crate) fn target_of(name: &FlanStringAtom, is_file: bool) -> IoTarget {
     }
 }
 
+/// How many bytes a plain input stream asks its source for at a time. It's the same in the
+/// JS, as which reads ask the host for more is something which a program can find out.
+const READ_BLOCK_SIZE: usize = 65_536;
+
 /// Error returned by a host [`ByteSource`] when reading fails.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StreamReadError {
@@ -256,8 +260,15 @@ impl FileOpener for NoFileOpener {
 // InputStreamState & InputStreamHandle
 // ---------------------------------------------------------------------------
 
+/// The state of a plain input stream, which every stream made again from it in another vat
+/// shares. It asks the source for a block of bytes at a time, and keeps those which are not
+/// yet handed out, as the JS does (`InputStreamState`). So a read which those are enough
+/// for doesn't ask the host for anything, nor have it write out what it holds back.
 pub(crate) struct InputStreamState {
     source: Box<dyn ByteSource>,
+    /// Bytes read from the source. Those from `start` on are not yet handed out.
+    buffer: Vec<u8>,
+    start: usize,
     source_name: Option<FlanStringAtom>,
     is_terminal: bool,
     /// Whether it's of a file which a program opened, and so is named by its path.
@@ -275,6 +286,8 @@ impl InputStreamState {
     ) -> Self {
         Self {
             source,
+            buffer: Vec::new(),
+            start: 0,
             source_name,
             is_terminal,
             is_file: false,
@@ -295,13 +308,15 @@ impl InputStreamState {
         self.is_terminal
     }
 
-    /// Closes the stream, which `name` is the name of. It's closed then even if the host
-    /// fails.
+    /// Closes the stream, which `name` is the name of. What was read but not handed out is
+    /// let go of. The stream is closed then even if the host fails.
     pub(crate) fn close(&mut self, name: &FlanStringAtom) -> Result<(), RuntimeError> {
         if self.closed {
             return Ok(());
         }
         self.closed = true;
+        self.buffer = Vec::new();
+        self.start = 0;
         self.source
             .close()
             .map_err(|e| io_failed("close", e.code, Some(target_of(name, self.is_file))))
@@ -333,22 +348,55 @@ impl InputStreamState {
         }
     }
 
+    /// Returns how many bytes are read and not yet handed out.
+    fn available(&self) -> usize {
+        self.buffer.len() - self.start
+    }
+
+    /// Reads from the source until at least `count` bytes are available, or the input ends,
+    /// and returns whether that many are. If the source fails, what it gave before is kept.
+    fn fill(&mut self, count: usize, path: &FlanStringAtom) -> Result<bool, EvalError> {
+        while self.available() < count {
+            if self.eof {
+                return Ok(false);
+            }
+            if self.start >= self.available() {
+                // So what this moves is never more than was handed out since the last time.
+                self.buffer.drain(..self.start);
+                self.start = 0;
+            }
+            let end = self.buffer.len();
+            self.buffer.resize(end + READ_BLOCK_SIZE, 0);
+            let result = self.source.read(&mut self.buffer[end..]);
+            self.buffer.truncate(end + *result.as_ref().unwrap_or(&0));
+            let n = result.map_err(|e| self.map_read_error(path, e))?;
+            self.eof = n == 0;
+        }
+        Ok(true)
+    }
+
+    /// Hands out `count` bytes, which are available.
+    fn take(&mut self, count: usize) -> Result<Vec<u8>, EvalError> {
+        check_blob_len(count)?;
+        let end = self.start + count;
+        let bytes = if self.start == 0 && end == self.buffer.len() {
+            std::mem::take(&mut self.buffer)
+        } else {
+            let bytes = self.buffer[self.start..end].to_vec();
+            self.start = end;
+            bytes
+        };
+        Ok(bytes)
+    }
+
     pub(crate) fn read_byte(&mut self, path: &FlanStringAtom) -> Result<Option<u8>, EvalError> {
         self.check_open(path)?;
-        if self.eof {
+        if !self.fill(1, path)? {
             return Ok(None);
         }
-        let mut buf = [0u8; 1];
-        let n = self
-            .source
-            .read(&mut buf)
-            .map_err(|e| self.map_read_error(path, e))?;
-        if n == 0 {
-            self.eof = true;
-            Ok(None)
-        } else {
-            Ok(Some(buf[0]))
-        }
+        let byte = self.buffer[self.start];
+        self.start += 1;
+        Ok(Some(byte))
     }
 
     /// Reads up to `count` bytes (caller has checked open and `count > 0`).
@@ -358,55 +406,26 @@ impl InputStreamState {
         path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
-        if self.eof {
-            return Ok(None);
-        }
-        let mut out = Vec::with_capacity(count.min(REWIND_BLOCK_SIZE));
-        let mut chunk = [0u8; REWIND_BLOCK_SIZE];
-        while out.len() < count && out.len() <= MAX_BLOB_LENGTH {
-            let want = (count - out.len()).min(REWIND_BLOCK_SIZE);
-            let n = self
-                .source
-                .read(&mut chunk[..want])
-                .map_err(|e| self.map_read_error(path, e))?;
-            if n == 0 {
-                self.eof = true;
-                break;
-            }
-            out.extend_from_slice(&chunk[..n]);
-        }
-        check_blob_len(out.len())?;
-        if out.is_empty() {
-            Ok(None)
-        } else {
-            Ok(Some(out))
+        self.fill(count.min(MAX_BLOB_LENGTH + 1), path)?;
+        match self.available() {
+            0 => Ok(None),
+            available => self.take(count.min(available)).map(Some),
         }
     }
 
-    /// Performs at most one underlying read of up to `max_bytes` bytes (caller
-    /// has checked open and `max_bytes > 0`).
+    /// Hands out up to `max_bytes` of the bytes which are available, or if there are none,
+    /// of those which one read from the source gives (caller has checked open and
+    /// `max_bytes > 0`).
     pub(crate) fn read_some(
         &mut self,
         max_bytes: usize,
         path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
-        if self.eof {
+        if !self.fill(1, path)? {
             return Ok(None);
         }
-        let want = max_bytes.min(REWIND_BLOCK_SIZE);
-        let mut buf = vec![0u8; want];
-        let n = self
-            .source
-            .read(&mut buf)
-            .map_err(|e| self.map_read_error(path, e))?;
-        if n == 0 {
-            self.eof = true;
-            Ok(None)
-        } else {
-            buf.truncate(n);
-            Ok(Some(buf))
-        }
+        self.take(max_bytes.min(self.available())).map(Some)
     }
 
     /// Reads all remaining bytes until EOF, returning an empty `Vec` at EOF.

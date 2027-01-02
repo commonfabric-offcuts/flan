@@ -146,8 +146,9 @@ The series is read from stdin unless one or more
 Input is read incrementally, and each value is processed as soon as it has
 been read. Where only what follows a value can show that it is over, as for a
 number, that takes one character after it too (so a value that ends a line is
-processed once that line has arrived). Results are written in batches, and
-every result is written before `fvi` reads, or waits for, more input: a value in
+processed once that line has arrived). Results are [written in
+batches](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail),
+and every result is written before `fvi` asks the host for more input: a value in
 a stream is written before the rest of the input arrives, and an input of any
 length is read in memory bounded by its longest value. Processing stops at the
 first value that cannot be parsed or (if an expression is given) evaluated, with
@@ -572,10 +573,10 @@ not specified. Once `fvi` has read stdin to its end, it
 [closes](#reading-from-files) it, for the program too: a read of `stdin` after
 that, as in a run against the one value of a `whole-file` read, is the error
 ``Cannot read from `stdin`: it is closed.``, and so is a read by `fvi` of a
-`stdin` which the program has closed. Before each read of `stdin`, `fvi` writes
-out what output it has held back, so that a prompt the program writes comes out
-before the program waits for input. The program opens files through
-`fileSystem`, the [file
+`stdin` which the program has closed. `fvi` [writes out what output it has held
+back](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+whenever the program might wait for input, so that a prompt comes out first. The
+program opens files through `fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), as a program
 run by `flan` does, and `fvi` closes the files still open when the program ends,
 however it ends. If it can't close one, it [reports
@@ -883,10 +884,10 @@ also an input: with `--write-to`, such an input is emptied before it is read.
 
 If the run fails, the file holds what was written before the failure; it is
 not removed, and nothing is written to a temporary file first. Making a
-text whole before writing it is per result, not per file (see below). The
-output is written in batches,
-as stdout is, and is written out before each read of input and before
-anything is written to stderr, whatever it is.
+text whole before writing it is per result, not per file (see below). The output
+is [written in
+batches](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail),
+as stdout is, and is written out when stdout would be.
 
 Each option may be given once, and the two cannot be combined: either is a
 usage error, ``fvi: Cannot repeat `--write-to`.`` or ``fvi: Cannot combine
