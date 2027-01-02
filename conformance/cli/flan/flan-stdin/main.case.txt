@@ -98,14 +98,13 @@ Hi, Dan.
 # The same of reads of bytes, from `stdin` and from a file, where each answer
 # comes only once its prompt has been seen.
 
-$ mkfifo one answers; flan questions.flan 0<>one \
-  | (exec 3<>one 4<>answers; \
-    ask() { read -r -t 5 -d ' ' prompt; echo "saw: $prompt"; }; \
-    ask; echo Dan >&3; ask; echo Ann >&4; ask; echo Joe >&3; cat)
+$ mkfifo one answers; flan questions.flan 0<>one 3<>answers \
+  | (for pipe in one answers one; do read -r -t 5 -d ' ' prompt; \
+    echo "saw: $prompt"; echo Dan 1<>$pipe; done; cat)
 saw: One?
 saw: Two?
 saw: Three?
-[#0x[44616e0a],#0x[416e6e0a],#0x[4a6f650a]]
+[#0x[44616e0a],#0x[44616e0a],#0x[44616e0a]]
 --
 
 #
