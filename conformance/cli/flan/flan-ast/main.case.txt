@@ -274,6 +274,23 @@ importTwice.fval1: At `imports[1]`: Cannot declare `a` twice.
 --
 exit 1
 
+# No import has the name of a declaration at the top of the body. One in a block
+# inside that hides the import.
+
+$ flan importAndBody.fval1
+--
+stderr:
+importAndBody.fval1: At `body`: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan --eval "$(cat importHidden.fval1)"
+[
+  1,
+  #Class(Int)
+]
+--
+
 $ flan bareBlock.fval1
 --
 stderr:
