@@ -179,7 +179,7 @@ spread   ::= "..." expression
   entry**](../../../../../docs/flan/expressions.md#expressions): if the operand
   produces a value, that is the property's value. If it produces `void`, there
   is no entry at all, and so nothing is removed (unlike by a `delete` entry):
-  `{ a: 1, a: ?void }` is `{ a: 1 }`.
+  `{ ...{ a: 1 }, a: ?void }` is `{ a: 1 }`.
 * An entry may be a **shorthand entry**, <code>:<i>name</i></code> or
   <code>:?<i>name</i></code>, for <code><i>name</i>: <i>name</i></code> and
   <code><i>name</i>: ?<i>name</i></code>, a variable as the entry of its own
@@ -199,19 +199,25 @@ spread   ::= "..." expression
   `{ key, value }` pairs sets the properties which they give. A value which does
   not convert (a pickle with a record payload included) is a runtime error:
   ``Cannot convert a value of class `Int` to class `Record`.``
-* A record built this way may name a key more than once, by a literal key, a
-  part, or a spread entry, and its entries apply in order, so the last one
-  for a key wins: a property sets it, a `delete` entry removes it, if it is
-  there, and a spread entry sets each of its record's properties.
-  `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `@a` or `"a"`, and so is
-  `{ a: k, a: 2 }`; `{ a: 1, a: delete }` is `{}`, `{ a: delete, a: 1 }` is
-  `{ a: 1 }`, and `{ a: 1, b: 2, (k): delete }` is `{ b: 2 }` when `k` is
-  `"a"`. With `r` bound to `{ a: 1, b: 2 }`: `{ a: 3, ...r }` is `r`, and
-  `{ ...r, a: 3 }` is `{ a: 3, b: 2 }`; `{ ...r, a: delete }` is `r` without
-  `a`, `{ b: 2 }`, and `{ a: delete, ...r }` is `r`. A record never holds
-  `void`, so a spread entry never removes a property. A record literal which
-  is a value, not a computed value, is different: a repeated key in one is a
-  syntax error, as in FVAL1.
+* A literal key may be given a value only once, as in FVAL1, whatever the values
+  are: `{ a: x, a: 2 }` is a [syntax
+  error](../../../../../docs/flan/errors.md#something-present-but-wrong)
+  (``Duplicate key: `a`.``), as is `{ a: 1, ...r, a: 2 }`. A shorthand entry's
+  name is a literal key, so `{ a: 1, :a }` is one too, and an optional entry
+  counts whether or not it has a value: `{ a: 1, a: ?x }`. (A call's [keyword
+  arguments](../../../../../docs/flan/functions.md#keyword-arguments) follow the
+  same rule.)
+* A part, a spread entry, or a `delete` entry may name a key which another entry
+  has. The entries apply in order, so the last one for a key wins: a property
+  sets it, a `delete` entry removes it, if it is there, and a spread entry sets
+  each of its record's properties. `{ (k): 1, a: 2 }` and `{ a: 1, (k): 2 }` are
+  `{ a: 2 }` when `k` is `@a` or `"a"`, and so is `{ a: 1, (@a): 2 }`;
+  `{ a: 1, a: delete }` is `{}`, `{ a: delete, a: 1 }` is `{ a: 1 }`, and
+  `{ a: 1, b: 2, (k): delete }` is `{ b: 2 }` when `k` is `"a"`. With `r` bound
+  to `{ a: 1, b: 2 }`: `{ a: 3, ...r }` is `r`, and `{ ...r, a: 3 }` is
+  `{ a: 3, b: 2 }`; `{ ...r, a: delete }` is `r` without `a`, `{ b: 2 }`, and
+  `{ a: delete, ...r }` is `r`. A record never holds `void`, so a spread entry
+  never removes a property.
 * The result is an ordinary record, the same as one written without the
   `delete` entries: `{ a: delete }` is `{}`. No output form writes a
   `delete` entry.
@@ -238,10 +244,12 @@ $ flan
   first: 10,
   n: 2
 }
-> { a: [1][0], a: 2 }
+> { a: 1, ("a"): 2 }
 {
   a: 2
 }
+> { a: [1][0], a: 2 }
+(entry #4):1:14: Duplicate key: `a`.
 > { a: 1, b: 2, a: delete }
 {
   b: 2

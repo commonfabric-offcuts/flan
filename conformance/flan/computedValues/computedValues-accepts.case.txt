@@ -178,9 +178,9 @@ $ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }[@a]; #T@1((2
 --
 
 #
-# Duplicate record keys in a computed value: the later wins, whether either
-# key is literal or computed. (In a record literal with no parts, a duplicate
-# key is a syntax error; see `computedValues-rejects`.)
+# A record's key which is given twice, at least once by a part or a spread: the
+# later wins, whatever the other is. (A key written twice without parentheses is
+# a syntax error; see `computedValues-rejects`.)
 #
 $ fvi --no-read --write-format=compact '{ (("a")): 1, a: 2 }; { a: 1, ("a"): 2 }; { ("a"): 1, ("a"): (2) }'
 {a:2}
@@ -188,7 +188,21 @@ $ fvi --no-read --write-format=compact '{ (("a")): 1, a: 2 }; { a: 1, ("a"): 2 }
 {a:2}
 --
 
-$ fvi --no-read --write-format=compact '{ a: (1), a: 2 }; { a: 1, a: 2, b: [(3)] }'
+$ fvi --no-read --write-format=compact 'const a = 2; [{ (@a): 1, :a }, { :a, (@a): 1 }, { a: 1, ...{ a: 2 } }, { ...{ a: 2 }, a: 1 }]'
+[{a:2},{a:1},{a:2},{a:1}]
+--
+
+#
+# The intrinsics object's `record` is a method like any other, and takes a key
+# twice.
+#
+$ fvi --no-read --write-format=compact 'intrinsics.record(@a, 1, @a, 2)'
 {a:2}
-{a:2,b:[3]}
+--
+
+#
+# A key in one record is not a repeat of the same key in another.
+#
+$ fvi --no-read --write-format=compact '{ a: { a: (1) }, b: [{ a: (2) }, { a: 3 }] }'
+{a:{a:1},b:[{a:2},{a:3}]}
 --

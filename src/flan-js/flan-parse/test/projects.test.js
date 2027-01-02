@@ -86,7 +86,7 @@ describe('the declaration of a project', () => {
     record                                | problem
     ${'{ suffixes: x, version: 1 }'}      | ${'Unknown key in a project\'s record: `version`.'}
     ${'{ b: x, a: delete, (@c): ?1 }'}    | ${'Unknown keys in a project\'s record: `a`, `b`, and `c`.'}
-    ${'{ a: 1, a: { d: x } }'}            | ${'Unknown key in a project\'s record: `a`.'}
+    ${'{ a: 1, (@a): { d: x } }'}         | ${'Unknown key in a project\'s record: `a`.'}
     ${'{ suffixes: { a: x } }'}           | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
     ${'{ a: 1, ...{ b: 1 } }'}            | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
     ${'{ a: 1, ("b"): 1 }'}               | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}

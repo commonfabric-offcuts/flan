@@ -18,12 +18,12 @@ $ fvi --no-read --write-format=compact 'const name = "Ada"; const size = 2; cons
 #
 
 $ fvi --no-read --write-format=compact \
-  'const #ident("a b") = 1; const ?x = 2; [{ :#ident("a b") }, { : x, :? x }]'
-[{"a b":1},{x:2}]
+  'const #ident("a b") = 1; const ?x = 2; [{ :#ident("a b") }, { : x }, { :? x }]'
+[{"a b":1},{x:2},{x:2}]
 --
 
-$ fvi --no-read --write-format=compact $'const x = 2; {\n  :x,\n  :?x\n}'
-{x:2}
+$ fvi --no-read --write-format=compact $'const x = 2; const y = 3; {\n  :x,\n  :?y\n}'
+{x:2,y:3}
 --
 
 #
@@ -35,12 +35,33 @@ $ fvi --read-value=5 --write-format=compact '{:it}'
 --
 
 #
-# As in a computed record, a key may be repeated, and the last entry for it
-# wins.
+# The name is a key written without parentheses, so it repeats another, and a
+# `delete` entry for it is no repeat.
 #
 
-$ fvi --no-read --write-format=compact 'const a = 1; [{ :a, a: 2 }, { a: 2, :a }, { a: 2, :?a }]'
-[{a:2},{a:1},{a:1}]
+$ fvi --no-read 'const a = 1; { a: 2, :a }'
+--
+stderr:
+(program):1:22: Duplicate key: `a`.
+--
+exit 2
+
+$ fvi --no-read 'const a = 1; { :a, a: 2 }'
+--
+stderr:
+(program):1:20: Duplicate key: `a`.
+--
+exit 2
+
+$ fvi --no-read 'const a = 1; { :a, :?a }'
+--
+stderr:
+(program):1:20: Duplicate key: `a`.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact 'const a = 1; [{ :a, a: delete }, { a: delete, :a }]'
+[{},{a:1}]
 --
 
 #

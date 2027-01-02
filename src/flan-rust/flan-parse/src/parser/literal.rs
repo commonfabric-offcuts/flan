@@ -1,7 +1,7 @@
 //! Value literals, compound array/record/pickle literals, and message literals
 //! (`#.name(...)` / `#.(expr)(...)`) for [`Parser`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use flan_ast::{
     ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, Expr, MessageName, PairFormKind, PickleTag,
@@ -1632,6 +1632,8 @@ impl<'a> Parser<'a> {
                 .map_err(|_| SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(open_pos)))?;
             Ok(ValueItem::Lit(Value::Record(rec)))
         } else {
+            let repeated = repeated_key(&entries)
+                .map(|(key, key_pos)| SyntaxError::duplicate_key(key, self.loc(key_pos)));
             let ast_entries: Vec<_> = entries
                 .into_iter()
                 .map(|entry| match entry {
@@ -1667,6 +1669,9 @@ impl<'a> Parser<'a> {
                 })
                 .collect();
             self.check_record(&ast_entries)?;
+            if let Some(error) = repeated {
+                return Err(self.syn(error));
+            }
             Ok(ValueItem::Expr {
                 expr: Expr::Record {
                     entries: ast_entries,
@@ -1922,6 +1927,26 @@ fn push_record_entry(
         val_span,
         span: entry_span,
     });
+}
+
+/// Returns the first key of a record literal's entries which repeats an earlier one, and where it
+/// is. Only the keys which are written without parentheses count, the names of shorthand entries
+/// among them, and only those of entries which give a value: one with `delete` takes the key away,
+/// and so repeats nothing.
+fn repeated_key(entries: &[RecEntry]) -> Option<(&FlanStringAtom, usize)> {
+    let mut seen = HashSet::new();
+    entries.iter().find_map(|entry| match entry {
+        RecEntry::Pair {
+            val: RecEntryVal::Computed(RecordValue::Delete(_)),
+            ..
+        } => None,
+        RecEntry::Pair {
+            key: RecordKey::Static(key),
+            key_pos,
+            ..
+        } => (!seen.insert(key)).then_some((key, *key_pos)),
+        _ => None,
+    })
 }
 
 /// Returns what ends a form of the given kind: a `quant`'s two parts are in parentheses, and

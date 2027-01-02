@@ -4011,9 +4011,9 @@ fn record_literals_compare_no_values() {
     };
     let deep_zero = wrap("0", 512);
     for src in [
-        format!("const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], a: ?[y] }}.size"),
+        format!("const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], (@a): ?[y] }}.size"),
         format!(
-            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], b: delete, a: [y] }}.size"
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], b: delete, (@a): [y] }}.size"
         ),
     ] {
         let (got, _) = eval_debug(&src, ParseMode::Program);

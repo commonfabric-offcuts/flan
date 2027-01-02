@@ -396,7 +396,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { c: ?1, b: delete, :a, (@d): x, a: 2 }'
+  'project { c: ?1, b: delete, :a, (@d): x, (@a): 2 }'
 --
 stderr:
 (text):1:9: Unknown keys in a project's record: `a`, `b`, `c`, and `d`.

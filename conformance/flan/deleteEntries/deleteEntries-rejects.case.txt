@@ -6,9 +6,8 @@
 # parentheses, as a method argument, as a key's part, as a record entry's
 # value) it is the error for an expression which produces none, and in a literal,
 # a syntax error. A hole count has no meaning in a record, so `hole * 2` there
-# stops at the `*`. And a record literal with neither parts nor `delete` entries
-# still has a duplicate key as a syntax error, beside one with a `delete` entry
-# too.
+# stops at the `*`. And a duplicate key is a syntax error beside a record with a
+# `delete` entry, and beside such an entry.
 #
 
 null.fval:
@@ -68,6 +67,13 @@ $ fvi '[{ a: delete }, { a: 1, a: 2 }]' < null.fval
 --
 stderr:
 (program):1:25: Duplicate key: `a`.
+--
+exit 2
+
+$ fvi '{ a: 1, a: 2, b: delete }' < null.fval
+--
+stderr:
+(program):1:9: Duplicate key: `a`.
 --
 exit 2
 

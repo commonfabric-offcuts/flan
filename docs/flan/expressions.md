@@ -248,21 +248,21 @@ those of the [grammar](./grammar.md#grammar).
   of its value positions holds a literal value by itself (a nested compound
   literal being a value by this same rule), its key positions hold literal keys
   and tags, and it has no `delete` entry and no spread entry; it then denotes
-  that value, as in FVAL1, and a repeated key in a record is a syntax error.
-  Otherwise it is a **computed value**: one with a variable, a literal with
-  something applied to it, or a parenthesized expression at a value position, a
-  part at a key position, a `delete` entry, or a spread entry, directly or
-  within a nested compound literal (which is then a computed value itself):
-  `[it]`, `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: delete }]`, `[...it]`. A
-  pickle's payload in parentheses is the payload's own syntax, not a value
-  position: an expression there which is a literal by itself is just that value,
-  so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
-  parentheses being syntax only), and any other makes the pickle a computed
-  value. A `quant` or a `#hash[...]` is a value if its unit or its tag is not a
-  part, and what is after the `:` is by itself a literal of a number, or of a
-  `blob`. Otherwise, it is a computed value. A `char` is a value if what is in
-  its parentheses is by itself a literal, which must be of one code point. A
-  computed value is evaluated left to right; the calls it is made of are on
+  that value, as in FVAL1. Otherwise it is a **computed value**: one with a
+  variable, a literal with something applied to it, or a parenthesized
+  expression at a value position, a part at a key position, a `delete` entry, or
+  a spread entry, directly or within a nested compound literal (which is then a
+  computed value itself): `[it]`, `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`,
+  `[{ a: delete }]`, `[...it]`. A pickle's payload in parentheses is the
+  payload's own syntax, not a value position: an expression there which is a
+  literal by itself is just that value, so `#Tag@1(1)` is a value as it is in
+  FVAL1 (and so is `#Tag@1((1))`, parentheses being syntax only), and any other
+  makes the pickle a computed value. A `quant` or a `#hash[...]` is a value if
+  its unit or its tag is not a part, and what is after the `:` is by itself a
+  literal of a number, or of a `blob`. Otherwise, it is a computed value. A
+  `char` is a value if what is in its parentheses is by itself a literal, which
+  must be of one code point. A computed value is evaluated left to right; the
+  calls it is made of are on
   [desugaring](./desugaring.md#literals-with-expressions-in-them).
 * An **impossible literal** is a literal form with an invalid part, where that
   part is itself a literal: `#quant(m: "x")`, `#char("ab")`, `[hole * "x"]`,
